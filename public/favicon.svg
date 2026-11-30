@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1720"/>
+      <stop offset="100%" stop-color="#04090d"/>
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)"/>
+  <!-- Glowing shield -->
+  <path d="M256 60 L390 125 V260 C390 350 256 440 256 440 C256 440 122 350 122 260 V125 Z" fill="url(#shieldGrad)" stroke="#34d399" stroke-width="8"/>
+  <!-- ₹ symbol -->
+  <text x="256" y="295" font-family="'Plus Jakarta Sans', sans-serif" font-weight="800" font-size="190" fill="#ffffff" text-anchor="middle">₹</text>
+  <!-- Scorpio tail sting accent -->
+  <circle cx="256" cy="415" r="14" fill="#fbbf24"/>
+</svg>

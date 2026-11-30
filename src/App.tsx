@@ -1,5 +1,6 @@
 import React from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { DatabaseProvider } from './context/DatabaseContext';
 import { Layout } from './components/layout/Layout';
@@ -14,25 +15,27 @@ import { Settings } from './pages/Settings';
 
 export const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <DatabaseProvider>
-        <HashRouter>
-          <Routes>
-            <Route path="/" element={<Layout />}>
-              <Route index element={<Dashboard />} />
-              <Route path="expenses" element={<Expenses />} />
-              <Route path="health" element={<HealthTracker />} />
-              <Route path="bills" element={<Bills />} />
-              <Route path="loans" element={<Loans />} />
-              <Route path="deposits" element={<Deposits />} />
-              <Route path="vault" element={<ReceiptVault />} />
-              <Route path="settings" element={<Settings />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </HashRouter>
-      </DatabaseProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <DatabaseProvider>
+          <HashRouter>
+            <Routes>
+              <Route path="/" element={<Layout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="expenses" element={<Expenses />} />
+                <Route path="health" element={<HealthTracker />} />
+                <Route path="bills" element={<Bills />} />
+                <Route path="loans" element={<Loans />} />
+                <Route path="deposits" element={<Deposits />} />
+                <Route path="vault" element={<ReceiptVault />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </HashRouter>
+        </DatabaseProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 };
 

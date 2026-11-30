@@ -14,16 +14,21 @@ import {
   ExternalLink,
   CheckCircle2,
   Info,
-  Bell
+  Bell,
+  Sun,
+  Moon,
+  Monitor
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
+import { useTheme } from '../context/ThemeContext';
 import { exportUserPayload, importUserPayload } from '../db';
 import { formatDateTime } from '../utils/formatters';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
   const { syncStatus, triggerSync, db, isOnline } = useDatabase();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importing, setImporting] = useState(false);
@@ -125,6 +130,84 @@ export const Settings: React.FC = () => {
           {msg.text}
         </div>
       )}
+
+      {/* Theme Appearance Section */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <Monitor className="w-4 h-4 text-emerald-500" /> Theme & Typography (Plus Jakarta Sans)
+        </h3>
+
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">
+            Choose your interface theme. System Default automatically matches your phone or browser settings.
+          </p>
+
+          <div className="grid grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => setTheme('system')}
+              className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${
+                theme === 'system'
+                  ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-500/20'
+                  : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <Monitor className={`w-5 h-5 ${theme === 'system' ? 'text-emerald-500' : 'text-slate-400'}`} />
+                {theme === 'system' && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                )}
+              </div>
+              <div>
+                <p className="font-bold text-xs">System Default</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Auto ({resolvedTheme})</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${
+                theme === 'light'
+                  ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100 ring-2 ring-amber-500/20'
+                  : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <Sun className={`w-5 h-5 ${theme === 'light' ? 'text-amber-500' : 'text-slate-400'}`} />
+                {theme === 'light' && (
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                )}
+              </div>
+              <div>
+                <p className="font-bold text-xs">Light Mode</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Clean & bright</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${
+                theme === 'dark'
+                  ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100 ring-2 ring-indigo-500/20'
+                  : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <Moon className={`w-5 h-5 ${theme === 'dark' ? 'text-indigo-400' : 'text-slate-400'}`} />
+                {theme === 'dark' && (
+                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                )}
+              </div>
+              <div>
+                <p className="font-bold text-xs">Dark Mode</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">OLED friendly</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Account Section */}
       <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">

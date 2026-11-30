@@ -1,10 +1,12 @@
 import React from 'react';
-import { LogIn, LogOut, User, ShieldCheck } from 'lucide-react';
+import { LogIn, LogOut, User, ShieldCheck, Sun, Moon, Monitor } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { SyncStatusBadge } from '../common/SyncStatusBadge';
 
 export const Navbar: React.FC = () => {
   const { user, loginWithGoogle, logout, isLoading } = useAuth();
+  const { theme, resolvedTheme, cycleTheme } = useTheme();
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition safe-area-pt">
@@ -23,9 +25,25 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Section: Sync Badge + Account */}
-        <div className="flex items-center gap-3">
+        {/* Right Section: Sync Badge + Theme + Account */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <SyncStatusBadge />
+
+          {/* Theme Mode Button (System / Dark / Light) */}
+          <button
+            onClick={cycleTheme}
+            className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
+            title={`Current Theme: ${theme === 'system' ? 'System Default (' + resolvedTheme + ')' : theme}. Click to switch.`}
+            aria-label="Toggle Theme"
+          >
+            {theme === 'system' ? (
+              <Monitor className="w-4 h-4 text-emerald-500" />
+            ) : resolvedTheme === 'dark' ? (
+              <Moon className="w-4 h-4 text-indigo-400" />
+            ) : (
+              <Sun className="w-4 h-4 text-amber-500" />
+            )}
+          </button>
 
           {user.isGuest ? (
             <button

@@ -1,5 +1,9 @@
 # 🦂 Scorpio Daily Expense Tracker
 
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Scorpio Daily Expense Tracker" width="100%" />
+</p>
+
 [![Deploy Web App to GitHub Pages](https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/actions/workflows/deploy-web.yml/badge.svg)](https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/actions/workflows/deploy-web.yml)
 [![Build Android APK](https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/actions/workflows/build-apk.yml/badge.svg)](https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/actions/workflows/build-apk.yml)
 
@@ -12,6 +16,7 @@ An offline-first, multi-user **Personal Finance, Obligations & Receipt Vault** b
 
 ## ✨ Key Features
 
+* **Adaptive System Light/Dark Theme & Plus Jakarta Sans:** Seamlessly adapts to your phone or OS system theme (System Default, Light, or Dark mode) with premium Plus Jakarta Sans typography and `tabular-nums` alignment for all currency (₹) figures, interest rates, and financial metrics.
 * **Offline-First Local Storage:** Works 100% offline with zero lag using IndexedDB (`Dexie.js`), saving all entries and compressed receipt images directly on your phone or browser.
 * **Multi-User Gmail Login & Personal Google Drive Sync:** Any user can sign in with their own Gmail ID to sync records and receipt images privately to their own Google Drive (`ScorpioExpenseTracker_Data`). Also supports instant Guest Mode without login.
 * **Complete Financial Tracking (₹):**
