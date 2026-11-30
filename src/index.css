@@ -31,7 +31,11 @@
   animation: fadeIn 0.15s ease-out forwards;
 }
 
-/* Safe area padding for mobile notches */
+/* Safe area padding for mobile notches and camera cutouts */
+.safe-area-pt {
+  padding-top: max(0px, env(safe-area-inset-top));
+}
+
 .safe-area-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
