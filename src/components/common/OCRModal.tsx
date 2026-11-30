@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, Copy, Check, Sparkles, Calendar, IndianRupee, Loader2 } from 'lucide-react';
+import { X, Copy, Check, Sparkles, Calendar, IndianRupee, Loader2, Maximize2 } from 'lucide-react';
 import { performOCR, OCRResult } from '../../utils/ocr';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { FullScreenImageViewer } from './FullScreenImageViewer';
 
 interface OCRModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const OCRModal: React.FC<OCRModalProps> = ({
   const [ocrResult, setOcrResult] = useState<OCRResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isFullViewerOpen, setIsFullViewerOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen && imageSource) {
@@ -97,8 +99,19 @@ export const OCRModal: React.FC<OCRModalProps> = ({
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {/* Image & OCR Status */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-            <div className="relative rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 flex items-center justify-center">
+            <div
+              onClick={() => setIsFullViewerOpen(true)}
+              className="relative group rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 flex items-center justify-center cursor-pointer shadow-sm hover:border-emerald-500/60 transition"
+              title="Click to view original quality image in full screen"
+            >
               <img src={imageSource} alt="Receipt preview" className="object-contain max-h-56 w-full" />
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-white">
+                <Maximize2 className="w-4 h-4 text-emerald-400 drop-shadow" />
+                <span className="text-xs font-semibold drop-shadow">View Full Screen</span>
+              </div>
+              <div className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 text-white opacity-80 group-hover:opacity-100 transition">
+                <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -215,6 +228,14 @@ export const OCRModal: React.FC<OCRModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Full-Screen High-Resolution Image Viewer */}
+      <FullScreenImageViewer
+        isOpen={isFullViewerOpen}
+        onClose={() => setIsFullViewerOpen(false)}
+        src={imageSource}
+        title="Original Receipt Image"
+      />
     </div>
   );
 };

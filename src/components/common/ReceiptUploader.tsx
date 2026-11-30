@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Image as ImageIcon, Trash2, Sparkles, Loader2, FileText, CheckCircle2 } from 'lucide-react';
+import { Camera, Image as ImageIcon, Trash2, Sparkles, Loader2, FileText, CheckCircle2, Maximize2, Eye } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import type { ReceiptAttachment } from '../../types';
@@ -7,6 +7,7 @@ import { compressImage } from '../../utils/imageCompression';
 import { performOCR } from '../../utils/ocr';
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
+import { FullScreenImageViewer } from './FullScreenImageViewer';
 
 interface ReceiptUploaderProps {
   receipts: ReceiptAttachment[];
@@ -25,6 +26,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [compressing, setCompressing] = useState(false);
   const [activeOcrReceipt, setActiveOcrReceipt] = useState<ReceiptAttachment | null>(null);
+  const [viewerReceipt, setViewerReceipt] = useState<ReceiptAttachment | null>(null);
   const [isWebcamOpen, setIsWebcamOpen] = useState(false);
 
   const handleFiles = async (files: FileList | File[] | null) => {
@@ -179,31 +181,51 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
               key={receipt.id}
               className="relative group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-sm overflow-hidden flex flex-col justify-between"
             >
-              <div className="relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+              <div className="relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-950 flex items-center justify-center group/img">
                 <img
                   src={receipt.dataUrl}
                   alt={receipt.name}
                   className="object-cover w-full h-full cursor-pointer hover:scale-105 transition duration-300"
-                  onClick={() => setActiveOcrReceipt(receipt)}
+                  onClick={() => setViewerReceipt(receipt)}
+                  title="Click to view full screen"
                 />
                 {receipt.ocrText && (
-                  <div className="absolute top-1 left-1 bg-black/60 backdrop-blur-md rounded px-1.5 py-0.5 text-[10px] text-white flex items-center gap-1">
+                  <div className="absolute top-1 left-1 bg-black/60 backdrop-blur-md rounded px-1.5 py-0.5 text-[10px] text-white flex items-center gap-1 pointer-events-none">
                     <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                     OCR
                   </div>
                 )}
+                {/* Full-screen hover overlay button */}
+                <button
+                  type="button"
+                  onClick={() => setViewerReceipt(receipt)}
+                  className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition flex items-center justify-center gap-1.5 text-white"
+                >
+                  <Maximize2 className="w-4 h-4 text-emerald-400 drop-shadow" />
+                  <span className="text-xs font-semibold drop-shadow">Full Screen</span>
+                </button>
               </div>
 
               <div className="mt-2 flex items-center justify-between gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveOcrReceipt(receipt)}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold hover:bg-emerald-100 transition"
-                  title="Extract & View OCR Text"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  OCR Text
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewerReceipt(receipt)}
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    title="View Original Full Screen"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveOcrReceipt(receipt)}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold hover:bg-emerald-100 transition"
+                    title="Extract & View OCR Text"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    OCR Text
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -241,6 +263,16 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
             if (onAutoFillDate) onAutoFillDate(dStr);
           }}
           onSaveText={text => handleUpdateOcrText(activeOcrReceipt.id, text)}
+        />
+      )}
+
+      {/* Full-Screen High-Resolution Image Viewer */}
+      {viewerReceipt && (
+        <FullScreenImageViewer
+          isOpen={!!viewerReceipt}
+          onClose={() => setViewerReceipt(null)}
+          src={viewerReceipt.dataUrl}
+          title={viewerReceipt.name || 'Receipt Image'}
         />
       )}
     </div>
