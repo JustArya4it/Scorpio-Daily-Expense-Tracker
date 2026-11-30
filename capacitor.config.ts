@@ -10,7 +10,10 @@ const config: CapacitorConfig = {
   plugins: {
     SocialLogin: {
       providers: {
-        google: true
+        google: true,
+        facebook: false,
+        apple: false,
+        twitter: false
       }
     }
   }
