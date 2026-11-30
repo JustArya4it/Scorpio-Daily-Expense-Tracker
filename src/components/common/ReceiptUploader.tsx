@@ -1,9 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Trash2, Sparkles, Loader2, FileText, CheckCircle2 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import type { ReceiptAttachment } from '../../types';
 import { compressImage } from '../../utils/imageCompression';
 import { performOCR } from '../../utils/ocr';
 import { OCRModal } from './OCRModal';
+import { WebcamModal } from './WebcamModal';
 
 interface ReceiptUploaderProps {
   receipts: ReceiptAttachment[];
@@ -22,19 +25,21 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [compressing, setCompressing] = useState(false);
   const [activeOcrReceipt, setActiveOcrReceipt] = useState<ReceiptAttachment | null>(null);
+  const [isWebcamOpen, setIsWebcamOpen] = useState(false);
 
-  const handleFiles = async (files: FileList | null) => {
+  const handleFiles = async (files: FileList | File[] | null) => {
     if (!files || files.length === 0) return;
     setCompressing(true);
 
     const newAttachments: ReceiptAttachment[] = [];
+    const fileArray = Array.from(files);
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (let i = 0; i < fileArray.length; i++) {
+      const file = fileArray[i];
       if (!file.type.startsWith('image/')) continue;
 
       try {
-        // Run OCR on the original sharp image first (as requested: "run OCR before compressing the image so text is sharp")
+        // Run OCR on the original sharp image first
         let extractedText = '';
         try {
           const ocr = await performOCR(file);
@@ -68,6 +73,37 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
     setCompressing(false);
   };
 
+  const handleCameraClick = async () => {
+    // If running inside Capacitor native mobile app, launch native camera
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const photo = await CapCamera.getPhoto({
+          quality: 90,
+          allowEditing: false,
+          resultType: CameraResultType.DataUrl,
+          source: CameraSource.Camera
+        });
+
+        if (photo.dataUrl) {
+          const res = await fetch(photo.dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `receipt_${Date.now()}.jpg`, { type: 'image/jpeg' });
+          await handleFiles([file]);
+          return;
+        }
+      } catch (err) {
+        console.warn('Native camera cancelled or failed, falling back to webcam/input:', err);
+      }
+    }
+
+    // If running in browser and webcam API is supported, open live WebcamModal
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      setIsWebcamOpen(true);
+    } else {
+      cameraInputRef.current?.click();
+    }
+  };
+
   const removeReceipt = (id: string) => {
     onChange(receipts.filter(r => r.id !== id));
   };
@@ -91,7 +127,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => cameraInputRef.current?.click()}
+          onClick={handleCameraClick}
           disabled={compressing}
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
         >
@@ -182,6 +218,14 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
           ))}
         </div>
       )}
+
+      {/* Live Webcam Modal */}
+      <WebcamModal
+        isOpen={isWebcamOpen}
+        onClose={() => setIsWebcamOpen(false)}
+        onCapture={file => handleFiles([file])}
+        onFallbackToFile={() => cameraInputRef.current?.click()}
+      />
 
       {/* OCR Modal */}
       {activeOcrReceipt && (
