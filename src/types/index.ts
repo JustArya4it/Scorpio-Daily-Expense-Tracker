@@ -142,6 +142,7 @@ export interface ImportStats {
   newLoans: number;
   newDeposits: number;
   totalNew: number;
+  recentExpenses?: ExpenseRecord[];
 }
 
 export interface SyncNotification {
@@ -149,5 +150,6 @@ export interface SyncNotification {
   title: string;
   message: string;
   stats: ImportStats;
+  recentExpenses?: ExpenseRecord[];
   timestamp: string;
 }

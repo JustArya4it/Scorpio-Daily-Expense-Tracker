@@ -148,7 +148,8 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     newBills: 0,
     newLoans: 0,
     newDeposits: 0,
-    totalNew: 0
+    totalNew: 0,
+    recentExpenses: []
   };
 
   await db.transaction('rw', db.expenses, db.bills, db.loans, db.deposits, async () => {
@@ -164,6 +165,7 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
         } else {
           await db.expenses.add(rest as ExpenseRecord);
           stats.newExpenses++;
+          stats.recentExpenses!.push(rest as ExpenseRecord);
         }
       }
     }

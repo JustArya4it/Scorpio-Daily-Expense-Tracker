@@ -163,7 +163,8 @@ export async function syncWithGoogleDrive(userEmail: string, accessToken: string
     newBills: 0,
     newLoans: 0,
     newDeposits: 0,
-    totalNew: 0
+    totalNew: 0,
+    recentExpenses: []
   };
 
   // 3. If file exists in Drive, download and merge cloud data into local DB first

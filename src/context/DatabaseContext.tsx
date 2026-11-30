@@ -107,14 +107,21 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           title: 'Cloud Data Synced',
           message: msg,
           stats: res.importedStats,
+          recentExpenses: res.importedStats.recentExpenses || [],
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         });
 
         // Trigger native notification if permission is granted
         if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
           try {
+            const expenseSummary = (res.importedStats.recentExpenses || [])
+              .slice(0, 3)
+              .map(e => `• ${e.category}: ₹${e.amount}${e.notes ? ` (${e.notes})` : ''}`)
+              .join('\n');
+            const notifBody = expenseSummary ? `${msg}\n${expenseSummary}` : msg;
+
             new Notification('Scorpio Expense Tracker', {
-              body: msg,
+              body: notifBody,
               icon: '/favicon.ico'
             });
           } catch {}
