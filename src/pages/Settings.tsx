@@ -13,7 +13,8 @@ import {
   Database,
   ExternalLink,
   CheckCircle2,
-  Info
+  Info,
+  Bell
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
@@ -27,6 +28,28 @@ export const Settings: React.FC = () => {
 
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
+    return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported';
+  });
+
+  const handleRequestNotifPermission = async () => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        const perm = await Notification.requestPermission();
+        setNotifPermission(perm);
+        if (perm === 'granted') {
+          new Notification('Scorpio Expense Tracker', {
+            body: 'Sync notifications enabled! You will be notified when new data syncs.',
+            icon: '/favicon.ico'
+          });
+          setMsg({ text: 'System notifications enabled!', type: 'success' });
+        }
+      } catch (e: any) {
+        console.warn('Could not request notification permission:', e);
+      }
+    }
+  };
 
   const handleExportBackup = async () => {
     try {
@@ -57,8 +80,8 @@ export const Settings: React.FC = () => {
       if (!payload.expenses && !payload.bills) {
         throw new Error('Invalid Scorpio backup file format.');
       }
-      await importUserPayload(user.email, payload);
-      setMsg({ text: 'Backup data merged successfully!', type: 'success' });
+      const stats = await importUserPayload(user.email, payload);
+      setMsg({ text: `Backup merged successfully! (+${stats.totalNew} new records imported)`, type: 'success' });
       setTimeout(() => window.location.reload(), 1200);
     } catch (err: any) {
       setMsg({ text: 'Import failed: ' + err.message, type: 'error' });
@@ -182,6 +205,37 @@ export const Settings: React.FC = () => {
             <RefreshCw className={`w-4 h-4 ${syncStatus.state === 'syncing' ? 'animate-spin' : ''}`} />
             {syncStatus.state === 'syncing' ? 'Syncing to Drive...' : 'Sync Now'}
           </button>
+        </div>
+      </div>
+
+      {/* Sync Notifications Card */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <Bell className="w-4 h-4 text-emerald-500" /> Sync Notifications
+        </h3>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50">
+          <div className="space-y-1">
+            <p className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+              In-App & OS Sync Alerts
+            </p>
+            <p className="text-xs text-slate-500 max-w-md">
+              Scorpio displays an animated banner whenever new expenses, bills, or deposits are downloaded from Google Drive.
+            </p>
+            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+              Status: {notifPermission === 'granted' ? 'In-App + OS Notifications Enabled' : 'In-App Notifications Active'}
+            </p>
+          </div>
+
+          {notifPermission === 'default' && (
+            <button
+              onClick={handleRequestNotifPermission}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm shrink-0"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              Enable System Alerts
+            </button>
+          )}
         </div>
       </div>
 

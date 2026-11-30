@@ -1,5 +1,5 @@
 import { exportUserPayload, importUserPayload } from '../db';
-import type { ExportDataPayload } from '../types';
+import type { ExportDataPayload, ImportStats } from '../types';
 
 const DRIVE_FOLDER_NAME = 'ScorpioExpenseTracker_Data';
 const DATA_FILE_NAME = 'finance_data.json';
@@ -142,6 +142,7 @@ export async function syncWithGoogleDrive(userEmail: string, accessToken: string
   syncedAt: string;
   folderId: string;
   fileId: string;
+  importedStats: ImportStats;
 }> {
   if (!userEmail || userEmail === 'guest') {
     throw new Error('Please sign in with your Gmail ID to sync with Google Drive.');
@@ -157,11 +158,19 @@ export async function syncWithGoogleDrive(userEmail: string, accessToken: string
   // 2. Check for existing finance_data.json
   const existingFile = await findFileInFolder(accessToken, folderId, DATA_FILE_NAME);
 
+  let importedStats: ImportStats = {
+    newExpenses: 0,
+    newBills: 0,
+    newLoans: 0,
+    newDeposits: 0,
+    totalNew: 0
+  };
+
   // 3. If file exists in Drive, download and merge cloud data into local DB first
   if (existingFile) {
     const cloudPayload = await downloadFileContent(accessToken, existingFile.id);
     if (cloudPayload) {
-      await importUserPayload(userEmail, cloudPayload);
+      importedStats = await importUserPayload(userEmail, cloudPayload);
     }
   }
 
@@ -184,6 +193,7 @@ export async function syncWithGoogleDrive(userEmail: string, accessToken: string
   return {
     syncedAt,
     folderId,
-    fileId
+    fileId,
+    importedStats
   };
 }

@@ -135,3 +135,19 @@ export interface ExportDataPayload {
   loans: LoanRecord[];
   deposits: DepositRecord[];
 }
+
+export interface ImportStats {
+  newExpenses: number;
+  newBills: number;
+  newLoans: number;
+  newDeposits: number;
+  totalNew: number;
+}
+
+export interface SyncNotification {
+  id: string;
+  title: string;
+  message: string;
+  stats: ImportStats;
+  timestamp: string;
+}

@@ -2,11 +2,13 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import { syncWithGoogleDrive } from '../services/googleDrive';
-import type { SyncStatus } from '../types';
+import type { SyncStatus, SyncNotification } from '../types';
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
   syncStatus: SyncStatus;
+  syncNotification: SyncNotification | null;
+  dismissSyncNotification: () => void;
   triggerSync: (options?: { silent?: boolean }) => Promise<void>;
   scheduleAutoSync: (delayMs?: number) => void;
   isOnline: boolean;
@@ -29,6 +31,21 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       lastSyncedAt: saved || null
     };
   });
+
+  const [syncNotification, setSyncNotification] = useState<SyncNotification | null>(null);
+  const dismissSyncNotification = useCallback(() => {
+    setSyncNotification(null);
+  }, []);
+
+  // Auto-dismiss sync notification after 7 seconds
+  useEffect(() => {
+    if (syncNotification) {
+      const timer = setTimeout(() => {
+        setSyncNotification(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [syncNotification]);
 
   const isSyncingRef = useRef(false);
   const syncPendingRef = useRef(false);
@@ -67,6 +84,42 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         lastSyncedAt: res.syncedAt,
         error: undefined
       });
+
+      // Notify if new items were synced from cloud
+      if (res.importedStats && res.importedStats.totalNew > 0) {
+        const parts: string[] = [];
+        if (res.importedStats.newExpenses > 0) {
+          parts.push(`${res.importedStats.newExpenses} new expense${res.importedStats.newExpenses > 1 ? 's' : ''}`);
+        }
+        if (res.importedStats.newBills > 0) {
+          parts.push(`${res.importedStats.newBills} new bill${res.importedStats.newBills > 1 ? 's' : ''}`);
+        }
+        if (res.importedStats.newLoans > 0) {
+          parts.push(`${res.importedStats.newLoans} new loan${res.importedStats.newLoans > 1 ? 's' : ''}`);
+        }
+        if (res.importedStats.newDeposits > 0) {
+          parts.push(`${res.importedStats.newDeposits} new deposit${res.importedStats.newDeposits > 1 ? 's' : ''}`);
+        }
+
+        const msg = `Synced ${parts.join(', ')} from Google Drive.`;
+        setSyncNotification({
+          id: Date.now().toString(),
+          title: 'Cloud Data Synced',
+          message: msg,
+          stats: res.importedStats,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+
+        // Trigger native notification if permission is granted
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification('Scorpio Expense Tracker', {
+              body: msg,
+              icon: '/favicon.ico'
+            });
+          } catch {}
+        }
+      }
     } catch (err: any) {
       console.error('Sync failed:', err);
       setSyncStatus(prev => ({
@@ -186,7 +239,17 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [db, user.isGuest, accessToken, scheduleAutoSync]);
 
   return (
-    <DatabaseContext.Provider value={{ db, syncStatus, triggerSync, scheduleAutoSync, isOnline }}>
+    <DatabaseContext.Provider
+      value={{
+        db,
+        syncStatus,
+        syncNotification,
+        dismissSyncNotification,
+        triggerSync,
+        scheduleAutoSync,
+        isOnline
+      }}
+    >
       {children}
     </DatabaseContext.Provider>
   );

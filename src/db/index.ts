@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload } from '../types';
+import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload, ImportStats } from '../types';
 
 export class ScorpioDatabase extends Dexie {
   expenses!: Table<ExpenseRecord, number>;
@@ -141,8 +141,15 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
 /**
  * Import/Merge data payload into a user's database
  */
-export async function importUserPayload(userEmail: string, payload: ExportDataPayload): Promise<void> {
+export async function importUserPayload(userEmail: string, payload: ExportDataPayload): Promise<ImportStats> {
   const db = getDatabaseForUser(userEmail);
+  const stats: ImportStats = {
+    newExpenses: 0,
+    newBills: 0,
+    newLoans: 0,
+    newDeposits: 0,
+    totalNew: 0
+  };
 
   await db.transaction('rw', db.expenses, db.bills, db.loans, db.deposits, async () => {
     // Merge expenses
@@ -156,6 +163,7 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
           await db.expenses.update(existing.id, rest);
         } else {
           await db.expenses.add(rest as ExpenseRecord);
+          stats.newExpenses++;
         }
       }
     }
@@ -171,6 +179,7 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
           await db.bills.update(existing.id, rest);
         } else {
           await db.bills.add(rest as BillRecord);
+          stats.newBills++;
         }
       }
     }
@@ -186,6 +195,7 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
           await db.loans.update(existing.id, rest);
         } else {
           await db.loans.add(rest as LoanRecord);
+          stats.newLoans++;
         }
       }
     }
@@ -201,8 +211,12 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
           await db.deposits.update(existing.id, rest);
         } else {
           await db.deposits.add(rest as DepositRecord);
+          stats.newDeposits++;
         }
       }
     }
   });
+
+  stats.totalNew = stats.newExpenses + stats.newBills + stats.newLoans + stats.newDeposits;
+  return stats;
 }
