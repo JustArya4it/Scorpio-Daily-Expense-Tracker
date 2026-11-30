@@ -31,7 +31,7 @@ const BILL_TYPES: BillType[] = [
 ];
 
 export const Bills: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, scheduleAutoSync } = useDatabase();
   const bills = useLiveQuery(() => db.bills.reverse().sortBy('dueDate'), [db]);
 
   const today = getTodayDateString();
@@ -95,6 +95,7 @@ export const Bills: React.FC = () => {
     };
 
     await db.bills.add(record);
+    scheduleAutoSync();
     setIsModalOpen(false);
   };
 
@@ -112,6 +113,7 @@ export const Bills: React.FC = () => {
       receipts: updatedReceipts,
       updatedAt: now
     });
+    scheduleAutoSync();
 
     setPayingBill(null);
     setPaymentReceipts([]);
@@ -121,6 +123,7 @@ export const Bills: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this bill record?')) {
       await db.bills.delete(id);
+      scheduleAutoSync();
     }
   };
 

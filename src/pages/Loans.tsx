@@ -20,7 +20,7 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 
 export const Loans: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, scheduleAutoSync } = useDatabase();
   const loans = useLiveQuery(() => db.loans.toArray(), [db]);
 
   const today = getTodayDateString();
@@ -92,6 +92,7 @@ export const Loans: React.FC = () => {
     };
 
     await db.loans.add(record);
+    scheduleAutoSync();
     setIsAddModalOpen(false);
   };
 
@@ -125,6 +126,7 @@ export const Loans: React.FC = () => {
       emiLogs: updatedLogs,
       updatedAt: new Date().toISOString()
     });
+    scheduleAutoSync();
 
     setActiveLoanForEmi(null);
     setEmiProofReceipts([]);
@@ -134,6 +136,7 @@ export const Loans: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this loan record and all EMI logs?')) {
       await db.loans.delete(id);
+      scheduleAutoSync();
     }
   };
 

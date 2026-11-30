@@ -142,8 +142,9 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     if (payload.expenses && payload.expenses.length > 0) {
       for (const item of payload.expenses) {
         const { id, ...rest } = item;
-        // Check if an expense with same createdAt exists
-        const existing = await db.expenses.where('createdAt').equals(rest.createdAt).first();
+        const existing = rest.createdAt
+          ? await db.expenses.where('createdAt').equals(rest.createdAt).first()
+          : null;
         if (existing && existing.id) {
           await db.expenses.update(existing.id, rest);
         } else {
@@ -156,7 +157,9 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     if (payload.bills && payload.bills.length > 0) {
       for (const item of payload.bills) {
         const { id, ...rest } = item;
-        const existing = await db.bills.where('createdAt').equals(rest.createdAt).first();
+        const existing = rest.createdAt
+          ? await db.bills.where('createdAt').equals(rest.createdAt).first()
+          : null;
         if (existing && existing.id) {
           await db.bills.update(existing.id, rest);
         } else {
@@ -169,7 +172,9 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     if (payload.loans && payload.loans.length > 0) {
       for (const item of payload.loans) {
         const { id, ...rest } = item;
-        const existing = await db.loans.where('createdAt').equals(rest.createdAt).first();
+        const existing = rest.createdAt
+          ? await db.loans.where('createdAt').equals(rest.createdAt).first()
+          : null;
         if (existing && existing.id) {
           await db.loans.update(existing.id, rest);
         } else {
@@ -182,7 +187,9 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     if (payload.deposits && payload.deposits.length > 0) {
       for (const item of payload.deposits) {
         const { id, ...rest } = item;
-        const existing = await db.deposits.where('createdAt').equals(rest.createdAt).first();
+        const existing = rest.createdAt
+          ? await db.deposits.where('createdAt').equals(rest.createdAt).first()
+          : null;
         if (existing && existing.id) {
           await db.deposits.update(existing.id, rest);
         } else {

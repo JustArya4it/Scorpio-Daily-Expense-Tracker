@@ -19,7 +19,7 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 
 export const Deposits: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, scheduleAutoSync } = useDatabase();
   const deposits = useLiveQuery(() => db.deposits.reverse().sortBy('maturityDate'), [db]);
 
   const today = getTodayDateString();
@@ -96,6 +96,7 @@ export const Deposits: React.FC = () => {
     };
 
     await db.deposits.add(record);
+    scheduleAutoSync();
     setIsModalOpen(false);
   };
 
@@ -103,6 +104,7 @@ export const Deposits: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this deposit record?')) {
       await db.deposits.delete(id);
+      scheduleAutoSync();
     }
   };
 

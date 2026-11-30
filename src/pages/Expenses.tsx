@@ -46,7 +46,7 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const Expenses: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, scheduleAutoSync } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
   // Form State
@@ -111,6 +111,7 @@ export const Expenses: React.FC = () => {
     };
 
     await db.expenses.add(record);
+    scheduleAutoSync();
     setIsModalOpen(false);
   };
 
@@ -118,6 +119,7 @@ export const Expenses: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this expense entry?')) {
       await db.expenses.delete(id);
+      scheduleAutoSync();
     }
   };
 

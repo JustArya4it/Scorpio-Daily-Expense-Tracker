@@ -33,7 +33,7 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const HealthTracker: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, scheduleAutoSync } = useDatabase();
   const allExpenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
   // Filter only health expenses
@@ -89,6 +89,7 @@ export const HealthTracker: React.FC = () => {
     };
 
     await db.expenses.add(record);
+    scheduleAutoSync();
     setIsModalOpen(false);
   };
 
@@ -96,6 +97,7 @@ export const HealthTracker: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this medical record?')) {
       await db.expenses.delete(id);
+      scheduleAutoSync();
     }
   };
 
