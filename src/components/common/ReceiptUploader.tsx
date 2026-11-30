@@ -1,0 +1,204 @@
+import React, { useRef, useState } from 'react';
+import { Camera, Image as ImageIcon, Trash2, Sparkles, Loader2, FileText, CheckCircle2 } from 'lucide-react';
+import type { ReceiptAttachment } from '../../types';
+import { compressImage } from '../../utils/imageCompression';
+import { performOCR } from '../../utils/ocr';
+import { OCRModal } from './OCRModal';
+
+interface ReceiptUploaderProps {
+  receipts: ReceiptAttachment[];
+  onChange: (receipts: ReceiptAttachment[]) => void;
+  onAutoFillAmount?: (amount: number) => void;
+  onAutoFillDate?: (dateStr: string) => void;
+}
+
+export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
+  receipts,
+  onChange,
+  onAutoFillAmount,
+  onAutoFillDate
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [activeOcrReceipt, setActiveOcrReceipt] = useState<ReceiptAttachment | null>(null);
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setCompressing(true);
+
+    const newAttachments: ReceiptAttachment[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!file.type.startsWith('image/')) continue;
+
+      try {
+        // Run OCR on the original sharp image first (as requested: "run OCR before compressing the image so text is sharp")
+        let extractedText = '';
+        try {
+          const ocr = await performOCR(file);
+          extractedText = ocr.rawText;
+          if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) {
+            onAutoFillAmount(ocr.detectedAmounts[0]);
+          }
+          if (ocr.detectedDates.length > 0 && onAutoFillDate) {
+            onAutoFillDate(ocr.detectedDates[0]);
+          }
+        } catch (e) {
+          console.warn('Initial OCR notice:', e);
+        }
+
+        // Compress image for lightweight storage
+        const compressed = await compressImage(file);
+        newAttachments.push({
+          id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          name: file.name,
+          dataUrl: compressed.dataUrl,
+          ocrText: extractedText,
+          sizeBytes: compressed.sizeBytes,
+          uploadedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error('Failed to process image file:', err);
+      }
+    }
+
+    onChange([...receipts, ...newAttachments]);
+    setCompressing(false);
+  };
+
+  const removeReceipt = (id: string) => {
+    onChange(receipts.filter(r => r.id !== id));
+  };
+
+  const handleUpdateOcrText = (receiptId: string, text: string) => {
+    onChange(
+      receipts.map(r => (r.id === receiptId ? { ...r, ocrText: text } : r))
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+          Receipts & Documents ({receipts.length})
+        </label>
+        <span className="text-[11px] text-slate-500">Auto-compressed + OCR</span>
+      </div>
+
+      {/* Upload buttons */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => cameraInputRef.current?.click()}
+          disabled={compressing}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
+        >
+          <Camera className="w-4 h-4 text-emerald-500" />
+          Camera
+        </button>
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={compressing}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
+        >
+          <ImageIcon className="w-4 h-4 text-blue-500" />
+          Gallery / Files
+        </button>
+
+        {/* Hidden inputs */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={e => handleFiles(e.target.files)}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={e => handleFiles(e.target.files)}
+        />
+
+        {compressing && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Processing & extracting text...
+          </div>
+        )}
+      </div>
+
+      {/* Thumbnails list */}
+      {receipts.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+          {receipts.map(receipt => (
+            <div
+              key={receipt.id}
+              className="relative group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-sm overflow-hidden flex flex-col justify-between"
+            >
+              <div className="relative aspect-video rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+                <img
+                  src={receipt.dataUrl}
+                  alt={receipt.name}
+                  className="object-cover w-full h-full cursor-pointer hover:scale-105 transition duration-300"
+                  onClick={() => setActiveOcrReceipt(receipt)}
+                />
+                {receipt.ocrText && (
+                  <div className="absolute top-1 left-1 bg-black/60 backdrop-blur-md rounded px-1.5 py-0.5 text-[10px] text-white flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    OCR
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-2 flex items-center justify-between gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveOcrReceipt(receipt)}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold hover:bg-emerald-100 transition"
+                  title="Extract & View OCR Text"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  OCR Text
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => removeReceipt(receipt.id)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 transition"
+                  title="Remove receipt"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* OCR Modal */}
+      {activeOcrReceipt && (
+        <OCRModal
+          isOpen={!!activeOcrReceipt}
+          onClose={() => setActiveOcrReceipt(null)}
+          imageSource={activeOcrReceipt.dataUrl}
+          initialText={activeOcrReceipt.ocrText}
+          onApplyAmount={amt => {
+            if (onAutoFillAmount) onAutoFillAmount(amt);
+          }}
+          onApplyDate={dStr => {
+            if (onAutoFillDate) onAutoFillDate(dStr);
+          }}
+          onSaveText={text => handleUpdateOcrText(activeOcrReceipt.id, text)}
+        />
+      )}
+    </div>
+  );
+};

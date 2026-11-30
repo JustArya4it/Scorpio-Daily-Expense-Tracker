@@ -1,0 +1,72 @@
+import React from 'react';
+import { LogIn, LogOut, User, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { SyncStatusBadge } from '../common/SyncStatusBadge';
+
+export const Navbar: React.FC = () => {
+  const { user, loginWithGoogle, logout, isLoading } = useAuth();
+
+  return (
+    <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        
+        {/* Brand */}
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white text-xl shadow-md shadow-emerald-600/20">
+            🦂
+          </div>
+          <div>
+            <h1 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
+              Scorpio <span className="text-emerald-500 font-medium">Finance</span>
+            </h1>
+            <p className="text-[10px] text-slate-500 hidden sm:block">Offline-First Personal Vault</p>
+          </div>
+        </div>
+
+        {/* Right Section: Sync Badge + Account */}
+        <div className="flex items-center gap-3">
+          <SyncStatusBadge />
+
+          {user.isGuest ? (
+            <button
+              onClick={() => loginWithGoogle()}
+              disabled={isLoading}
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition shadow-emerald-600/20"
+            >
+              <LogIn className="w-4 h-4" />
+              <span className="hidden sm:inline">Sign in with Gmail</span>
+              <span className="sm:hidden">Login</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
+              {user.picture ? (
+                <img
+                  src={user.picture}
+                  alt={user.name}
+                  className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs font-bold">
+                  {user.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="hidden md:block text-left">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight truncate max-w-[120px]">
+                  {user.name}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate max-w-[120px]">{user.email}</p>
+              </div>
+              <button
+                onClick={() => logout()}
+                className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};

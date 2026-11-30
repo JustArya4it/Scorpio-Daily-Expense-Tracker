@@ -1,0 +1,39 @@
+import React from 'react';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { DatabaseProvider } from './context/DatabaseContext';
+import { Layout } from './components/layout/Layout';
+import { Dashboard } from './pages/Dashboard';
+import { Expenses } from './pages/Expenses';
+import { HealthTracker } from './pages/HealthTracker';
+import { Bills } from './pages/Bills';
+import { Loans } from './pages/Loans';
+import { Deposits } from './pages/Deposits';
+import { ReceiptVault } from './pages/ReceiptVault';
+import { Settings } from './pages/Settings';
+
+export const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <DatabaseProvider>
+        <HashRouter>
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="expenses" element={<Expenses />} />
+              <Route path="health" element={<HealthTracker />} />
+              <Route path="bills" element={<Bills />} />
+              <Route path="loans" element={<Loans />} />
+              <Route path="deposits" element={<Deposits />} />
+              <Route path="vault" element={<ReceiptVault />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </HashRouter>
+      </DatabaseProvider>
+    </AuthProvider>
+  );
+};
+
+export default App;

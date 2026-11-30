@@ -1,0 +1,495 @@
+import React, { useState, useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  PiggyBank,
+  Plus,
+  Calendar,
+  AlertCircle,
+  CheckCircle2,
+  Trash2,
+  X,
+  FileCheck,
+  RefreshCw,
+  Landmark
+} from 'lucide-react';
+import { useDatabase } from '../context/DatabaseContext';
+import type { DepositRecord, DepositType, DepositStatus, ReceiptAttachment } from '../types';
+import { formatCurrency, formatDate, calculateFDMaturity, getTodayDateString } from '../utils/formatters';
+import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+
+export const Deposits: React.FC = () => {
+  const { db } = useDatabase();
+  const deposits = useLiveQuery(() => db.deposits.reverse().sortBy('maturityDate'), [db]);
+
+  const today = getTodayDateString();
+
+  // Add Deposit Modal
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [type, setType] = useState<DepositType>('FD');
+  const [bankName, setBankName] = useState('');
+  const [accountOrReceiptNumber, setAccountOrReceiptNumber] = useState('');
+  const [depositAmount, setDepositAmount] = useState('');
+  const [interestRate, setInterestRate] = useState('');
+  const [startDate, setStartDate] = useState(today);
+  const [maturityDate, setMaturityDate] = useState('');
+  const [expectedMaturityValue, setExpectedMaturityValue] = useState('');
+  const [autoRenewal, setAutoRenewal] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [certificates, setCertificates] = useState<ReceiptAttachment[]>([]);
+
+  // Filter
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'FD' | 'RD'>('ALL');
+  const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
+
+  // Auto calculate maturity for FD
+  const handleAutoCalcMaturity = () => {
+    const p = parseFloat(depositAmount);
+    const r = parseFloat(interestRate);
+    if (!startDate || !maturityDate || isNaN(p) || isNaN(r)) return;
+
+    const start = new Date(startDate);
+    const end = new Date(maturityDate);
+    const diffMonths = Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 30.4)));
+
+    if (type === 'FD') {
+      const mat = calculateFDMaturity(p, r, diffMonths);
+      setExpectedMaturityValue(mat.toString());
+    } else {
+      // Approximate RD calculation
+      const n = diffMonths;
+      const totalInvested = p * n;
+      const interest = totalInvested * (r / 100) * (n / 24);
+      setExpectedMaturityValue(Math.round(totalInvested + interest).toString());
+    }
+  };
+
+  const handleCreateDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const p = parseFloat(depositAmount);
+    const r = parseFloat(interestRate);
+    const matVal = parseFloat(expectedMaturityValue) || p;
+
+    if (isNaN(p) || p <= 0 || isNaN(r) || !maturityDate) {
+      alert('Please fill deposit details properly.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const isMatured = maturityDate <= today;
+
+    const record: DepositRecord = {
+      type,
+      bankName: bankName.trim(),
+      accountOrReceiptNumber: accountOrReceiptNumber.trim() || undefined,
+      depositAmount: p,
+      interestRate: r,
+      startDate,
+      maturityDate,
+      expectedMaturityValue: matVal,
+      autoRenewal,
+      status: isMatured ? 'Matured' : 'Active',
+      notes: notes.trim(),
+      certificates,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    await db.deposits.add(record);
+    setIsModalOpen(false);
+  };
+
+  const handleDelete = async (id?: number) => {
+    if (!id) return;
+    if (confirm('Delete this deposit record?')) {
+      await db.deposits.delete(id);
+    }
+  };
+
+  // Filtered deposits
+  const filtered = useMemo(() => {
+    if (!deposits) return [];
+    return deposits.filter(d => {
+      if (typeFilter !== 'ALL' && d.type !== typeFilter) return false;
+      return true;
+    });
+  }, [deposits, typeFilter]);
+
+  const totalFDValue = useMemo(() => {
+    if (!deposits) return 0;
+    return deposits.filter(d => d.type === 'FD' && d.status === 'Active').reduce((s, d) => s + d.depositAmount, 0);
+  }, [deposits]);
+
+  const totalRDValue = useMemo(() => {
+    if (!deposits) return 0;
+    return deposits.filter(d => d.type === 'RD' && d.status === 'Active').reduce((s, d) => s + d.depositAmount, 0);
+  }, [deposits]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Fixed & Recurring Deposits</h2>
+          <p className="text-xs text-slate-500">Track FD/RD certificates, interest rates, maturities & auto-renewals</p>
+        </div>
+
+        <button
+          onClick={() => {
+            setType('FD');
+            setBankName('');
+            setAccountOrReceiptNumber('');
+            setDepositAmount('');
+            setInterestRate('');
+            setStartDate(today);
+            setMaturityDate('');
+            setExpectedMaturityValue('');
+            setAutoRenewal(false);
+            setNotes('');
+            setCertificates([]);
+            setIsModalOpen(true);
+          }}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-md shadow-purple-600/20"
+        >
+          <Plus className="w-4 h-4" />
+          Add Deposit
+        </button>
+      </div>
+
+      {/* Overview Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div
+          onClick={() => setTypeFilter('ALL')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            typeFilter === 'ALL'
+              ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">All Deposits</p>
+          <p className="text-lg font-black text-slate-900 dark:text-white mt-1">{deposits?.length || 0}</p>
+        </div>
+
+        <div
+          onClick={() => setTypeFilter('FD')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            typeFilter === 'FD'
+              ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-purple-600 dark:text-purple-400 uppercase tracking-wider">Active FDs</p>
+          <p className="text-lg font-black text-purple-600 dark:text-purple-400 mt-1">
+            {formatCurrency(totalFDValue)}
+          </p>
+        </div>
+
+        <div
+          onClick={() => setTypeFilter('RD')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            typeFilter === 'RD'
+              ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-teal-600 dark:text-teal-400 uppercase tracking-wider">Active RDs</p>
+          <p className="text-lg font-black text-teal-600 dark:text-teal-400 mt-1">
+            {formatCurrency(totalRDValue)}/mo
+          </p>
+        </div>
+      </div>
+
+      {/* Deposits List */}
+      {filtered.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <PiggyBank className="w-12 h-12 text-slate-300 mx-auto" />
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No Deposits Logged</p>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            Log your bank Fixed Deposits (FD) or Recurring Deposits (RD) with deposit certificates.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map(dep => {
+            const isMatured = dep.maturityDate <= today;
+            return (
+              <div
+                key={dep.id}
+                className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-base text-slate-900 dark:text-white">
+                          {dep.bankName}
+                        </h4>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                          {dep.type}
+                        </span>
+                        {dep.autoRenewal && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center gap-1 font-semibold">
+                            <RefreshCw className="w-3 h-3" /> Auto-Renew
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        A/C: {dep.accountOrReceiptNumber || 'N/A'} • Started: {formatDate(dep.startDate)}
+                      </p>
+                    </div>
+
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${
+                      isMatured
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                        : 'bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300'
+                    }`}>
+                      {isMatured ? 'Matured' : 'Active'}
+                    </span>
+                  </div>
+
+                  {/* Amounts */}
+                  <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="text-slate-400">
+                        {dep.type === 'FD' ? 'Principal Deposit' : 'Monthly Installment'}
+                      </span>
+                      <p className="font-extrabold text-sm text-slate-900 dark:text-white mt-0.5">
+                        {formatCurrency(dep.depositAmount)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span className="text-slate-400">Expected Maturity Value</span>
+                      <p className="font-extrabold text-sm text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {formatCurrency(dep.expectedMaturityValue)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                    <span>Rate: <strong>{dep.interestRate}% p.a.</strong></span>
+                    <span>Matures: <strong className={isMatured ? 'text-emerald-600' : 'text-slate-900 dark:text-white'}>{formatDate(dep.maturityDate)}</strong></span>
+                  </div>
+
+                  {/* Certificate preview */}
+                  {dep.certificates && dep.certificates.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 items-center">
+                      <span className="text-[11px] text-slate-400">Certificates:</span>
+                      {dep.certificates.map(c => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setViewingReceipt(c)}
+                          className="h-9 w-9 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 hover:opacity-80 transition"
+                        >
+                          <img src={c.dataUrl} alt={c.name} className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                  <button
+                    onClick={() => handleDelete(dep.id)}
+                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Deposit Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">Add Deposit (FD / RD)</h3>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDeposit} className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Deposit Type
+                  </label>
+                  <select
+                    value={type}
+                    onChange={e => setType(e.target.value as DepositType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none"
+                  >
+                    <option value="FD">Fixed Deposit (FD)</option>
+                    <option value="RD">Recurring Deposit (RD)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Bank / Institution Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. SBI, Post Office, HDFC"
+                    value={bankName}
+                    onChange={e => setBankName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    {type === 'FD' ? 'Deposit Amount (₹) *' : 'Monthly RD Amount (₹) *'}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="100000"
+                    value={depositAmount}
+                    onChange={e => setDepositAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Interest Rate (% p.a.) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    placeholder="7.25"
+                    value={interestRate}
+                    onChange={e => setInterestRate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={e => setStartDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Maturity Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={maturityDate}
+                    onChange={e => setMaturityDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between items-center">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Expected Maturity Value (₹)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAutoCalcMaturity}
+                    className="text-[11px] text-purple-600 dark:text-purple-400 hover:underline font-semibold"
+                  >
+                    Auto-Estimate
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  step="any"
+                  placeholder="Expected payout amount"
+                  value={expectedMaturityValue}
+                  onChange={e => setExpectedMaturityValue(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 items-center">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    A/C or Certificate No.
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="FD receipt / account number"
+                    value={accountOrReceiptNumber}
+                    onChange={e => setAccountOrReceiptNumber(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="autoRenewal"
+                    checked={autoRenewal}
+                    onChange={e => setAutoRenewal(e.target.checked)}
+                    className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                  />
+                  <label htmlFor="autoRenewal" className="text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+                    Auto-Renew on Maturity
+                  </label>
+                </div>
+              </div>
+
+              <ReceiptUploader
+                receipts={certificates}
+                onChange={setCertificates}
+              />
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-600/20"
+                >
+                  Save Deposit
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewingReceipt && (
+        <ReceiptViewerModal
+          receipt={viewingReceipt}
+          onClose={() => setViewingReceipt(null)}
+        />
+      )}
+    </div>
+  );
+};

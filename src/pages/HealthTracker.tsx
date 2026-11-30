@@ -1,0 +1,432 @@
+import React, { useState, useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  HeartPulse,
+  Plus,
+  Search,
+  FileSpreadsheet,
+  Download,
+  Stethoscope,
+  Pill,
+  FlaskConical,
+  Building2,
+  Trash2,
+  Calendar,
+  X
+} from 'lucide-react';
+import { useDatabase } from '../context/DatabaseContext';
+import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
+import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
+import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
+import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+
+const HEALTH_SUBCATS: HealthSubCategory[] = [
+  'Doctor Consultation',
+  'Pharmacy & Medicines',
+  'Lab Tests',
+  'Hospitalization',
+  'Equipment',
+  'Other'
+];
+
+const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
+
+export const HealthTracker: React.FC = () => {
+  const { db } = useDatabase();
+  const allExpenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
+
+  // Filter only health expenses
+  const healthExpenses = useMemo(() => {
+    if (!allExpenses) return [];
+    return allExpenses.filter(e => e.isHealth || e.category === 'Health & Medical');
+  }, [allExpenses]);
+
+  // Form State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(getTodayDateString());
+  const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
+  const [notes, setNotes] = useState('');
+  const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
+
+  // Search & Filter
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSubCatFilter, setSelectedSubCatFilter] = useState<string>('ALL');
+  const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
+
+  const handleOpenAdd = () => {
+    setAmount('');
+    setDate(getTodayDateString());
+    setHealthSubCategory('Doctor Consultation');
+    setPaymentMode('UPI');
+    setNotes('');
+    setReceipts([]);
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      alert('Please enter a valid amount.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const record: ExpenseRecord = {
+      amount: parsedAmount,
+      date,
+      category: 'Health & Medical',
+      isHealth: true,
+      healthSubCategory,
+      paymentMode,
+      notes: notes.trim(),
+      receipts,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    await db.expenses.add(record);
+    setIsModalOpen(false);
+  };
+
+  const handleDelete = async (id?: number) => {
+    if (!id) return;
+    if (confirm('Delete this medical record?')) {
+      await db.expenses.delete(id);
+    }
+  };
+
+  const filtered = useMemo(() => {
+    return healthExpenses.filter(item => {
+      if (selectedSubCatFilter !== 'ALL' && item.healthSubCategory !== selectedSubCatFilter) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchesNotes = (item.notes || '').toLowerCase().includes(q);
+        const matchesSubcat = (item.healthSubCategory || '').toLowerCase().includes(q);
+        const matchesReceiptText = item.receipts?.some(r => (r.ocrText || '').toLowerCase().includes(q));
+        return matchesNotes || matchesSubcat || matchesReceiptText;
+      }
+      return true;
+    });
+  }, [healthExpenses, selectedSubCatFilter, searchQuery]);
+
+  const totalHealthSpend = useMemo(() => {
+    return filtered.reduce((s, e) => s + (e.amount || 0), 0);
+  }, [filtered]);
+
+  // Subcategory breakdown
+  const subcatBreakdown = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const exp of healthExpenses) {
+      const sub = exp.healthSubCategory || 'Other';
+      map[sub] = (map[sub] || 0) + exp.amount;
+    }
+    return map;
+  }, [healthExpenses]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <HeartPulse className="w-6 h-6 text-rose-500" />
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">Health & Medical Vault</h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            Track prescriptions, doctor visits, lab tests & export for insurance or tax (80D) claims
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => exportExpensesToExcel(filtered, 'Scorpio_Medical_Expenses.xlsx')}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
+            title="Export Medical Claims to Excel"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span className="hidden sm:inline">Export Excel</span>
+          </button>
+
+          <button
+            onClick={() => exportExpensesToCSV(filtered, 'Scorpio_Medical_Expenses.csv')}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
+            title="Export to CSV"
+          >
+            <Download className="w-4 h-4" />
+            <span className="hidden sm:inline">CSV</span>
+          </button>
+
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-md shadow-rose-600/20"
+          >
+            <Plus className="w-4 h-4" />
+            Log Health Expense
+          </button>
+        </div>
+      </div>
+
+      {/* Subcategory Pills Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {HEALTH_SUBCATS.map(sub => {
+          const val = subcatBreakdown[sub] || 0;
+          return (
+            <div
+              key={sub}
+              onClick={() => setSelectedSubCatFilter(selectedSubCatFilter === sub ? 'ALL' : sub)}
+              className={`p-3 rounded-2xl border cursor-pointer transition text-left space-y-1 ${
+                selectedSubCatFilter === sub
+                  ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-600 shadow-sm'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-rose-200'
+              }`}
+            >
+              <p className="text-[11px] font-medium text-slate-500 truncate">{sub}</p>
+              <p className="font-extrabold text-sm text-slate-900 dark:text-white">
+                {formatCurrency(val)}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Search & Subcat Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <input
+            type="text"
+            placeholder="Search prescriptions, doctor names, or receipt OCR..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </div>
+
+        <select
+          value={selectedSubCatFilter}
+          onChange={e => setSelectedSubCatFilter(e.target.value)}
+          className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
+        >
+          <option value="ALL">All Medical Types</option>
+          {HEALTH_SUBCATS.map(sc => (
+            <option key={sc} value={sc}>{sc}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Total Banner */}
+      <div className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex items-center justify-between text-xs">
+        <span className="font-semibold text-rose-900 dark:text-rose-200">
+          Showing {filtered.length} medical records
+        </span>
+        <span className="font-black text-rose-700 dark:text-rose-300 text-base">
+          Total: {formatCurrency(totalHealthSpend)}
+        </span>
+      </div>
+
+      {/* Health List */}
+      {filtered.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <HeartPulse className="w-12 h-12 text-rose-300 mx-auto" />
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No Health Expenses Logged</p>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            Log pharmacy bills, lab reports, doctor consultation fees, and hospital receipts here.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map(item => (
+            <div
+              key={item.id}
+              className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-rose-300 dark:hover:border-rose-800 transition space-y-3"
+            >
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-base text-slate-900 dark:text-white">
+                      {formatCurrency(item.amount)}
+                    </span>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                      {item.healthSubCategory || 'Medical'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      {formatDate(item.date)}
+                    </span>
+                    <span>•</span>
+                    <span className="font-medium">{item.paymentMode}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleDelete(item.id)}
+                  className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              {item.notes && (
+                <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
+                  {item.notes}
+                </p>
+              )}
+
+              {item.receipts && item.receipts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold text-slate-400">Prescriptions & Bills:</span>
+                  {item.receipts.map(r => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setViewingReceipt(r)}
+                      className="relative h-12 w-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:opacity-80 transition group"
+                    >
+                      <img src={r.dataUrl} alt={r.name} className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Add Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+            
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <HeartPulse className="w-5 h-5 text-rose-500" />
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">Log Health & Medical Bill</h3>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Amount (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="0.00"
+                    value={amount}
+                    onChange={e => setAmount(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Medical Subcategory
+                  </label>
+                  <select
+                    value={healthSubCategory}
+                    onChange={e => setHealthSubCategory(e.target.value as HealthSubCategory)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {HEALTH_SUBCATS.map(sc => (
+                      <option key={sc} value={sc}>{sc}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={paymentMode}
+                    onChange={e => setPaymentMode(e.target.value as PaymentMode)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {PAYMENT_MODES.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Doctor / Clinic / Pharmacy Name & Notes
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Dr. Sharma Clinic - Cardiology consult & blood tests"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none"
+                />
+              </div>
+
+              <ReceiptUploader
+                receipts={receipts}
+                onChange={setReceipts}
+                onAutoFillAmount={amt => setAmount(amt.toString())}
+                onAutoFillDate={dStr => setDate(dStr)}
+              />
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20"
+                >
+                  Save Medical Entry
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewingReceipt && (
+        <ReceiptViewerModal
+          receipt={viewingReceipt}
+          onClose={() => setViewingReceipt(null)}
+        />
+      )}
+    </div>
+  );
+};

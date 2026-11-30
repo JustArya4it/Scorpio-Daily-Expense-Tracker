@@ -1,0 +1,194 @@
+import Dexie, { type Table } from 'dexie';
+import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload } from '../types';
+
+export class ScorpioDatabase extends Dexie {
+  expenses!: Table<ExpenseRecord, number>;
+  bills!: Table<BillRecord, number>;
+  loans!: Table<LoanRecord, number>;
+  deposits!: Table<DepositRecord, number>;
+
+  constructor(userEmail: string = 'guest') {
+    // Sanitize email for safe DB name
+    const sanitizedEmail = (userEmail || 'guest').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    const dbName = `ScorpioFinanceDB_${sanitizedEmail}`;
+    super(dbName);
+
+    this.version(1).stores({
+      expenses: '++id, amount, date, category, isHealth, paymentMode, createdAt, updatedAt',
+      bills: '++id, billerName, billType, dueDate, status, createdAt, updatedAt',
+      loans: '++id, loanName, lender, status, dueDayOfMonth, createdAt, updatedAt',
+      deposits: '++id, type, bankName, maturityDate, status, createdAt, updatedAt',
+    });
+  }
+}
+
+// Registry of database instances so we don't open duplicate connections
+const dbInstances = new Map<string, ScorpioDatabase>();
+
+export function getDatabaseForUser(userEmail: string = 'guest'): ScorpioDatabase {
+  const key = (userEmail || 'guest').toLowerCase().trim();
+  let db = dbInstances.get(key);
+  if (!db) {
+    db = new ScorpioDatabase(key);
+    dbInstances.set(key, db);
+  }
+  return db;
+}
+
+/**
+ * Checks if the guest database has any existing financial data
+ */
+export async function hasGuestData(): Promise<boolean> {
+  try {
+    const guestDb = getDatabaseForUser('guest');
+    const [expensesCount, billsCount, loansCount, depositsCount] = await Promise.all([
+      guestDb.expenses.count(),
+      guestDb.bills.count(),
+      guestDb.loans.count(),
+      guestDb.deposits.count()
+    ]);
+    return (expensesCount + billsCount + loansCount + depositsCount) > 0;
+  } catch (err) {
+    console.error('Error checking guest data:', err);
+    return false;
+  }
+}
+
+/**
+ * Migrates data from guest database to the logged-in user's database.
+ * If clearGuestAfter is true, guest DB is cleared.
+ */
+export async function migrateGuestDataToUser(userEmail: string, clearGuestAfter: boolean = true): Promise<{
+  expenses: number;
+  bills: number;
+  loans: number;
+  deposits: number;
+}> {
+  if (!userEmail || userEmail === 'guest') {
+    return { expenses: 0, bills: 0, loans: 0, deposits: 0 };
+  }
+
+  const guestDb = getDatabaseForUser('guest');
+  const targetDb = getDatabaseForUser(userEmail);
+
+  const [guestExpenses, guestBills, guestLoans, guestDeposits] = await Promise.all([
+    guestDb.expenses.toArray(),
+    guestDb.bills.toArray(),
+    guestDb.loans.toArray(),
+    guestDb.deposits.toArray()
+  ]);
+
+  // Strip old auto IDs so target DB assigns fresh IDs
+  const cleanExpenses = guestExpenses.map(item => { const { id, ...rest } = item; return rest as ExpenseRecord; });
+  const cleanBills = guestBills.map(item => { const { id, ...rest } = item; return rest as BillRecord; });
+  const cleanLoans = guestLoans.map(item => { const { id, ...rest } = item; return rest as LoanRecord; });
+  const cleanDeposits = guestDeposits.map(item => { const { id, ...rest } = item; return rest as DepositRecord; });
+
+  await targetDb.transaction('rw', targetDb.expenses, targetDb.bills, targetDb.loans, targetDb.deposits, async () => {
+    if (cleanExpenses.length > 0) await targetDb.expenses.bulkAdd(cleanExpenses);
+    if (cleanBills.length > 0) await targetDb.bills.bulkAdd(cleanBills);
+    if (cleanLoans.length > 0) await targetDb.loans.bulkAdd(cleanLoans);
+    if (cleanDeposits.length > 0) await targetDb.deposits.bulkAdd(cleanDeposits);
+  });
+
+  if (clearGuestAfter) {
+    await guestDb.transaction('rw', guestDb.expenses, guestDb.bills, guestDb.loans, guestDb.deposits, async () => {
+      await guestDb.expenses.clear();
+      await guestDb.bills.clear();
+      await guestDb.loans.clear();
+      await guestDb.deposits.clear();
+    });
+  }
+
+  return {
+    expenses: cleanExpenses.length,
+    bills: cleanBills.length,
+    loans: cleanLoans.length,
+    deposits: cleanDeposits.length
+  };
+}
+
+/**
+ * Export all data from a user's database into a JSON payload
+ */
+export async function exportUserPayload(userEmail: string): Promise<ExportDataPayload> {
+  const db = getDatabaseForUser(userEmail);
+  const [expenses, bills, loans, deposits] = await Promise.all([
+    db.expenses.toArray(),
+    db.bills.toArray(),
+    db.loans.toArray(),
+    db.deposits.toArray()
+  ]);
+
+  return {
+    version: '1.0.0',
+    exportedAt: new Date().toISOString(),
+    userEmail: userEmail || 'guest',
+    expenses,
+    bills,
+    loans,
+    deposits
+  };
+}
+
+/**
+ * Import/Merge data payload into a user's database
+ */
+export async function importUserPayload(userEmail: string, payload: ExportDataPayload): Promise<void> {
+  const db = getDatabaseForUser(userEmail);
+
+  await db.transaction('rw', db.expenses, db.bills, db.loans, db.deposits, async () => {
+    // Merge expenses
+    if (payload.expenses && payload.expenses.length > 0) {
+      for (const item of payload.expenses) {
+        const { id, ...rest } = item;
+        // Check if an expense with same createdAt exists
+        const existing = await db.expenses.where('createdAt').equals(rest.createdAt).first();
+        if (existing && existing.id) {
+          await db.expenses.update(existing.id, rest);
+        } else {
+          await db.expenses.add(rest as ExpenseRecord);
+        }
+      }
+    }
+
+    // Merge bills
+    if (payload.bills && payload.bills.length > 0) {
+      for (const item of payload.bills) {
+        const { id, ...rest } = item;
+        const existing = await db.bills.where('createdAt').equals(rest.createdAt).first();
+        if (existing && existing.id) {
+          await db.bills.update(existing.id, rest);
+        } else {
+          await db.bills.add(rest as BillRecord);
+        }
+      }
+    }
+
+    // Merge loans
+    if (payload.loans && payload.loans.length > 0) {
+      for (const item of payload.loans) {
+        const { id, ...rest } = item;
+        const existing = await db.loans.where('createdAt').equals(rest.createdAt).first();
+        if (existing && existing.id) {
+          await db.loans.update(existing.id, rest);
+        } else {
+          await db.loans.add(rest as LoanRecord);
+        }
+      }
+    }
+
+    // Merge deposits
+    if (payload.deposits && payload.deposits.length > 0) {
+      for (const item of payload.deposits) {
+        const { id, ...rest } = item;
+        const existing = await db.deposits.where('createdAt').equals(rest.createdAt).first();
+        if (existing && existing.id) {
+          await db.deposits.update(existing.id, rest);
+        } else {
+          await db.deposits.add(rest as DepositRecord);
+        }
+      }
+    }
+  });
+}

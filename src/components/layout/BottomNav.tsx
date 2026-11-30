@@ -1,0 +1,116 @@
+import React, { useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Receipt,
+  HeartPulse,
+  CreditCard,
+  MoreHorizontal,
+  Landmark,
+  PiggyBank,
+  FolderArchive,
+  Settings,
+  X
+} from 'lucide-react';
+
+const MAIN_TABS = [
+  { to: '/', label: 'Home', icon: LayoutDashboard },
+  { to: '/expenses', label: 'Expenses', icon: Receipt },
+  { to: '/bills', label: 'Bills', icon: CreditCard },
+  { to: '/health', label: 'Health', icon: HeartPulse }
+];
+
+const MORE_TABS = [
+  { to: '/loans', label: 'Loans & EMIs', icon: Landmark, desc: 'Track EMIs and remaining balances' },
+  { to: '/deposits', label: 'FD & RD Tracker', icon: PiggyBank, desc: 'Fixed & recurring deposit maturities' },
+  { to: '/vault', label: 'Receipt Vault', icon: FolderArchive, desc: 'Search all receipts with OCR' },
+  { to: '/settings', label: 'Settings & Cloud', icon: Settings, desc: 'Drive backup & accounts' }
+];
+
+export const BottomNav: React.FC = () => {
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+  return (
+    <>
+      {/* More menu drawer on mobile */}
+      {showMoreMenu && (
+        <div className="fixed inset-0 z-40 lg:hidden bg-black/60 backdrop-blur-sm animate-fadeIn flex flex-col justify-end">
+          <div className="bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-bold text-slate-900 dark:text-white">More Modules</h3>
+              <button
+                onClick={() => setShowMoreMenu(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              {MORE_TABS.map(item => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setShowMoreMenu(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3.5 p-3 rounded-2xl border transition ${
+                        isActive
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                          : 'border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                      }`
+                    }
+                  >
+                    <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm">{item.label}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.desc}</p>
+                    </div>
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Persistent Bottom Bar */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 safe-area-pb">
+        <div className="flex items-center justify-around">
+          {MAIN_TABS.map(tab => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                end={tab.to === '/'}
+                className={({ isActive }) =>
+                  `flex flex-col items-center py-1 px-3 rounded-xl transition ${
+                    isActive
+                      ? 'text-emerald-600 dark:text-emerald-400 font-bold scale-105'
+                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium'
+                  }`
+                }
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] mt-0.5">{tab.label}</span>
+              </NavLink>
+            );
+          })}
+
+          {/* More trigger */}
+          <button
+            onClick={() => setShowMoreMenu(true)}
+            className="flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
+          >
+            <MoreHorizontal className="w-5 h-5" />
+            <span className="text-[10px] mt-0.5">More</span>
+          </button>
+        </div>
+      </nav>
+    </>
+  );
+};

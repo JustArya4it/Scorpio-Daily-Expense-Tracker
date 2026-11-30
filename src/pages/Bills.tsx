@@ -1,0 +1,607 @@
+import React, { useState, useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  CreditCard,
+  Plus,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Trash2,
+  Check,
+  Calendar,
+  X,
+  FileText
+} from 'lucide-react';
+import { useDatabase } from '../context/DatabaseContext';
+import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
+import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
+import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+
+const BILL_TYPES: BillType[] = [
+  'Credit Card',
+  'Electricity',
+  'Water',
+  'Gas',
+  'Internet/Broadband',
+  'Mobile',
+  'Insurance',
+  'Rent',
+  'Other'
+];
+
+export const Bills: React.FC = () => {
+  const { db } = useDatabase();
+  const bills = useLiveQuery(() => db.bills.reverse().sortBy('dueDate'), [db]);
+
+  const today = getTodayDateString();
+
+  // Add / Edit Modal
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [billerName, setBillerName] = useState('');
+  const [billType, setBillType] = useState<BillType>('Credit Card');
+  const [statementDate, setStatementDate] = useState('');
+  const [dueDate, setDueDate] = useState(today);
+  const [totalDue, setTotalDue] = useState('');
+  const [minDue, setMinDue] = useState('');
+  const [notes, setNotes] = useState('');
+  const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
+
+  // Mark as Paid Modal
+  const [payingBill, setPayingBill] = useState<BillRecord | null>(null);
+  const [paymentDate, setPaymentDate] = useState(today);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
+  const [paymentReceipts, setPaymentReceipts] = useState<ReceiptAttachment[]>([]);
+
+  // Filter
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'PAID' | 'OVERDUE'>('ALL');
+  const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
+
+  const handleOpenAdd = () => {
+    setBillerName('');
+    setBillType('Credit Card');
+    setStatementDate('');
+    setDueDate(today);
+    setTotalDue('');
+    setMinDue('');
+    setNotes('');
+    setReceipts([]);
+    setIsModalOpen(true);
+  };
+
+  const handleCreateBill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedTotal = parseFloat(totalDue);
+    if (isNaN(parsedTotal) || parsedTotal <= 0) {
+      alert('Please enter a valid total due amount.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const isOverdue = dueDate < today;
+
+    const record: BillRecord = {
+      billerName: billerName.trim(),
+      billType,
+      statementDate: statementDate || undefined,
+      dueDate,
+      totalDue: parsedTotal,
+      minDue: minDue ? parseFloat(minDue) : undefined,
+      status: isOverdue ? 'Overdue' : 'Pending',
+      notes: notes.trim(),
+      receipts,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    await db.bills.add(record);
+    setIsModalOpen(false);
+  };
+
+  const handleConfirmPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingBill?.id) return;
+
+    const now = new Date().toISOString();
+    const updatedReceipts = [...payingBill.receipts, ...paymentReceipts];
+
+    await db.bills.update(payingBill.id, {
+      status: 'Paid',
+      paymentDate,
+      paymentMode,
+      receipts: updatedReceipts,
+      updatedAt: now
+    });
+
+    setPayingBill(null);
+    setPaymentReceipts([]);
+  };
+
+  const handleDelete = async (id?: number) => {
+    if (!id) return;
+    if (confirm('Delete this bill record?')) {
+      await db.bills.delete(id);
+    }
+  };
+
+  // Processed bills with live overdue status
+  const processedBills = useMemo(() => {
+    if (!bills) return [];
+    return bills.map(b => {
+      if (b.status === 'Pending' && b.dueDate < today) {
+        return { ...b, status: 'Overdue' as BillStatus };
+      }
+      return b;
+    });
+  }, [bills, today]);
+
+  const filteredBills = useMemo(() => {
+    return processedBills.filter(b => {
+      if (statusFilter === 'ALL') return true;
+      if (statusFilter === 'PENDING') return b.status === 'Pending';
+      if (statusFilter === 'PAID') return b.status === 'Paid';
+      if (statusFilter === 'OVERDUE') return b.status === 'Overdue';
+      return true;
+    });
+  }, [processedBills, statusFilter]);
+
+  // Aggregate Metrics
+  const totalPendingDue = useMemo(() => {
+    return processedBills
+      .filter(b => b.status !== 'Paid')
+      .reduce((sum, b) => sum + (b.totalDue || 0), 0);
+  }, [processedBills]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Bills & Credit Cards</h2>
+          <p className="text-xs text-slate-500">Track payment due dates, statement cycles & proof receipts</p>
+        </div>
+
+        <button
+          onClick={handleOpenAdd}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20"
+        >
+          <Plus className="w-4 h-4" />
+          Add Bill / Card
+        </button>
+      </div>
+
+      {/* Metrics Banner */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div
+          onClick={() => setStatusFilter('ALL')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            statusFilter === 'ALL'
+              ? 'bg-slate-100 dark:bg-slate-800 border-slate-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">All Bills</p>
+          <p className="text-lg font-black text-slate-900 dark:text-white mt-1">{processedBills.length}</p>
+        </div>
+
+        <div
+          onClick={() => setStatusFilter('PENDING')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            statusFilter === 'PENDING'
+              ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-amber-600 dark:text-amber-400 uppercase tracking-wider">Pending Dues</p>
+          <p className="text-lg font-black text-amber-600 dark:text-amber-400 mt-1">
+            {processedBills.filter(b => b.status === 'Pending').length}
+          </p>
+        </div>
+
+        <div
+          onClick={() => setStatusFilter('OVERDUE')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            statusFilter === 'OVERDUE'
+              ? 'bg-red-50 dark:bg-red-950/60 border-red-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-red-600 dark:text-red-400 uppercase tracking-wider">Overdue</p>
+          <p className="text-lg font-black text-red-600 dark:text-red-400 mt-1">
+            {processedBills.filter(b => b.status === 'Overdue').length}
+          </p>
+        </div>
+
+        <div
+          onClick={() => setStatusFilter('PAID')}
+          className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+            statusFilter === 'PAID'
+              ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 font-bold'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+          }`}
+        >
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Paid</p>
+          <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1">
+            {processedBills.filter(b => b.status === 'Paid').length}
+          </p>
+        </div>
+      </div>
+
+      {/* Total Due Banner */}
+      {totalPendingDue > 0 && (
+        <div className="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-between text-xs">
+          <span className="font-semibold flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-amber-500" />
+            Total Outstanding Balance Across All Due Bills:
+          </span>
+          <span className="font-extrabold text-base">{formatCurrency(totalPendingDue)}</span>
+        </div>
+      )}
+
+      {/* Bills Cards List */}
+      {filteredBills.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <CreditCard className="w-12 h-12 text-slate-300 mx-auto" />
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No Bills Found</p>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            Click "Add Bill / Card" to log your credit cards, utilities, rent, or insurance.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredBills.map(bill => {
+            const isOverdue = bill.status === 'Overdue';
+            const isPaid = bill.status === 'Paid';
+
+            return (
+              <div
+                key={bill.id}
+                className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border transition shadow-sm space-y-3 flex flex-col justify-between ${
+                  isPaid
+                    ? 'border-emerald-200 dark:border-emerald-900/60'
+                    : isOverdue
+                    ? 'border-red-300 dark:border-red-900/80 bg-red-50/20 dark:bg-red-950/20'
+                    : 'border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                <div>
+                  {/* Top row */}
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-base text-slate-900 dark:text-white">
+                          {bill.billerName}
+                        </h4>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
+                          {bill.billType}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Due Date: <strong className={isOverdue ? 'text-red-500' : ''}>{formatDate(bill.dueDate)}</strong>
+                        {bill.statementDate && ` (Stmt: ${formatDate(bill.statementDate)})`}
+                      </p>
+                    </div>
+
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${
+                      isPaid
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                        : isOverdue
+                        ? 'bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                    }`}>
+                      {bill.status}
+                    </span>
+                  </div>
+
+                  {/* Amounts */}
+                  <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-slate-400 uppercase font-semibold">Total Due</span>
+                      <p className="font-black text-lg text-slate-900 dark:text-white">
+                        {formatCurrency(bill.totalDue)}
+                      </p>
+                    </div>
+
+                    {bill.minDue && bill.minDue > 0 && (
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 uppercase font-semibold">Min Due</span>
+                        <p className="font-semibold text-sm text-slate-700 dark:text-slate-300">
+                          {formatCurrency(bill.minDue)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {bill.notes && (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      {bill.notes}
+                    </p>
+                  )}
+
+                  {/* Receipts */}
+                  {bill.receipts && bill.receipts.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 items-center">
+                      <span className="text-[11px] text-slate-400">Bills & Receipts:</span>
+                      {bill.receipts.map(r => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setViewingReceipt(r)}
+                          className="h-9 w-9 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 hover:opacity-80 transition"
+                        >
+                          <img src={r.dataUrl} alt={r.name} className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {isPaid && bill.paymentDate && (
+                    <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Paid on {formatDate(bill.paymentDate)} via {bill.paymentMode || 'UPI'}
+                    </p>
+                  )}
+                </div>
+
+                {/* Card Actions */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  {!isPaid ? (
+                    <button
+                      onClick={() => {
+                        setPayingBill(bill);
+                        setPaymentDate(today);
+                        setPaymentMode('UPI');
+                        setPaymentReceipts([]);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Mark as Paid
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-400 font-medium">Payment Recorded</span>
+                  )}
+
+                  <button
+                    onClick={() => handleDelete(bill.id)}
+                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Bill Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">Add Bill / Credit Card</h3>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBill} className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Biller / Card Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. HDFC Regalia, Bescom Power"
+                    value={billerName}
+                    onChange={e => setBillerName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Bill Type
+                  </label>
+                  <select
+                    value={billType}
+                    onChange={e => setBillType(e.target.value as BillType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {BILL_TYPES.map(bt => (
+                      <option key={bt} value={bt}>{bt}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Total Due (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="0.00"
+                    value={totalDue}
+                    onChange={e => setTotalDue(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Minimum Due (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="Optional"
+                    value={minDue}
+                    onChange={e => setMinDue(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Due Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={dueDate}
+                    onChange={e => setDueDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Statement Date
+                  </label>
+                  <input
+                    type="date"
+                    value={statementDate}
+                    onChange={e => setStatementDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Notes
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Autopay active, Card ending 4821"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none"
+                />
+              </div>
+
+              <ReceiptUploader
+                receipts={receipts}
+                onChange={setReceipts}
+                onAutoFillAmount={amt => setTotalDue(amt.toString())}
+                onAutoFillDate={dStr => setDueDate(dStr)}
+              />
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20"
+                >
+                  Save Bill
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Mark As Paid Modal */}
+      {payingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                Record Payment for {payingBill.billerName}
+              </h3>
+              <button
+                onClick={() => setPayingBill(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPayment} className="space-y-4">
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex justify-between items-center text-xs">
+                <span className="font-semibold text-emerald-900 dark:text-emerald-200">Amount Being Paid:</span>
+                <span className="font-extrabold text-base text-emerald-700 dark:text-emerald-300">
+                  {formatCurrency(payingBill.totalDue)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Payment Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={paymentDate}
+                    onChange={e => setPaymentDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Payment Mode</label>
+                  <select
+                    value={paymentMode}
+                    onChange={e => setPaymentMode(e.target.value as PaymentMode)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  >
+                    <option value="UPI">UPI</option>
+                    <option value="NetBanking">NetBanking</option>
+                    <option value="Card">Debit Card</option>
+                    <option value="Cash">Cash</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Payment Receipt / Screenshot */}
+              <ReceiptUploader
+                receipts={paymentReceipts}
+                onChange={setPaymentReceipts}
+              />
+
+              <div className="pt-3 flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setPayingBill(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20"
+                >
+                  Confirm Payment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewingReceipt && (
+        <ReceiptViewerModal
+          receipt={viewingReceipt}
+          onClose={() => setViewingReceipt(null)}
+        />
+      )}
+    </div>
+  );
+};

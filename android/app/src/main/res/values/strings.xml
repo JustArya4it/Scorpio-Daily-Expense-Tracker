@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Scorpio Daily Expense Tracker</string>
+    <string name="title_activity_main">Scorpio Daily Expense Tracker</string>
+    <string name="package_name">com.justarya4it.scorpiodailyexpensetracker</string>
+    <string name="custom_url_scheme">com.justarya4it.scorpiodailyexpensetracker</string>
+</resources>

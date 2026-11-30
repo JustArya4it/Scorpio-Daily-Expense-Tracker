@@ -1,0 +1,133 @@
+export type PaymentMode = 'UPI' | 'Cash' | 'Card' | 'NetBanking';
+
+export type ExpenseCategory =
+  | 'Food & Dining'
+  | 'Travel & Fuel'
+  | 'Groceries'
+  | 'Shopping'
+  | 'Health & Medical'
+  | 'Entertainment'
+  | 'Utilities'
+  | 'Education'
+  | 'Personal Care'
+  | 'Other';
+
+export type HealthSubCategory = 'Doctor Consultation' | 'Pharmacy & Medicines' | 'Lab Tests' | 'Hospitalization' | 'Equipment' | 'Other';
+
+export interface ReceiptAttachment {
+  id: string;
+  name: string;
+  dataUrl: string; // Base64 data URL
+  ocrText?: string;
+  sizeBytes?: number;
+  uploadedAt: string;
+}
+
+export interface ExpenseRecord {
+  id?: number;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  category: ExpenseCategory;
+  isHealth: boolean;
+  healthSubCategory?: HealthSubCategory;
+  paymentMode: PaymentMode;
+  notes?: string;
+  receipts: ReceiptAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BillStatus = 'Pending' | 'Paid' | 'Overdue';
+export type BillType = 'Credit Card' | 'Electricity' | 'Water' | 'Gas' | 'Internet/Broadband' | 'Mobile' | 'Insurance' | 'Rent' | 'Other';
+
+export interface BillRecord {
+  id?: number;
+  billerName: string;
+  billType: BillType;
+  statementDate?: string; // YYYY-MM-DD
+  dueDate: string; // YYYY-MM-DD
+  totalDue: number;
+  minDue?: number;
+  status: BillStatus;
+  paymentDate?: string;
+  paymentMode?: PaymentMode;
+  notes?: string;
+  receipts: ReceiptAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type LoanStatus = 'Active' | 'Closed';
+
+export interface EMILog {
+  id: string;
+  date: string;
+  amountPaid: number;
+  paymentMode: PaymentMode;
+  proofReceipts: ReceiptAttachment[];
+  notes?: string;
+}
+
+export interface LoanRecord {
+  id?: number;
+  loanName: string;
+  lender: string;
+  principal: number;
+  interestRate: number; // in %
+  tenureMonths: number;
+  emiAmount: number;
+  dueDayOfMonth: number; // 1-31
+  remainingBalance: number;
+  startDate: string;
+  status: LoanStatus;
+  notes?: string;
+  emiLogs: EMILog[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DepositType = 'FD' | 'RD';
+export type DepositStatus = 'Active' | 'Matured' | 'Closed';
+
+export interface DepositRecord {
+  id?: number;
+  type: DepositType;
+  bankName: string;
+  accountOrReceiptNumber?: string;
+  depositAmount: number; // Installment for RD, Lump sum for FD
+  interestRate: number; // in %
+  startDate: string;
+  maturityDate: string;
+  expectedMaturityValue: number;
+  autoRenewal: boolean;
+  status: DepositStatus;
+  notes?: string;
+  certificates: ReceiptAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserProfile {
+  email: string;
+  name: string;
+  picture?: string;
+  isGuest: boolean;
+}
+
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
+
+export interface SyncStatus {
+  state: SyncState;
+  lastSyncedAt: string | null;
+  error?: string;
+}
+
+export interface ExportDataPayload {
+  version: string;
+  exportedAt: string;
+  userEmail: string;
+  expenses: ExpenseRecord[];
+  bills: BillRecord[];
+  loans: LoanRecord[];
+  deposits: DepositRecord[];
+}
