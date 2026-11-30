@@ -12,7 +12,9 @@ import {
   Building2,
   Trash2,
   Calendar,
-  X
+  X,
+  User,
+  Tag
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
@@ -20,6 +22,7 @@ import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatt
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { TagInput } from '../components/common/TagInput';
 
 const HEALTH_SUBCATS: HealthSubCategory[] = [
   'Doctor Consultation',
@@ -47,6 +50,7 @@ export const HealthTracker: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
+  const [tag, setTag] = useState('');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [notes, setNotes] = useState('');
   const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
@@ -56,10 +60,21 @@ export const HealthTracker: React.FC = () => {
   const [selectedSubCatFilter, setSelectedSubCatFilter] = useState<string>('ALL');
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
 
+  // Dynamic tags from existing health records
+  const availableTags = useMemo(() => {
+    if (!healthExpenses) return [];
+    const set = new Set<string>();
+    healthExpenses.forEach(e => {
+      if (e.tag?.trim()) set.add(e.tag.trim());
+    });
+    return Array.from(set);
+  }, [healthExpenses]);
+
   const handleOpenAdd = () => {
     setAmount('');
     setDate(getTodayDateString());
     setHealthSubCategory('Doctor Consultation');
+    setTag('');
     setPaymentMode('UPI');
     setNotes('');
     setReceipts([]);
@@ -79,6 +94,7 @@ export const HealthTracker: React.FC = () => {
       amount: parsedAmount,
       date,
       category: 'Health & Medical',
+      tag: tag.trim() || undefined,
       isHealth: true,
       healthSubCategory,
       paymentMode,
@@ -110,8 +126,9 @@ export const HealthTracker: React.FC = () => {
         const q = searchQuery.toLowerCase();
         const matchesNotes = (item.notes || '').toLowerCase().includes(q);
         const matchesSubcat = (item.healthSubCategory || '').toLowerCase().includes(q);
+        const matchesTag = (item.tag || '').toLowerCase().includes(q);
         const matchesReceiptText = item.receipts?.some(r => (r.ocrText || '').toLowerCase().includes(q));
-        return matchesNotes || matchesSubcat || matchesReceiptText;
+        return matchesNotes || matchesSubcat || matchesTag || matchesReceiptText;
       }
       return true;
     });
@@ -250,13 +267,19 @@ export const HealthTracker: React.FC = () => {
             >
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-base text-slate-900 dark:text-white">
                       {formatCurrency(item.amount)}
                     </span>
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
                       {item.healthSubCategory || 'Medical'}
                     </span>
+                    {item.tag && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
+                        <User className="w-3 h-3 text-violet-500" />
+                        {item.tag}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 text-xs text-slate-500">
                     <span className="flex items-center gap-1">
@@ -395,6 +418,14 @@ export const HealthTracker: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none"
                 />
               </div>
+
+              <TagInput
+                value={tag}
+                onChange={setTag}
+                label="Patient / For Whom / Tag (Optional)"
+                placeholder="e.g. Dad, Mom, Self, Child"
+                suggestedTags={['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family', ...availableTags.filter(t => !['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family'].includes(t))]}
+              />
 
               <ReceiptUploader
                 receipts={receipts}

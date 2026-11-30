@@ -19,6 +19,13 @@ export class ScorpioDatabase extends Dexie {
       loans: '++id, loanName, lender, status, dueDayOfMonth, createdAt, updatedAt',
       deposits: '++id, type, bankName, maturityDate, status, createdAt, updatedAt',
     });
+
+    this.version(2).stores({
+      expenses: '++id, amount, date, category, isHealth, paymentMode, tag, createdAt, updatedAt',
+      bills: '++id, billerName, billType, dueDate, status, tag, createdAt, updatedAt',
+      loans: '++id, loanName, lender, status, dueDayOfMonth, tag, createdAt, updatedAt',
+      deposits: '++id, type, bankName, maturityDate, status, tag, createdAt, updatedAt',
+    });
   }
 }
 

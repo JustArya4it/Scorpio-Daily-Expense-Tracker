@@ -31,6 +31,7 @@ export interface ExpenseRecord {
   isHealth: boolean;
   healthSubCategory?: HealthSubCategory;
   paymentMode: PaymentMode;
+  tag?: string;
   notes?: string;
   receipts: ReceiptAttachment[];
   createdAt: string;
@@ -44,6 +45,7 @@ export interface BillRecord {
   id?: number;
   billerName: string;
   billType: BillType;
+  tag?: string; // e.g. 'Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family'
   statementDate?: string; // YYYY-MM-DD
   dueDate: string; // YYYY-MM-DD
   totalDue: number;
@@ -72,6 +74,7 @@ export interface LoanRecord {
   id?: number;
   loanName: string;
   lender: string;
+  tag?: string;
   principal: number;
   interestRate: number; // in %
   tenureMonths: number;
@@ -94,6 +97,7 @@ export interface DepositRecord {
   type: DepositType;
   bankName: string;
   accountOrReceiptNumber?: string;
+  tag?: string; // e.g. 'Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family'
   depositAmount: number; // Installment for RD, Lump sum for FD
   interestRate: number; // in %
   startDate: string;

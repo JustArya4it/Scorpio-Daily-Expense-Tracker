@@ -12,7 +12,8 @@ import {
   CreditCard,
   FileSpreadsheet,
   X,
-  Calendar
+  Calendar,
+  User
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
@@ -20,6 +21,7 @@ import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatt
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { TagInput } from '../components/common/TagInput';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Food & Dining',
@@ -54,6 +56,7 @@ export const Expenses: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [category, setCategory] = useState<ExpenseCategory>('Food & Dining');
+  const [tag, setTag] = useState('');
   const [isHealth, setIsHealth] = useState(false);
   const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
@@ -64,6 +67,16 @@ export const Expenses: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
 
+  // Dynamic tags from existing expenses
+  const availableTags = useMemo(() => {
+    if (!expenses) return [];
+    const set = new Set<string>();
+    expenses.forEach(e => {
+      if (e.tag?.trim()) set.add(e.tag.trim());
+    });
+    return Array.from(set);
+  }, [expenses]);
+
   // Receipt Viewer
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
 
@@ -71,6 +84,7 @@ export const Expenses: React.FC = () => {
     setAmount('');
     setDate(getTodayDateString());
     setCategory('Food & Dining');
+    setTag('');
     setIsHealth(false);
     setHealthSubCategory('Doctor Consultation');
     setPaymentMode('UPI');
@@ -101,6 +115,7 @@ export const Expenses: React.FC = () => {
       amount: parsedAmount,
       date,
       category,
+      tag: tag.trim() || undefined,
       isHealth: category === 'Health & Medical' || isHealth,
       healthSubCategory: (category === 'Health & Medical' || isHealth) ? healthSubCategory : undefined,
       paymentMode,
@@ -137,8 +152,9 @@ export const Expenses: React.FC = () => {
         const matchesCategory = exp.category.toLowerCase().includes(q);
         const matchesNotes = (exp.notes || '').toLowerCase().includes(q);
         const matchesSubcat = (exp.healthSubCategory || '').toLowerCase().includes(q);
+        const matchesTag = (exp.tag || '').toLowerCase().includes(q);
         const matchesReceiptText = exp.receipts?.some(r => (r.ocrText || '').toLowerCase().includes(q));
-        return matchesCategory || matchesNotes || matchesSubcat || matchesReceiptText;
+        return matchesCategory || matchesNotes || matchesSubcat || matchesTag || matchesReceiptText;
       }
       return true;
     });
@@ -251,6 +267,12 @@ export const Expenses: React.FC = () => {
                     }`}>
                       {item.category}
                     </span>
+                    {item.tag && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
+                        <User className="w-3 h-3 text-violet-500" />
+                        {item.tag}
+                      </span>
+                    )}
                     {item.healthSubCategory && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                         {item.healthSubCategory}
@@ -417,6 +439,14 @@ export const Expenses: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none"
                 />
               </div>
+
+              <TagInput
+                value={tag}
+                onChange={setTag}
+                label="For Whom / Tag (Optional)"
+                placeholder="e.g. Self, Dad, Mom, Child"
+                suggestedTags={['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family', ...availableTags.filter(t => !['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family'].includes(t))]}
+              />
 
               {/* Receipts & OCR */}
               <ReceiptUploader

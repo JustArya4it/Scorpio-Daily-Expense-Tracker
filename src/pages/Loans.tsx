@@ -11,13 +11,15 @@ import {
   History,
   FileCheck,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  User
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { LoanRecord, EMILog, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, calculateEMI, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { TagInput } from '../components/common/TagInput';
 
 export const Loans: React.FC = () => {
   const { db, scheduleAutoSync } = useDatabase();
@@ -29,6 +31,7 @@ export const Loans: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [loanName, setLoanName] = useState('');
   const [lender, setLender] = useState('');
+  const [tag, setTag] = useState('');
   const [principal, setPrincipal] = useState('');
   const [interestRate, setInterestRate] = useState('');
   const [tenureMonths, setTenureMonths] = useState('');
@@ -48,6 +51,16 @@ export const Loans: React.FC = () => {
   // Expandable EMI logs
   const [expandedLoanId, setExpandedLoanId] = useState<number | null>(null);
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
+
+  // Dynamic tags from existing loans
+  const availableTags = useMemo(() => {
+    if (!loans) return [];
+    const set = new Set<string>();
+    loans.forEach(l => {
+      if (l.tag?.trim()) set.add(l.tag.trim());
+    });
+    return Array.from(set);
+  }, [loans]);
 
   // Auto calculate EMI helper
   const handleAutoCalcEMI = () => {
@@ -77,6 +90,7 @@ export const Loans: React.FC = () => {
     const record: LoanRecord = {
       loanName: loanName.trim(),
       lender: lender.trim(),
+      tag: tag.trim() || undefined,
       principal: p,
       interestRate: r,
       tenureMonths: t,
@@ -158,6 +172,7 @@ export const Loans: React.FC = () => {
           onClick={() => {
             setLoanName('');
             setLender('');
+            setTag('');
             setPrincipal('');
             setInterestRate('');
             setTenureMonths('');
@@ -211,13 +226,19 @@ export const Loans: React.FC = () => {
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-bold text-base text-slate-900 dark:text-white">
                         {loan.loanName}
                       </h4>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
                         {loan.lender}
                       </span>
+                      {loan.tag && (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
+                          <User className="w-3 h-3 text-violet-500" />
+                          {loan.tag}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       EMI Due: <strong>{loan.dueDayOfMonth}th of every month</strong> • Started: {formatDate(loan.startDate)}
@@ -517,6 +538,14 @@ export const Loans: React.FC = () => {
                   />
                 </div>
               </div>
+
+              <TagInput
+                value={tag}
+                onChange={setTag}
+                label="For Whom / Tag (Optional)"
+                placeholder="e.g. Self, Family, Son"
+                suggestedTags={['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family', ...availableTags.filter(t => !['Self', 'Dad', 'Mom', 'Spouse', 'Child', 'Family'].includes(t))]}
+              />
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
                 <button
