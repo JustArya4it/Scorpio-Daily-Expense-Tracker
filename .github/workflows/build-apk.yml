@@ -71,13 +71,14 @@ jobs:
         working-directory: android
         run: |
           ./gradlew assembleDebug --stacktrace --no-daemon 2>&1 | tee /tmp/gradle_output.log
-          if [ ${PIPESTATUS[0]} -ne 0 ]; then
-            echo "### ❌ Gradle Build Error Details" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            tail -n 100 /tmp/gradle_output.log >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload Build Log on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: /tmp/gradle_output.log
 
       - name: Locate and Stage APK for Release
         run: |
