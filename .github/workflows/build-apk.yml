@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -79,6 +82,18 @@ jobs:
         with:
           name: gradle-build-log
           path: /tmp/gradle_output.log
+
+      - name: Save and Push Build Error to Branch
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B build-error-log
+          mkdir -p .build_logs
+          tail -n 400 /tmp/gradle_output.log > .build_logs/error.txt
+          git add .build_logs/error.txt
+          git commit -m "build error [skip ci]" || true
+          git push -f origin build-error-log || true
 
       - name: Locate and Stage APK for Release
         run: |
