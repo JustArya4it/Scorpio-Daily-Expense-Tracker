@@ -276,7 +276,7 @@ export function pushLocalConsentConfirmation(viewerEmail: string, summary: Famil
     const updatedConnections = exists
       ? cfg.connections.map(c =>
           c.email.toLowerCase() === ownerEmail
-            ? { ...c, status: 'active' as const, lastFetchedAt: nowIso, summary }
+            ? { ...c, status: 'active' as const, source: 'local' as const, lastFetchedAt: nowIso, summary }
             : c
         )
       : [
@@ -286,6 +286,7 @@ export function pushLocalConsentConfirmation(viewerEmail: string, summary: Famil
             name: summary.ownerName || ownerEmail.split('@')[0],
             relationship: 'Family' as const,
             status: 'active' as const,
+            source: 'local' as const,
             addedAt: nowIso,
             lastFetchedAt: nowIso,
             summary
@@ -297,6 +298,33 @@ export function pushLocalConsentConfirmation(viewerEmail: string, summary: Famil
       ...cfg,
       connections: updatedConnections,
       updatedAt: nowIso
+    });
+  } catch {}
+}
+
+export function revokeLocalConsentConfirmation(viewerEmail: string, ownerEmail: string): void {
+  if (!viewerEmail || viewerEmail === 'guest' || !ownerEmail) return;
+  try {
+    const cfg = loadFamilyConfig(viewerEmail);
+    const normalizedOwner = ownerEmail.toLowerCase().trim();
+    const hasMatch = cfg.connections.some(c => c.email.toLowerCase().trim() === normalizedOwner);
+    if (!hasMatch) return;
+
+    const updatedConnections = cfg.connections.map(c => {
+      if (c.email.toLowerCase().trim() !== normalizedOwner) return c;
+      return {
+        ...c,
+        status: 'revoked' as const,
+        driveFileId: undefined,
+        lastFetchedAt: undefined,
+        summary: undefined
+      };
+    });
+
+    saveFamilyConfig(viewerEmail, {
+      ...cfg,
+      connections: updatedConnections,
+      updatedAt: new Date().toISOString()
     });
   } catch {}
 }

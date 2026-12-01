@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Users,
@@ -7,6 +7,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Clock,
+  XCircle,
   Trash2,
   Copy,
   Check,
@@ -32,7 +33,8 @@ import {
   buildPrivacySafeFamilySummary,
   decodeFamilyShareCode,
   encodeFamilyShareCode,
-  pushLocalPermissionRequest
+  pushLocalPermissionRequest,
+  revokeLocalConsentConfirmation
 } from '../utils/familySharing';
 import { evaluateBudgetStatus } from '../utils/budget';
 import {
@@ -44,7 +46,7 @@ import {
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
 
 export const FamilySharing: React.FC = () => {
-  const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead } = useAuth();
+  const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead, hasFamilyDriveReadScope } = useAuth();
   const { db, familyConfig, updateFamilyConfig, budgetConfig, isOnline, checkIncomingPermissionRequests } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]) || [];
 
@@ -204,6 +206,44 @@ export const FamilySharing: React.FC = () => {
     });
   };
 
+  // Auto-check Drive shared summaries when opening Family & Friends so revocations apply immediately
+  useEffect(() => {
+    if (
+      user.isGuest ||
+      !accessToken ||
+      !isOnline ||
+      !hasFamilyDriveReadScope ||
+      familyConfig.connections.length === 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await fetchSharedFamilySummariesFromDrive(
+          accessToken,
+          user.email,
+          familyConfig.connections
+        );
+        if (cancelled) return;
+        if (result.revokedCount > 0 || result.matchedCount > 0) {
+          updateFamilyConfig({
+            ...familyConfig,
+            connections: result.connections
+          });
+        }
+        setDiscoveredShared(result.unmatchedSharedFiles);
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Run on page mount / auth change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.email, user.isGuest, hasFamilyDriveReadScope]);
+
   // Fetch agreed summaries from Google Drive (requests incremental drive.readonly consent)
   const handleSyncFromDrive = async () => {
     if (user.isGuest) {
@@ -232,9 +272,18 @@ export const FamilySharing: React.FC = () => {
       });
       setDiscoveredShared(result.unmatchedSharedFiles);
 
-      if (result.matchedCount > 0) {
+      if (result.revokedCount > 0 && result.matchedCount === 0) {
         setStatusBanner({
-          text: `Synced ${result.matchedCount} agreed family/friend expense ${result.matchedCount === 1 ? 'summary' : 'summaries'} from Google Drive.`,
+          text: `Permission was revoked for ${result.revokedCount} ${result.revokedCount === 1 ? 'account' : 'accounts'}. Their expense summary is no longer visible.`,
+          type: 'info'
+        });
+      } else if (result.matchedCount > 0) {
+        const revokedNote =
+          result.revokedCount > 0
+            ? ` (${result.revokedCount} revoked ${result.revokedCount === 1 ? 'summary' : 'summaries'} cleared.)`
+            : '';
+        setStatusBanner({
+          text: `Synced ${result.matchedCount} agreed family/friend expense ${result.matchedCount === 1 ? 'summary' : 'summaries'} from Google Drive.${revokedNote}`,
           type: 'success'
         });
       } else if (result.unmatchedSharedFiles.length > 0) {
@@ -244,7 +293,7 @@ export const FamilySharing: React.FC = () => {
         });
       } else {
         setStatusBanner({
-          text: 'No agreed summaries found in Drive yet. Ask your family member to tap "Agree & Share" for your Gmail (or use Share Code).',
+          text: 'No agreed summaries found in Drive yet. Ask your family member to tap "Agree & Allow" for your Gmail (or use Share Code).',
           type: 'info'
         });
       }
@@ -266,6 +315,7 @@ export const FamilySharing: React.FC = () => {
       name: summary.ownerName || summary.ownerEmail.split('@')[0],
       relationship: 'Family',
       status: 'active',
+      source: 'drive',
       addedAt: new Date().toISOString(),
       lastFetchedAt: new Date().toISOString(),
       summary
@@ -289,7 +339,7 @@ export const FamilySharing: React.FC = () => {
     if (existing) {
       updatedConnections = familyConfig.connections.map(c =>
         c.email.toLowerCase() === ownerEmail
-          ? { ...c, status: 'active', lastFetchedAt: nowIso, summary }
+          ? { ...c, status: 'active', source: 'code', lastFetchedAt: nowIso, summary }
           : c
       );
     } else {
@@ -300,6 +350,7 @@ export const FamilySharing: React.FC = () => {
           name: summary.ownerName || ownerEmail.split('@')[0],
           relationship: rel,
           status: 'active',
+          source: 'code',
           addedAt: nowIso,
           lastFetchedAt: nowIso,
           summary
@@ -434,12 +485,20 @@ export const FamilySharing: React.FC = () => {
   const handleRevokeShare = async (share: GrantedFamilyShare) => {
     if (!confirm(`Revoke expense summary access for ${share.viewerEmail}?`)) return;
 
-    if (!user.isGuest && accessToken && isOnline && familyConfig.summaryFileId && share.permissionId) {
-      await revokeFamilySharePermissionOnDrive(accessToken, familyConfig.summaryFileId, share.permissionId);
+    if (!user.isGuest && accessToken && isOnline) {
+      await revokeFamilySharePermissionOnDrive(
+        accessToken,
+        familyConfig.summaryFileId,
+        share.permissionId,
+        share.viewerEmail
+      );
     }
 
+    // Also clear any same-device cached summary immediately
+    revokeLocalConsentConfirmation(share.viewerEmail, user.email);
+
     const nextShares = familyConfig.grantedShares.filter(s => s.id !== share.id);
-    if (!user.isGuest && accessToken && isOnline && familyConfig.summaryFileId) {
+    if (!user.isGuest && accessToken && isOnline) {
       try {
         const res = await publishFamilySummaryToDrive(
           user.email,
@@ -698,6 +757,11 @@ export const FamilySharing: React.FC = () => {
                                 <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                                 Agreed & Active
                               </span>
+                            ) : conn.status === 'revoked' ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                <XCircle className="w-3 h-3 text-rose-500" />
+                                Permission Revoked
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                                 <Clock className="w-3 h-3 text-amber-500" />
@@ -719,8 +783,35 @@ export const FamilySharing: React.FC = () => {
                       </button>
                     </div>
 
-                    {/* Pending vs Active Summary */}
-                    {conn.status === 'pending' || !summary ? (
+                    {/* Pending, Revoked, or Active Summary */}
+                    {conn.status === 'revoked' ? (
+                      <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-900 dark:text-rose-200 space-y-2.5">
+                        <div className="space-y-1">
+                          <p className="font-semibold">Access revoked by {conn.name}</p>
+                          <p className="text-[11px] opacity-90">
+                            {conn.name} revoked sharing permission, so their expense data has been hidden and cleared.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleSendRequestLink(conn)}
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                        >
+                          {copiedId === `req-${conn.id}` ? (
+                            <>
+                              <Check className="w-4 h-4" />
+                              Request Link Copied!
+                            </>
+                          ) : (
+                            <>
+                              <Share2 className="w-4 h-4" />
+                              Request Permission Again
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ) : conn.status !== 'active' || !summary ? (
                       <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 space-y-2.5">
                         <div className="space-y-1">
                           <p className="font-semibold">Waiting for {conn.name}&apos;s consent</p>

@@ -166,7 +166,8 @@ export interface FamilyMemberConnection {
   email: string;
   name: string;
   relationship: FamilyRelationship;
-  status: 'pending' | 'active';
+  status: 'pending' | 'active' | 'revoked';
+  source?: 'drive' | 'code' | 'local';
   addedAt: string;
   lastFetchedAt?: string;
   driveFileId?: string;

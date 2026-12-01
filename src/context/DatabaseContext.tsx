@@ -1,7 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
-import { syncWithGoogleDrive } from '../services/googleDrive';
+import {
+  fetchIncomingPermissionRequestsFromDrive,
+  fetchSharedFamilySummariesFromDrive,
+  syncWithGoogleDrive
+} from '../services/googleDrive';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
 import {
   decodePermissionRequestToken,
@@ -10,7 +14,6 @@ import {
   removeLocalPermissionRequest,
   saveFamilyConfig
 } from '../utils/familySharing';
-import { fetchIncomingPermissionRequestsFromDrive } from '../services/googleDrive';
 import type {
   BudgetConfig,
   FamilyConfig,
@@ -201,7 +204,28 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       const res = await syncWithGoogleDrive(user.email, accessToken, user.name);
       setBudgetConfig(loadBudgetConfig(user.email));
-      setFamilyConfig(loadFamilyConfig(user.email));
+      let refreshedFamily = loadFamilyConfig(user.email);
+
+      // Silently re-verify agreed family summaries on Drive so revoked permissions disappear immediately
+      if (hasFamilyDriveReadScope && refreshedFamily.connections.length > 0) {
+        try {
+          const famSync = await fetchSharedFamilySummariesFromDrive(
+            accessToken,
+            user.email,
+            refreshedFamily.connections
+          );
+          if (famSync.matchedCount > 0 || famSync.revokedCount > 0) {
+            refreshedFamily = {
+              ...refreshedFamily,
+              connections: famSync.connections,
+              updatedAt: new Date().toISOString()
+            };
+            saveFamilyConfig(user.email, refreshedFamily);
+          }
+        } catch {}
+      }
+
+      setFamilyConfig(refreshedFamily);
       checkIncomingPermissionRequests();
       setSyncStatus({
         state: 'synced',

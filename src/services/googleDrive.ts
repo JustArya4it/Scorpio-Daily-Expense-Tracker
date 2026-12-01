@@ -360,19 +360,45 @@ export async function publishFamilySummaryToDrive(
 }
 
 /**
- * Revokes an individual viewer's Google Drive permission
+ * Revokes an individual viewer's Google Drive permission (looks up by permissionId or email)
  */
 export async function revokeFamilySharePermissionOnDrive(
   accessToken: string,
-  fileId: string,
-  permissionId?: string
+  fileId?: string,
+  permissionId?: string,
+  viewerEmail?: string
 ): Promise<void> {
-  if (!fileId || !permissionId) return;
   try {
-    await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions/${permissionId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
+    let targetFileId = fileId;
+    if (!targetFileId) {
+      const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+      const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_SUMMARY_FILE_NAME);
+      targetFileId = existingFile?.id;
+    }
+    if (!targetFileId) return;
+
+    let targetPermId = permissionId;
+    if (!targetPermId && viewerEmail) {
+      const permsRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${targetFileId}/permissions?fields=permissions(id,emailAddress)`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (permsRes.ok) {
+        const permsData = await permsRes.json();
+        const norm = viewerEmail.toLowerCase().trim();
+        const found = (permsData.permissions || []).find(
+          (p: any) => (p.emailAddress || '').toLowerCase().trim() === norm
+        );
+        targetPermId = found?.id;
+      }
+    }
+
+    if (targetPermId) {
+      await fetch(`https://www.googleapis.com/drive/v3/files/${targetFileId}/permissions/${targetPermId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+    }
   } catch (err) {
     console.warn('Drive permission revoke warning:', err);
   }
@@ -388,6 +414,7 @@ export async function fetchSharedFamilySummariesFromDrive(
 ): Promise<{
   connections: FamilyMemberConnection[];
   matchedCount: number;
+  revokedCount: number;
   unmatchedSharedFiles: FamilySummaryData[];
 }> {
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_SUMMARY_FILE_NAME}' and trashed = false`);
@@ -434,6 +461,7 @@ export async function fetchSharedFamilySummariesFromDrive(
 
   const nowIso = new Date().toISOString();
   let matchedCount = 0;
+  let revokedCount = 0;
   const matchedOwners = new Set<string>();
 
   const updatedConnections = existingConnections.map(conn => {
@@ -445,11 +473,26 @@ export async function fetchSharedFamilySummariesFromDrive(
       return {
         ...conn,
         status: 'active' as const,
+        source: 'drive' as const,
         driveFileId: match.fileId,
         lastFetchedAt: nowIso,
         summary: match.summary
       };
     }
+
+    // If previously active (and not solely an offline Share Code snapshot),
+    // missing or unconsented file on Drive means permission was revoked -> hide data immediately.
+    if (conn.status === 'active' && conn.source !== 'code') {
+      revokedCount++;
+      return {
+        ...conn,
+        status: 'revoked' as const,
+        driveFileId: undefined,
+        lastFetchedAt: undefined,
+        summary: undefined
+      };
+    }
+
     return conn;
   });
 
@@ -463,6 +506,7 @@ export async function fetchSharedFamilySummariesFromDrive(
   return {
     connections: updatedConnections,
     matchedCount,
+    revokedCount,
     unmatchedSharedFiles
   };
 }
