@@ -219,6 +219,24 @@ export const FamilySharing: React.FC = () => {
     });
   };
 
+  // Reuse existing token first; only prompt incremental OAuth consent if 401/403 or missing token
+  const runWithDriveReadToken = async <T,>(fn: (token: string) => Promise<T>): Promise<{ token: string; result: T }> => {
+    if (accessToken) {
+      try {
+        const result = await fn(accessToken);
+        return { token: accessToken, result };
+      } catch (err: any) {
+        const msg = err?.message || '';
+        if (!msg.startsWith('DRIVE_AUTH_')) {
+          throw err;
+        }
+      }
+    }
+    const freshToken = await authorizeFamilyDriveRead();
+    const result = await fn(freshToken);
+    return { token: freshToken, result };
+  };
+
   const handleCheckRequestsClick = async () => {
     if (user.isGuest) {
       await loginWithGoogle();
@@ -231,8 +249,9 @@ export const FamilySharing: React.FC = () => {
     setIsRefreshing(true);
     setStatusBanner(null);
     try {
-      const readToken = await authorizeFamilyDriveRead();
-      const found = await checkIncomingPermissionRequests(readToken);
+      const { result: found } = await runWithDriveReadToken(token =>
+        checkIncomingPermissionRequests(token, true)
+      );
       if (found.length > 0) {
         setStatusBanner({
           text: `Found ${found.length} pending permission ${found.length === 1 ? 'request' : 'requests'} below.`,
@@ -329,13 +348,10 @@ export const FamilySharing: React.FC = () => {
     setIsRefreshing(true);
     setStatusBanner(null);
     try {
-      const readToken = await authorizeFamilyDriveRead();
-      await checkIncomingPermissionRequests(readToken);
-      const result = await fetchSharedFamilySummariesFromDrive(
-        readToken,
-        user.email,
-        familyConfig.connections
+      const { token: readToken, result } = await runWithDriveReadToken(token =>
+        fetchSharedFamilySummariesFromDrive(token, user.email, familyConfig.connections)
       );
+      await checkIncomingPermissionRequests(readToken);
 
       updateFamilyConfig({
         ...familyConfig,

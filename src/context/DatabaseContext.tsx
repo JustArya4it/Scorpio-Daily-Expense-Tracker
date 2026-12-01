@@ -43,7 +43,7 @@ interface DatabaseContextType {
   hidePermissionPopupForSession: () => void;
   denyPermissionRequest: (req: FamilyPermissionRequest) => void;
   approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
-  checkIncomingPermissionRequests: (overrideToken?: string) => Promise<FamilyPermissionRequest[]>;
+  checkIncomingPermissionRequests: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyPermissionRequest[]>;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -97,7 +97,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const checkIncomingPermissionRequests = useCallback(
-    async (overrideToken?: string): Promise<FamilyPermissionRequest[]> => {
+    async (overrideToken?: string, throwOnAuthError: boolean = false): Promise<FamilyPermissionRequest[]> => {
       const cfg = loadFamilyConfig(user.email);
       const candidates: FamilyPermissionRequest[] = [];
 
@@ -123,9 +123,13 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const tokenToUse = overrideToken || accessToken;
       if (!user.isGuest && tokenToUse && navigator.onLine) {
         try {
-          const driveReqs = await fetchIncomingPermissionRequestsFromDrive(tokenToUse, user.email);
+          const driveReqs = await fetchIncomingPermissionRequestsFromDrive(tokenToUse, user.email, {
+            throwOnAuthError
+          });
           candidates.push(...driveReqs);
-        } catch {}
+        } catch (err) {
+          if (throwOnAuthError) throw err;
+        }
       }
 
       const actionable = filterActionableRequests(candidates, cfg);

@@ -122,6 +122,9 @@ export async function signInWithGoogle(): Promise<GoogleAuthResponse> {
           } catch (err) {
             reject(err);
           }
+        },
+        error_callback: (err: any) => {
+          reject(new Error(err?.message || err?.type || 'Google Sign-In popup was closed or blocked.'));
         }
       });
 
@@ -137,12 +140,16 @@ export async function requestFamilyDriveReadScope(loginHintEmail?: string): Prom
   const clientId = getGoogleClientId();
 
   if (Capacitor.isNativePlatform()) {
-    const res = await SocialLogin.login({
+    const loginPromise = SocialLogin.login({
       provider: 'google',
       options: {
         scopes: FAMILY_READ_SCOPES
       }
     });
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Google permission prompt timed out. Please try again.')), 45000)
+    );
+    const res = await Promise.race([loginPromise, timeoutPromise]);
     const token = (res.result as any)?.accessToken?.token || (res.result as any)?.accessToken;
     if (token) return token;
     throw new Error('Could not obtain Google Drive read permission on device.');
@@ -158,15 +165,32 @@ export async function requestFamilyDriveReadScope(loginHintEmail?: string): Prom
       return reject(new Error('Google Identity Services is still loading. Please try again.'));
     }
 
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('Google permission popup timed out or was blocked.'));
+      }
+    }, 45000);
+
     const client = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: FAMILY_READ_SCOPES.join(' '),
       ...(loginHintEmail ? { hint: loginHintEmail } : {}),
       callback: (tokenResponse: any) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
         if (tokenResponse.error) {
           return reject(new Error(tokenResponse.error_description || tokenResponse.error));
         }
         resolve(tokenResponse.access_token);
+      },
+      error_callback: (err: any) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(new Error(err?.message || err?.type || 'Permission popup was closed or blocked.'));
       }
     });
 

@@ -420,9 +420,21 @@ export async function fetchSharedFamilySummariesFromDrive(
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_SUMMARY_FILE_NAME}' and trashed = false`);
   const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
 
-  const listRes = await fetch(listUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  let listRes: Response;
+  try {
+    listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (listRes.status === 401 || listRes.status === 403) {
+    throw new Error(`DRIVE_AUTH_${listRes.status}: Re-authorization needed to read shared Drive files.`);
+  }
 
   if (!listRes.ok) {
     const errText = await listRes.text();
@@ -620,15 +632,36 @@ export async function publishFamilyPermissionRequestsToDrive(
  */
 export async function fetchIncomingPermissionRequestsFromDrive(
   accessToken: string,
-  myEmail: string
+  myEmail: string,
+  options?: { throwOnAuthError?: boolean }
 ): Promise<FamilyPermissionRequest[]> {
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_REQUEST_FILE_NAME}' and trashed = false`);
   const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
 
-  const listRes = await fetch(listUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  });
-  if (!listRes.ok) return [];
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  let listRes: Response;
+  try {
+    listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (listRes.status === 401 || listRes.status === 403) {
+    if (options?.throwOnAuthError) {
+      throw new Error(`DRIVE_AUTH_${listRes.status}: Re-authorization needed to read incoming Drive requests.`);
+    }
+    return [];
+  }
+  if (!listRes.ok) {
+    if (options?.throwOnAuthError) {
+      throw new Error(`Google Drive request check failed (${listRes.status}).`);
+    }
+    return [];
+  }
 
   const listData = await listRes.json();
   const files: { id: string }[] = listData.files || [];
