@@ -49,6 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const saved = localStorage.getItem('scorpio_user_profile');
       const parsed = saved ? (JSON.parse(saved) as UserProfile) : GUEST_USER;
+      if (parsed.isGuest) return false;
       return localStorage.getItem(`scorpio_family_read_${parsed.email}`) === '1';
     } catch {
       return false;
@@ -87,6 +88,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAccessToken(res.accessToken);
       localStorage.setItem('scorpio_user_profile', JSON.stringify(res.user));
       localStorage.setItem('scorpio_access_token', res.accessToken);
+      localStorage.setItem(`scorpio_family_read_${res.user.email}`, '1');
+      setHasFamilyDriveReadScope(true);
 
       // Check if guest DB has data that can be migrated
       const hasGuest = await hasGuestData();

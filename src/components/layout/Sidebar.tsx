@@ -11,6 +11,7 @@ import {
   Users,
   Settings
 } from 'lucide-react';
+import { useDatabase } from '../../context/DatabaseContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,6 +26,8 @@ const NAV_ITEMS = [
 ];
 
 export const Sidebar: React.FC = () => {
+  const { incomingRequests } = useDatabase();
+
   return (
     <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-[calc(100vh-4rem)] p-4 space-y-1">
       <div className="px-3 py-2 mb-2">
@@ -49,7 +52,12 @@ export const Sidebar: React.FC = () => {
             }
           >
             <Icon className="w-5 h-5" />
-            <span>{item.label}</span>
+            <span className="flex-1">{item.label}</span>
+            {item.to === '/family' && incomingRequests.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums">
+                {incomingRequests.length}
+              </span>
+            )}
           </NavLink>
         );
       })}

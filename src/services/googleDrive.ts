@@ -549,22 +549,67 @@ export async function publishFamilyPermissionRequestsToDrive(
     existingFile?.id
   );
 
+  // Fetch existing permissions once so we don't duplicate grants
+  const existingPermEmails = new Set<string>();
+  try {
+    const permsRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?fields=permissions(id,emailAddress)`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (permsRes.ok) {
+      const permsData = await permsRes.json();
+      for (const p of permsData.permissions || []) {
+        if (p.emailAddress) existingPermEmails.add(p.emailAddress.toLowerCase().trim());
+      }
+    }
+  } catch {}
+
   for (const conn of pendingConnections) {
     if (conn.status !== 'pending') continue;
+    const targetEmail = conn.email.toLowerCase().trim();
+    if (existingPermEmails.has(targetEmail)) continue;
+
     try {
-      await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          role: 'reader',
-          type: 'user',
-          emailAddress: conn.email.trim()
-        })
-      });
-    } catch {}
+      let permRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'user',
+            emailAddress: targetEmail
+          })
+        }
+      );
+
+      if (!permRes.ok && permRes.status === 400) {
+        permRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${fileId}/permissions`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              role: 'reader',
+              type: 'user',
+              emailAddress: targetEmail
+            })
+          }
+        );
+      }
+
+      if (!permRes.ok) {
+        console.warn('Could not share request file with', targetEmail, await permRes.text());
+      }
+    } catch (err) {
+      console.warn('Permission request share error for', targetEmail, err);
+    }
   }
 
   return fileId;

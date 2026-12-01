@@ -10,13 +10,11 @@ export interface GoogleAuthResponse {
 const GOOGLE_SCOPES = [
   'email',
   'profile',
-  'https://www.googleapis.com/auth/drive.file'
-];
-
-const FAMILY_READ_SCOPES = [
-  ...GOOGLE_SCOPES,
+  'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/drive.readonly'
 ];
+
+const FAMILY_READ_SCOPES = GOOGLE_SCOPES;
 
 let webTokenClient: any = null;
 

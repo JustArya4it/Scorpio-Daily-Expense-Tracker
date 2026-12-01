@@ -13,6 +13,7 @@ import {
   Settings,
   X
 } from 'lucide-react';
+import { useDatabase } from '../../context/DatabaseContext';
 
 const MAIN_TABS = [
   { to: '/', label: 'Home', icon: LayoutDashboard },
@@ -31,6 +32,7 @@ const MORE_TABS = [
 
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const { incomingRequests } = useDatabase();
 
   return (
     <>
@@ -67,8 +69,15 @@ export const BottomNav: React.FC = () => {
                     <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <div>
-                      <p className="font-semibold text-sm">{item.label}</p>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-sm">{item.label}</p>
+                        {item.to === '/family' && incomingRequests.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums">
+                            {incomingRequests.length}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.desc}</p>
                     </div>
                   </NavLink>
@@ -106,9 +115,12 @@ export const BottomNav: React.FC = () => {
           {/* More trigger */}
           <button
             onClick={() => setShowMoreMenu(true)}
-            className="flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
+            className="relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
           >
             <MoreHorizontal className="w-5 h-5" />
+            {incomingRequests.length > 0 && (
+              <span className="absolute top-1 right-2.5 w-2 h-2 rounded-full bg-amber-500" />
+            )}
             <span className="text-[10px] mt-0.5">More</span>
           </button>
         </div>

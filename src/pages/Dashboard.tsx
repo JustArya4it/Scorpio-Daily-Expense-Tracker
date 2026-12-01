@@ -29,7 +29,7 @@ import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 
 export const Dashboard: React.FC = () => {
-  const { db } = useDatabase();
+  const { db, incomingRequests } = useDatabase();
 
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const bills = useLiveQuery(() => db.bills.toArray(), [db]);
@@ -146,6 +146,11 @@ export const Dashboard: React.FC = () => {
           >
             <Users className="w-4 h-4" />
             Family
+            {incomingRequests.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black tabular-nums">
+                {incomingRequests.length}
+              </span>
+            )}
           </Link>
         </div>
       </div>

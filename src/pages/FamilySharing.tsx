@@ -47,7 +47,20 @@ import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters'
 
 export const FamilySharing: React.FC = () => {
   const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead, hasFamilyDriveReadScope } = useAuth();
-  const { db, familyConfig, updateFamilyConfig, budgetConfig, isOnline, checkIncomingPermissionRequests } = useDatabase();
+  const {
+    db,
+    familyConfig,
+    updateFamilyConfig,
+    budgetConfig,
+    isOnline,
+    incomingRequests,
+    approvePermissionRequest,
+    denyPermissionRequest,
+    checkIncomingPermissionRequests
+  } = useDatabase();
+
+  const [reqIncludeBudgetMap, setReqIncludeBudgetMap] = useState<Record<string, boolean>>({});
+  const [processingReqId, setProcessingReqId] = useState<string | null>(null);
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]) || [];
 
   const [activeTab, setActiveTab] = useState<'view' | 'share'>('view');
@@ -204,6 +217,64 @@ export const FamilySharing: React.FC = () => {
       ...familyConfig,
       connections: familyConfig.connections.filter(c => c.id !== id)
     });
+  };
+
+  const handleCheckRequestsClick = async () => {
+    if (user.isGuest) {
+      await loginWithGoogle();
+      return;
+    }
+    if (!isOnline) {
+      setStatusBanner({ text: 'Connect to internet to check incoming Google Drive permission requests.', type: 'error' });
+      return;
+    }
+    setIsRefreshing(true);
+    setStatusBanner(null);
+    try {
+      const readToken = await authorizeFamilyDriveRead();
+      const found = await checkIncomingPermissionRequests(readToken);
+      if (found.length > 0) {
+        setStatusBanner({
+          text: `Found ${found.length} pending permission ${found.length === 1 ? 'request' : 'requests'} below.`,
+          type: 'info'
+        });
+      } else {
+        setStatusBanner({
+          text: 'No pending permission requests found right now.',
+          type: 'info'
+        });
+      }
+    } catch (err: any) {
+      setStatusBanner({
+        text: err?.message || 'Could not check Google Drive requests.',
+        type: 'error'
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleApproveInlineRequest = async (req: FamilyPermissionRequest) => {
+    if (user.isGuest) {
+      await loginWithGoogle();
+      return;
+    }
+    setProcessingReqId(req.id);
+    try {
+      const includeBudget = reqIncludeBudgetMap[req.id] ?? true;
+      await approvePermissionRequest(req, includeBudget);
+      setStatusBanner({
+        text: `Approved permission for ${req.requesterName} (${req.requesterEmail}).`,
+        type: 'success'
+      });
+    } catch (err: any) {
+      setStatusBanner({
+        text: err?.message || 'Failed to approve permission.',
+        type: 'error'
+      });
+    } finally {
+      setProcessingReqId(null);
+    }
   };
 
   // Auto-check Drive shared summaries when opening Family & Friends so revocations apply immediately
@@ -606,6 +677,99 @@ export const FamilySharing: React.FC = () => {
           <button type="button" onClick={() => setStatusBanner(null)} className="shrink-0 opacity-70 hover:opacity-100">
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {/* INCOMING PERMISSION REQUESTS FORM (Always visible when requests exist) */}
+      {incomingRequests.length > 0 && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Incoming Permission {incomingRequests.length === 1 ? 'Request' : `Requests (${incomingRequests.length})`}
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 tabular-nums">
+              {incomingRequests.length} Pending
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {incomingRequests.map(req => {
+              const includeBudget = reqIncludeBudgetMap[req.id] ?? true;
+              const isBusy = processingReqId === req.id;
+
+              return (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center text-sm shrink-0">
+                        {(req.requesterName || req.requesterEmail).charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                            {req.requesterName}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
+                            {req.relationship}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">{req.requesterEmail}</p>
+                        <p className="text-[11px] text-slate-400 tabular-nums">
+                          Requested on {formatDate(req.requestedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Requests read-only access to your monthly/yearly expense totals and category breakdown (no receipts or private notes).
+                  </p>
+
+                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 cursor-pointer min-h-[44px]">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      Include Under/Over Budget status
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={includeBudget}
+                      onChange={e =>
+                        setReqIncludeBudgetMap(prev => ({ ...prev, [req.id]: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => denyPermissionRequest(req)}
+                      disabled={isBusy}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-200 hover:text-rose-600 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                    >
+                      <XCircle className="w-4 h-4 text-rose-500" />
+                      Deny
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleApproveInlineRequest(req)}
+                      disabled={isBusy}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      {isBusy ? 'Approving...' : 'Approve & Allow'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -1042,6 +1206,16 @@ export const FamilySharing: React.FC = () => {
               >
                 <Share2 className="w-4 h-4" />
                 {isPublishing ? 'Publishing...' : 'Add Person & Agree to Share'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckRequestsClick}
+                disabled={isRefreshing}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <RefreshCw className={`w-4 h-4 text-emerald-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+                {isRefreshing ? 'Checking...' : 'Check Incoming Requests'}
               </button>
 
               {familyConfig.grantedShares.length > 0 && (

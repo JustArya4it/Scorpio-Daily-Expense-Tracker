@@ -4,13 +4,16 @@ import { useAuth } from './AuthContext';
 import {
   fetchIncomingPermissionRequestsFromDrive,
   fetchSharedFamilySummariesFromDrive,
+  publishFamilySummaryToDrive,
   syncWithGoogleDrive
 } from '../services/googleDrive';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
 import {
+  buildPrivacySafeFamilySummary,
   decodePermissionRequestToken,
   loadFamilyConfig,
   loadLocalPermissionRequests,
+  pushLocalConsentConfirmation,
   removeLocalPermissionRequest,
   saveFamilyConfig
 } from '../utils/familySharing';
@@ -18,6 +21,7 @@ import type {
   BudgetConfig,
   FamilyConfig,
   FamilyPermissionRequest,
+  GrantedFamilyShare,
   SyncStatus,
   SyncNotification
 } from '../types';
@@ -34,9 +38,12 @@ interface DatabaseContextType {
   updateBudgetConfig: (next: BudgetConfig | null) => void;
   familyConfig: FamilyConfig;
   updateFamilyConfig: (next: FamilyConfig) => void;
+  incomingRequests: FamilyPermissionRequest[];
   incomingPermissionRequest: FamilyPermissionRequest | null;
-  dismissIncomingPermissionRequest: (req: FamilyPermissionRequest) => void;
-  checkIncomingPermissionRequests: (overrideToken?: string) => Promise<void>;
+  hidePermissionPopupForSession: () => void;
+  denyPermissionRequest: (req: FamilyPermissionRequest) => void;
+  approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
+  checkIncomingPermissionRequests: (overrideToken?: string) => Promise<FamilyPermissionRequest[]>;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -64,29 +71,33 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [budgetConfig, setBudgetConfig] = useState<BudgetConfig | null>(() => loadBudgetConfig(user.email));
   const [familyConfig, setFamilyConfig] = useState<FamilyConfig>(() => loadFamilyConfig(user.email));
-  const [incomingPermissionRequest, setIncomingPermissionRequest] = useState<FamilyPermissionRequest | null>(null);
+  const [incomingRequests, setIncomingRequests] = useState<FamilyPermissionRequest[]>([]);
+  const [isPopupHidden, setIsPopupHidden] = useState(false);
 
-  const filterFirstActionableRequest = useCallback(
-    (candidates: FamilyPermissionRequest[], cfg: FamilyConfig): FamilyPermissionRequest | null => {
+  const filterActionableRequests = useCallback(
+    (candidates: FamilyPermissionRequest[], cfg: FamilyConfig): FamilyPermissionRequest[] => {
       const agreedEmails = new Set(
         cfg.grantedShares.filter(s => s.agreed).map(s => s.viewerEmail.toLowerCase().trim())
       );
-      const dismissed = new Set((cfg.dismissedRequestIds || []).map(x => x.toLowerCase()));
+      const dismissedIds = new Set((cfg.dismissedRequestIds || []).map(x => x.toLowerCase()));
+      const seenRequesters = new Map<string, FamilyPermissionRequest>();
 
       for (const req of candidates) {
         const reqEmail = req.requesterEmail.toLowerCase().trim();
         if (!user.isGuest && reqEmail === user.email.toLowerCase().trim()) continue;
         if (agreedEmails.has(reqEmail)) continue;
-        if (dismissed.has(reqEmail) || dismissed.has(req.id.toLowerCase())) continue;
-        return req;
+        if (dismissedIds.has(req.id.toLowerCase())) continue;
+        if (!seenRequesters.has(reqEmail)) {
+          seenRequesters.set(reqEmail, req);
+        }
       }
-      return null;
+      return Array.from(seenRequesters.values());
     },
     [user.email, user.isGuest]
   );
 
   const checkIncomingPermissionRequests = useCallback(
-    async (overrideToken?: string) => {
+    async (overrideToken?: string): Promise<FamilyPermissionRequest[]> => {
       const cfg = loadFamilyConfig(user.email);
       const candidates: FamilyPermissionRequest[] = [];
 
@@ -108,26 +119,41 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         candidates.push(...loadLocalPermissionRequests(user.email));
       }
 
-      // 3. Check Google Drive shared requests if Drive read scope is active
+      // 3. Check Google Drive shared requests
       const tokenToUse = overrideToken || accessToken;
-      if (!user.isGuest && tokenToUse && navigator.onLine && (hasFamilyDriveReadScope || overrideToken)) {
+      if (!user.isGuest && tokenToUse && navigator.onLine) {
         try {
           const driveReqs = await fetchIncomingPermissionRequestsFromDrive(tokenToUse, user.email);
           candidates.push(...driveReqs);
         } catch {}
       }
 
-      const actionable = filterFirstActionableRequest(candidates, cfg);
-      setIncomingPermissionRequest(actionable);
+      const actionable = filterActionableRequests(candidates, cfg);
+      setIncomingRequests(actionable);
+      if (actionable.length > 0) {
+        setIsPopupHidden(false);
+      }
+      return actionable;
     },
-    [user.email, user.isGuest, accessToken, hasFamilyDriveReadScope, filterFirstActionableRequest]
+    [user.email, user.isGuest, accessToken, filterActionableRequests]
   );
 
-  const dismissIncomingPermissionRequest = useCallback(
+  const hidePermissionPopupForSession = useCallback(() => {
+    setIsPopupHidden(true);
+  }, []);
+
+  const clearUrlRequestToken = () => {
+    try {
+      if (window.location.href.includes('famReq=')) {
+        window.history.replaceState(null, '', window.location.pathname + '#/family');
+      }
+    } catch {}
+  };
+
+  const denyPermissionRequest = useCallback(
     (req: FamilyPermissionRequest) => {
       const cfg = loadFamilyConfig(user.email);
       const dismissed = new Set(cfg.dismissedRequestIds || []);
-      dismissed.add(req.requesterEmail.toLowerCase().trim());
       dismissed.add(req.id);
       const updated: FamilyConfig = {
         ...cfg,
@@ -137,17 +163,76 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       saveFamilyConfig(user.email, updated);
       setFamilyConfig(updated);
       removeLocalPermissionRequest(user.email, req.requesterEmail);
-      setIncomingPermissionRequest(null);
-
-      // Clean famReq query param from hash/URL if present
-      try {
-        if (window.location.href.includes('famReq=')) {
-          window.history.replaceState(null, '', window.location.pathname + '#/family');
-        }
-      } catch {}
+      setIncomingRequests(prev => prev.filter(r => r.requesterEmail.toLowerCase() !== req.requesterEmail.toLowerCase()));
+      clearUrlRequestToken();
     },
     [user.email]
   );
+
+  const approvePermissionRequest = useCallback(
+    async (req: FamilyPermissionRequest, includeBudget: boolean = true) => {
+      if (user.isGuest) return;
+      const viewerEmail = req.requesterEmail.toLowerCase().trim();
+      const cfg = loadFamilyConfig(user.email);
+      const budgetCfg = loadBudgetConfig(user.email);
+      const expenses = await db.expenses.toArray();
+
+      const newShare: GrantedFamilyShare = {
+        id: `${Date.now()}`,
+        viewerEmail,
+        viewerName: req.requesterName,
+        relationship: req.relationship || 'Family',
+        agreed: true,
+        agreedAt: new Date().toISOString(),
+        includeBudgetStatus: includeBudget
+      };
+
+      const nextShares = [
+        newShare,
+        ...cfg.grantedShares.filter(s => s.viewerEmail.toLowerCase() !== viewerEmail)
+      ];
+
+      let summaryFileId = cfg.summaryFileId;
+      let finalShares = nextShares;
+
+      if (accessToken && navigator.onLine) {
+        const res = await publishFamilySummaryToDrive(
+          user.email,
+          user.name,
+          accessToken,
+          expenses,
+          budgetCfg,
+          nextShares
+        );
+        summaryFileId = res.fileId;
+        finalShares = res.updatedShares;
+      }
+
+      const summary = buildPrivacySafeFamilySummary(
+        user.email,
+        user.name,
+        expenses,
+        budgetCfg,
+        finalShares
+      );
+      pushLocalConsentConfirmation(viewerEmail, summary);
+      removeLocalPermissionRequest(user.email, viewerEmail);
+
+      const updated: FamilyConfig = {
+        ...cfg,
+        summaryFileId,
+        grantedShares: finalShares,
+        updatedAt: new Date().toISOString()
+      };
+      saveFamilyConfig(user.email, updated);
+      setFamilyConfig(updated);
+      setIncomingRequests(prev => prev.filter(r => r.requesterEmail.toLowerCase() !== viewerEmail));
+      clearUrlRequestToken();
+    },
+    [user.email, user.name, user.isGuest, accessToken, db]
+  );
+
+  const incomingPermissionRequest = !isPopupHidden && incomingRequests.length > 0 ? incomingRequests[0] : null;
 
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
@@ -420,8 +505,11 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         updateBudgetConfig,
         familyConfig,
         updateFamilyConfig,
+        incomingRequests,
         incomingPermissionRequest,
-        dismissIncomingPermissionRequest,
+        hidePermissionPopupForSession,
+        denyPermissionRequest,
+        approvePermissionRequest,
         checkIncomingPermissionRequests
       }}
     >

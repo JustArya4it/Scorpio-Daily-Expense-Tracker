@@ -1,29 +1,18 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { ShieldCheck, CheckCircle2, XCircle, X, LogIn } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useDatabase } from '../../context/DatabaseContext';
-import type { GrantedFamilyShare } from '../../types';
-import {
-  buildPrivacySafeFamilySummary,
-  pushLocalConsentConfirmation,
-  removeLocalPermissionRequest
-} from '../../utils/familySharing';
-import { publishFamilySummaryToDrive } from '../../services/googleDrive';
+import { formatDate } from '../../utils/formatters';
 
 export const FamilyPermissionRequestModal: React.FC = () => {
-  const { user, accessToken, loginWithGoogle } = useAuth();
+  const { user, loginWithGoogle } = useAuth();
   const {
-    db,
-    budgetConfig,
-    familyConfig,
-    updateFamilyConfig,
     incomingPermissionRequest,
-    dismissIncomingPermissionRequest,
-    isOnline
+    hidePermissionPopupForSession,
+    denyPermissionRequest,
+    approvePermissionRequest
   } = useDatabase();
 
-  const expenses = useLiveQuery(() => db.expenses.toArray(), [db]) || [];
   const [includeBudget, setIncludeBudget] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -32,7 +21,7 @@ export const FamilyPermissionRequestModal: React.FC = () => {
   const req = incomingPermissionRequest;
 
   const handleDeny = () => {
-    dismissIncomingPermissionRequest(req);
+    denyPermissionRequest(req);
   };
 
   const handleAgree = async () => {
@@ -43,60 +32,10 @@ export const FamilyPermissionRequestModal: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const viewerEmail = req.requesterEmail.toLowerCase().trim();
-      const newShare: GrantedFamilyShare = {
-        id: `${Date.now()}`,
-        viewerEmail,
-        viewerName: req.requesterName,
-        relationship: req.relationship || 'Family',
-        agreed: true,
-        agreedAt: new Date().toISOString(),
-        includeBudgetStatus: includeBudget
-      };
-
-      const nextShares = [
-        newShare,
-        ...familyConfig.grantedShares.filter(s => s.viewerEmail.toLowerCase() !== viewerEmail)
-      ];
-
-      let summaryFileId = familyConfig.summaryFileId;
-      let finalShares = nextShares;
-
-      if (accessToken && isOnline) {
-        try {
-          const res = await publishFamilySummaryToDrive(
-            user.email,
-            user.name,
-            accessToken,
-            expenses,
-            budgetConfig,
-            nextShares
-          );
-          summaryFileId = res.fileId;
-          finalShares = res.updatedShares;
-        } catch (err) {
-          console.warn('Could not publish Drive summary from modal:', err);
-        }
-      }
-
-      // Build and push local confirmation if both accounts are tested on same device
-      const summary = buildPrivacySafeFamilySummary(
-        user.email,
-        user.name,
-        expenses,
-        budgetConfig,
-        finalShares
-      );
-      pushLocalConsentConfirmation(viewerEmail, summary);
-      removeLocalPermissionRequest(user.email, viewerEmail);
-
-      updateFamilyConfig({
-        ...familyConfig,
-        summaryFileId,
-        grantedShares: finalShares
-      });
-
-      dismissIncomingPermissionRequest(req);
+      await approvePermissionRequest(req, includeBudget);
+    } catch (err: any) {
+      console.error('Approval error:', err);
+      alert(err?.message || 'Could not approve permission request.');
     } finally {
       setIsSubmitting(false);
     }
@@ -120,21 +59,22 @@ export const FamilyPermissionRequestModal: React.FC = () => {
               <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
                 Permission Request
               </h3>
-              <p className="text-[11px] text-slate-500">Family & Friends Expense Summary</p>
+              <p className="text-[11px] text-slate-500">Approve or Deny access to your summary</p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={handleDeny}
+            onClick={hidePermissionPopupForSession}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-            aria-label="Close"
+            aria-label="Remind me later"
+            title="Remind me later in Family & Friends"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body */}
+        {/* Approval Form Body */}
         <div className="p-5 space-y-4">
           <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
             <div className="w-11 h-11 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center text-base shrink-0">
@@ -150,16 +90,19 @@ export const FamilyPermissionRequestModal: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-500 truncate">{req.requesterEmail}</p>
+              <p className="text-[10px] text-slate-400 tabular-nums mt-0.5">
+                Requested: {formatDate(req.requestedAt)}
+              </p>
             </div>
           </div>
 
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-            <strong>{req.requesterName}</strong> wants to view your <strong>monthly & yearly expense summary</strong> (total spend, categories, health spend). Receipt photos, personal notes, loans, and deposits stay private.
+            <strong>{req.requesterName}</strong> wants to view your <strong>monthly & yearly expense summary</strong> (totals, categories, health spend). Receipt photos, personal notes, loans, and deposits stay private.
           </p>
 
           <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 cursor-pointer min-h-[44px]">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Also share Under/Over Budget status
+              Include Under/Over Budget status
             </span>
             <input
               type="checkbox"
@@ -169,7 +112,7 @@ export const FamilyPermissionRequestModal: React.FC = () => {
             />
           </label>
 
-          {/* Two Simple Buttons: Deny or Agree */}
+          {/* Approve / Deny Form Buttons */}
           <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               type="button"
@@ -190,12 +133,12 @@ export const FamilyPermissionRequestModal: React.FC = () => {
               {user.isGuest ? (
                 <>
                   <LogIn className="w-4 h-4" />
-                  Sign In & Agree
+                  Sign In & Approve
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  {isSubmitting ? 'Sharing...' : 'Agree & Allow'}
+                  {isSubmitting ? 'Approving...' : 'Approve & Allow'}
                 </>
               )}
             </button>
