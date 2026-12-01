@@ -55,7 +55,7 @@ export const SyncStatusBadge: React.FC<{ compact?: boolean }> = ({ compact = fal
               : syncStatus.state === 'synced'
               ? 'Synced to Drive'
               : syncStatus.state === 'error'
-              ? 'Sync Error'
+              ? (syncStatus.error?.toLowerCase().includes('expired') ? 'Reconnect' : 'Sync Error')
               : 'Sync Now'}
           </span>
         )}

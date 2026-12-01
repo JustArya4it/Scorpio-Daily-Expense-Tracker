@@ -49,7 +49,7 @@ interface DatabaseContextType {
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
 
 export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, accessToken, hasFamilyDriveReadScope } = useAuth();
+  const { user, accessToken, hasFamilyDriveReadScope, refreshAccessToken } = useAuth();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const db = useMemo(() => {
@@ -290,8 +290,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     isSyncingRef.current = true;
     setSyncStatus(prev => ({ ...prev, state: 'syncing', error: undefined }));
 
-    try {
-      const res = await syncWithGoogleDrive(user.email, accessToken, user.name);
+    const runSyncWithToken = async (tokenToUse: string) => {
+      const res = await syncWithGoogleDrive(user.email, tokenToUse, user.name);
       setBudgetConfig(loadBudgetConfig(user.email));
       let refreshedFamily = loadFamilyConfig(user.email);
 
@@ -299,7 +299,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (hasFamilyDriveReadScope && refreshedFamily.connections.length > 0) {
         try {
           const famSync = await fetchSharedFamilySummariesFromDrive(
-            accessToken,
+            tokenToUse,
             user.email,
             refreshedFamily.connections
           );
@@ -315,7 +315,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       setFamilyConfig(refreshedFamily);
-      checkIncomingPermissionRequests();
+      checkIncomingPermissionRequests(tokenToUse);
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: res.syncedAt,
@@ -364,15 +364,52 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           } catch {}
         }
       }
+    };
+
+    try {
+      await runSyncWithToken(accessToken);
     } catch (err: any) {
+      const msg = err?.message || 'Sync failed';
+      const isAuthExpired =
+        msg.includes('(401)') ||
+        msg.includes('UNAUTHENTICATED') ||
+        msg.includes('Invalid Credentials');
+
+      if (isAuthExpired) {
+        // Attempt token refresh (silent on background launch, interactive if user tapped Sync)
+        const freshToken = await refreshAccessToken(!isSilent);
+        if (freshToken) {
+          try {
+            await runSyncWithToken(freshToken);
+            return;
+          } catch (retryErr: any) {
+            const retryMsg = retryErr?.message || 'Sync failed after re-authentication.';
+            setSyncStatus(prev => ({ ...prev, state: 'error', error: retryMsg }));
+            if (!isSilent) alert(`Sync failed: ${retryMsg}`);
+            return;
+          }
+        }
+
+        const friendlyMsg = 'Google session expired. Tap "Reconnect" to sign in and sync.';
+        setSyncStatus(prev => ({
+          ...prev,
+          state: 'error',
+          error: friendlyMsg
+        }));
+        if (!isSilent) {
+          alert(friendlyMsg);
+        }
+        return;
+      }
+
       console.error('Sync failed:', err);
       setSyncStatus(prev => ({
         ...prev,
         state: 'error',
-        error: err.message || 'Sync failed'
+        error: msg
       }));
       if (!isSilent) {
-        alert(`Sync failed: ${err.message || 'Sync failed'}`);
+        alert(`Sync failed: ${msg}`);
       }
     } finally {
       isSyncingRef.current = false;
@@ -386,7 +423,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }, 1000);
       }
     }
-  }, [user.email, user.isGuest, accessToken]);
+  }, [user.email, user.name, user.isGuest, accessToken, hasFamilyDriveReadScope, refreshAccessToken, checkIncomingPermissionRequests]);
 
   // Debounced auto-sync scheduler for mutations
   const scheduleAutoSync = useCallback((delayMs: number = 2500) => {

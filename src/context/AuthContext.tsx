@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { UserProfile } from '../types';
 import {
   initializeGoogleAuth,
+  refreshGoogleAccessToken,
   requestFamilyDriveReadScope,
   signInWithGoogle,
   signOutGoogle
@@ -16,6 +17,7 @@ interface AuthContextType {
   setIsMigrationModalOpen: (open: boolean) => void;
   hasFamilyDriveReadScope: boolean;
   authorizeFamilyDriveRead: () => Promise<string>;
+  refreshAccessToken: (allowInteractive?: boolean) => Promise<string | null>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   continueAsGuest: () => void;
@@ -80,6 +82,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return newToken;
   };
 
+  const refreshAccessToken = async (allowInteractive: boolean = false): Promise<string | null> => {
+    if (user.isGuest) return null;
+    const newToken = await refreshGoogleAccessToken(user.email, allowInteractive);
+    if (newToken) {
+      setAccessToken(newToken);
+      localStorage.setItem('scorpio_access_token', newToken);
+      localStorage.setItem(`scorpio_family_read_${user.email}`, '1');
+      setHasFamilyDriveReadScope(true);
+      return newToken;
+    }
+    return null;
+  };
+
   const loginWithGoogle = async () => {
     setIsLoading(true);
     try {
@@ -128,6 +143,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsMigrationModalOpen,
         hasFamilyDriveReadScope,
         authorizeFamilyDriveRead,
+        refreshAccessToken,
         loginWithGoogle,
         logout,
         continueAsGuest

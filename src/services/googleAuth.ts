@@ -134,6 +134,89 @@ export async function signInWithGoogle(): Promise<GoogleAuthResponse> {
 }
 
 /**
+ * Attempts to refresh the Google OAuth access token when a 401/expired token occurs.
+ * On Android uses Credential Manager authorized-account auto-select; on Web uses prompt:'' silent refresh.
+ */
+export async function refreshGoogleAccessToken(
+  loginHintEmail?: string,
+  allowInteractive: boolean = false
+): Promise<string | null> {
+  const clientId = getGoogleClientId();
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const loginPromise = SocialLogin.login({
+        provider: 'google',
+        options: {
+          scopes: GOOGLE_SCOPES,
+          ...(allowInteractive
+            ? {}
+            : { style: 'bottom', filterByAuthorizedAccounts: true, autoSelectEnabled: true }),
+          forceRefreshToken: true
+        } as any
+      });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Token refresh timed out')), 25000)
+      );
+      const res = await Promise.race([loginPromise, timeoutPromise]);
+      const token = (res.result as any)?.accessToken?.token || (res.result as any)?.accessToken;
+      return token || null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (!clientId) return null;
+
+  return new Promise(resolve => {
+    const google = (window as any).google;
+    if (!google || !google.accounts || !google.accounts.oauth2) {
+      return resolve(null);
+    }
+
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, allowInteractive ? 45000 : 10000);
+
+    try {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GOOGLE_SCOPES.join(' '),
+        ...(loginHintEmail ? { hint: loginHintEmail } : {}),
+        callback: (tokenResponse: any) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          if (tokenResponse?.access_token) {
+            resolve(tokenResponse.access_token);
+          } else {
+            resolve(null);
+          }
+        },
+        error_callback: () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(null);
+        }
+      });
+
+      client.requestAccessToken({ prompt: allowInteractive ? 'consent' : '' });
+    } catch {
+      if (!settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      }
+    }
+  });
+}
+
+/**
  * Requests incremental read-only Drive scope so user can fetch shared family summaries
  */
 export async function requestFamilyDriveReadScope(loginHintEmail?: string): Promise<string> {
