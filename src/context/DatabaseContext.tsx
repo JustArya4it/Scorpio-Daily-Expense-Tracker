@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import { syncWithGoogleDrive } from '../services/googleDrive';
-import type { SyncStatus, SyncNotification } from '../types';
+import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
+import type { BudgetConfig, SyncStatus, SyncNotification } from '../types';
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
@@ -12,6 +13,8 @@ interface DatabaseContextType {
   triggerSync: (options?: { silent?: boolean }) => Promise<void>;
   scheduleAutoSync: (delayMs?: number) => void;
   isOnline: boolean;
+  budgetConfig: BudgetConfig | null;
+  updateBudgetConfig: (next: BudgetConfig | null) => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -36,6 +39,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const dismissSyncNotification = useCallback(() => {
     setSyncNotification(null);
   }, []);
+
+  const [budgetConfig, setBudgetConfig] = useState<BudgetConfig | null>(() => loadBudgetConfig(user.email));
+
+  useEffect(() => {
+    setBudgetConfig(loadBudgetConfig(user.email));
+  }, [user.email]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
@@ -79,6 +88,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     try {
       const res = await syncWithGoogleDrive(user.email, accessToken);
+      setBudgetConfig(loadBudgetConfig(user.email));
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: res.syncedAt,
@@ -163,6 +173,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       triggerSync({ silent: true });
     }, delayMs);
   }, [user.isGuest, accessToken, triggerSync]);
+
+  const updateBudgetConfig = useCallback((next: BudgetConfig | null) => {
+    saveBudgetConfig(user.email, next);
+    setBudgetConfig(loadBudgetConfig(user.email));
+    scheduleAutoSync(1500);
+  }, [user.email, scheduleAutoSync]);
 
   // 1. Auto-sync on Login / Token available / Email change
   useEffect(() => {
@@ -254,7 +270,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         dismissSyncNotification,
         triggerSync,
         scheduleAutoSync,
-        isOnline
+        isOnline,
+        budgetConfig,
+        updateBudgetConfig
       }}
     >
       {children}

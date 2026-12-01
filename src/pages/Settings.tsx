@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Settings as SettingsIcon,
   Cloud,
@@ -23,13 +24,31 @@ import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
 import { useTheme } from '../context/ThemeContext';
 import { exportUserPayload, importUserPayload } from '../db';
-import { formatDateTime } from '../utils/formatters';
+import { formatDateTime, getTodayDateString } from '../utils/formatters';
+import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
+import { BudgetDrawerModal } from '../components/common/BudgetDrawerModal';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
   const { syncStatus, triggerSync, db, isOnline } = useDatabase();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
+  const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+
+  const todayStr = getTodayDateString();
+  const currentMonthSpent = useMemo(() => {
+    if (!expenses) return 0;
+    const prefix = todayStr.slice(0, 7);
+    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
+  }, [expenses, todayStr]);
+
+  const currentYearSpent = useMemo(() => {
+    if (!expenses) return 0;
+    const prefix = todayStr.slice(0, 4);
+    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
+  }, [expenses, todayStr]);
 
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -208,6 +227,20 @@ export const Settings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Optional Monthly / Yearly Budget Section */}
+      <BudgetSummaryCard
+        currentMonthSpent={currentMonthSpent}
+        currentYearSpent={currentYearSpent}
+        onEditBudget={() => setIsBudgetOpen(true)}
+      />
+
+      <BudgetDrawerModal
+        isOpen={isBudgetOpen}
+        onClose={() => setIsBudgetOpen(false)}
+        currentMonthSpent={currentMonthSpent}
+        currentYearSpent={currentYearSpent}
+      />
 
       {/* Account Section */}
       <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">

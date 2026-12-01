@@ -126,6 +126,12 @@ export interface SyncStatus {
   error?: string;
 }
 
+export interface BudgetConfig {
+  monthlyLimit?: number;
+  yearlyLimit?: number;
+  updatedAt: string;
+}
+
 export interface ExportDataPayload {
   version: string;
   exportedAt: string;
@@ -134,6 +140,7 @@ export interface ExportDataPayload {
   bills: BillRecord[];
   loans: LoanRecord[];
   deposits: DepositRecord[];
+  budget?: BudgetConfig;
 }
 
 export interface ImportStats {

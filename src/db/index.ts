@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload, ImportStats } from '../types';
+import { loadBudgetConfig, saveBudgetConfig, migrateGuestBudgetToUser } from '../utils/budget';
 
 export class ScorpioDatabase extends Dexie {
   expenses!: Table<ExpenseRecord, number>;
@@ -107,6 +108,8 @@ export async function migrateGuestDataToUser(userEmail: string, clearGuestAfter:
     });
   }
 
+  migrateGuestBudgetToUser(userEmail, clearGuestAfter);
+
   return {
     expenses: cleanExpenses.length,
     bills: cleanBills.length,
@@ -127,6 +130,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     db.deposits.toArray()
   ]);
 
+  const budget = loadBudgetConfig(userEmail) || undefined;
+
   return {
     version: '1.0.0',
     exportedAt: new Date().toISOString(),
@@ -134,7 +139,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     expenses,
     bills,
     loans,
-    deposits
+    deposits,
+    ...(budget ? { budget } : {})
   };
 }
 
@@ -218,6 +224,16 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
       }
     }
   });
+
+  // Merge optional budget configuration if cloud copy is newer
+  if (payload.budget) {
+    const localBudget = loadBudgetConfig(userEmail);
+    const cloudUpdated = payload.budget.updatedAt || '';
+    const localUpdated = localBudget?.updatedAt || '';
+    if (!localBudget || (cloudUpdated && cloudUpdated > localUpdated)) {
+      saveBudgetConfig(userEmail, payload.budget);
+    }
+  }
 
   stats.totalNew = stats.newExpenses + stats.newBills + stats.newLoans + stats.newDeposits;
   return stats;

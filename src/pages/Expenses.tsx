@@ -23,6 +23,8 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
+import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
+import { BudgetDrawerModal } from '../components/common/BudgetDrawerModal';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 const CATEGORIES: ExpenseCategory[] = [
@@ -69,6 +71,20 @@ export const Expenses: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
+  const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+
+  const todayStr = getTodayDateString();
+  const currentMonthSpent = useMemo(() => {
+    if (!expenses) return 0;
+    const prefix = todayStr.slice(0, 7);
+    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
+  }, [expenses, todayStr]);
+
+  const currentYearSpent = useMemo(() => {
+    if (!expenses) return 0;
+    const prefix = todayStr.slice(0, 4);
+    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
+  }, [expenses, todayStr]);
 
   // Dynamic tags from existing expenses
   const availableTags = useMemo(() => {
@@ -252,6 +268,14 @@ export const Expenses: React.FC = () => {
           Total: {formatCurrency(totalFilteredAmount)}
         </span>
       </div>
+
+      {/* Optional Monthly / Yearly Budget Status */}
+      <BudgetSummaryCard
+        currentMonthSpent={currentMonthSpent}
+        currentYearSpent={currentYearSpent}
+        activePeriodType={periodFilter.type}
+        onEditBudget={() => setIsBudgetOpen(true)}
+      />
 
       {/* Expenses List */}
       {filteredExpenses.length === 0 ? (
@@ -499,6 +523,14 @@ export const Expenses: React.FC = () => {
           onClose={() => setViewingReceipt(null)}
         />
       )}
+
+      {/* Optional Budget Drawer */}
+      <BudgetDrawerModal
+        isOpen={isBudgetOpen}
+        onClose={() => setIsBudgetOpen(false)}
+        currentMonthSpent={currentMonthSpent}
+        currentYearSpent={currentYearSpent}
+      />
     </div>
   );
 };
