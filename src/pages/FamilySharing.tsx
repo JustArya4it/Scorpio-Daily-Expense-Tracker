@@ -46,7 +46,7 @@ import {
 import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
 
 export const FamilySharing: React.FC = () => {
-  const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead, hasFamilyDriveReadScope } = useAuth();
+  const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead, refreshAccessToken, hasFamilyDriveReadScope } = useAuth();
   const {
     db,
     familyConfig,
@@ -113,6 +113,39 @@ export const FamilySharing: React.FC = () => {
     }
   };
 
+  const publishPendingRequestsWithRetry = async (connectionsToPublish: FamilyMemberConnection[]): Promise<string | undefined> => {
+    if (user.isGuest || !isOnline) return familyConfig.requestFileId;
+
+    let tokenToUse = accessToken;
+    if (!tokenToUse) {
+      tokenToUse = await refreshAccessToken(true);
+    }
+    if (!tokenToUse) return familyConfig.requestFileId;
+
+    try {
+      return await publishFamilyPermissionRequestsToDrive(
+        user.email,
+        user.name,
+        tokenToUse,
+        connectionsToPublish
+      );
+    } catch (err: any) {
+      const msg = err?.message || '';
+      if (msg.includes('401') || msg.includes('UNAUTHENTICATED')) {
+        const freshToken = await refreshAccessToken(true);
+        if (freshToken) {
+          return await publishFamilyPermissionRequestsToDrive(
+            user.email,
+            user.name,
+            freshToken,
+            connectionsToPublish
+          );
+        }
+      }
+      throw err;
+    }
+  };
+
   // Add a family/friend account to monitor once they grant consent
   const handleAddConnection = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,6 +177,7 @@ export const FamilySharing: React.FC = () => {
 
     const nextConnections = [newConn, ...familyConfig.connections];
     let nextReqFileId = familyConfig.requestFileId;
+    let drivePublishFailedMsg = '';
 
     // Push permission request locally (same-device) and to Google Drive (cross-device)
     const reqObj: FamilyPermissionRequest = {
@@ -156,16 +190,12 @@ export const FamilySharing: React.FC = () => {
     };
     pushLocalPermissionRequest(reqObj);
 
-    if (!user.isGuest && accessToken && isOnline) {
+    if (!user.isGuest && isOnline) {
       try {
-        nextReqFileId = await publishFamilyPermissionRequestsToDrive(
-          user.email,
-          user.name,
-          accessToken,
-          nextConnections
-        );
-      } catch (err) {
+        nextReqFileId = await publishPendingRequestsWithRetry(nextConnections);
+      } catch (err: any) {
         console.warn('Could not publish permission request to Drive:', err);
+        drivePublishFailedMsg = err?.message || 'Drive request publish failed.';
       }
     }
 
@@ -179,10 +209,78 @@ export const FamilySharing: React.FC = () => {
     setNewMemberEmail('');
     setNewMemberRel('Family');
     setIsAddDrawerOpen(false);
-    setStatusBanner({
-      text: `Permission request sent for ${name} (${email}). They will see an Agree / Deny popup, or you can send them the Request Link below.`,
-      type: 'info'
+    setStatusBanner(
+      drivePublishFailedMsg
+        ? {
+            text: `Added ${name}, but Google Drive publish failed (${drivePublishFailedMsg}). Tap "Reconnect" sync at top or send the Request Link.`,
+            type: 'error'
+          }
+        : {
+            text: `Permission request sent to ${name} (${email}). They will get an approval notification & popup automatically.`,
+            type: 'success'
+          }
+    );
+  };
+
+  const handleRequestPermissionAgain = async (conn: FamilyMemberConnection) => {
+    const nowIso = new Date().toISOString();
+    const freshId = `${Date.now()}`;
+
+    const nextConnections: FamilyMemberConnection[] = familyConfig.connections.map(c =>
+      c.id === conn.id
+        ? {
+            ...c,
+            id: freshId,
+            status: 'pending',
+            addedAt: nowIso,
+            driveFileId: undefined,
+            lastFetchedAt: undefined,
+            summary: undefined
+          }
+        : c
+    );
+
+    const reqObj: FamilyPermissionRequest = {
+      id: freshId,
+      requesterEmail: user.email,
+      requesterName: user.name,
+      targetEmail: conn.email,
+      relationship: conn.relationship,
+      requestedAt: nowIso
+    };
+    pushLocalPermissionRequest(reqObj);
+
+    let nextReqFileId = familyConfig.requestFileId;
+    let driveError = '';
+
+    if (!user.isGuest && isOnline) {
+      setIsRefreshing(true);
+      try {
+        nextReqFileId = await publishPendingRequestsWithRetry(nextConnections);
+      } catch (err: any) {
+        driveError = err?.message || 'Could not publish request to Drive.';
+      } finally {
+        setIsRefreshing(false);
+      }
+    }
+
+    updateFamilyConfig({
+      ...familyConfig,
+      requestFileId: nextReqFileId,
+      connections: nextConnections
     });
+
+    setStatusBanner(
+      driveError
+        ? {
+            text: `Request saved locally, but Drive publish failed (${driveError}). Please reconnect Google or share the link.`,
+            type: 'error'
+          }
+        : {
+            text: `Sent a new permission request to ${conn.name} (${conn.email}). They will receive an approval notification & popup.`,
+            type: 'success'
+          }
+    );
   };
 
   const handleSendRequestLink = async (conn: FamilyMemberConnection) => {
@@ -973,23 +1071,35 @@ export const FamilySharing: React.FC = () => {
                           </p>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleSendRequestLink(conn)}
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
-                        >
-                          {copiedId === `req-${conn.id}` ? (
-                            <>
-                              <Check className="w-4 h-4" />
-                              Request Link Copied!
-                            </>
-                          ) : (
-                            <>
-                              <Share2 className="w-4 h-4" />
-                              Request Permission Again
-                            </>
-                          )}
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleRequestPermissionAgain(conn)}
+                            disabled={isRefreshing}
+                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                          >
+                            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                            Request Permission Again
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSendRequestLink(conn)}
+                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold flex items-center gap-1.5 transition"
+                          >
+                            {copiedId === `req-${conn.id}` ? (
+                              <>
+                                <Check className="w-4 h-4" />
+                                Link Copied!
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-4 h-4" />
+                                Send Popup Link
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     ) : conn.status !== 'active' || !summary ? (
                       <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 space-y-2.5">

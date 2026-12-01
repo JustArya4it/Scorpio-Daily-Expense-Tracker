@@ -233,4 +233,6 @@ export interface SyncNotification {
   stats: ImportStats;
   recentExpenses?: ExpenseRecord[];
   timestamp: string;
+  kind?: 'sync' | 'permission_request';
+  actionRoute?: string;
 }

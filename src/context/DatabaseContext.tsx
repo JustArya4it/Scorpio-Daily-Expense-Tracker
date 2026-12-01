@@ -73,6 +73,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [familyConfig, setFamilyConfig] = useState<FamilyConfig>(() => loadFamilyConfig(user.email));
   const [incomingRequests, setIncomingRequests] = useState<FamilyPermissionRequest[]>([]);
   const [isPopupHidden, setIsPopupHidden] = useState(false);
+  const notifiedRequestIdsRef = useRef<Set<string>>(new Set());
 
   const filterActionableRequests = useCallback(
     (candidates: FamilyPermissionRequest[], cfg: FamilyConfig): FamilyPermissionRequest[] => {
@@ -136,6 +137,39 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIncomingRequests(actionable);
       if (actionable.length > 0) {
         setIsPopupHidden(false);
+
+        // Notify immediately for newly arrived permission requests
+        const freshReqs = actionable.filter(r => !notifiedRequestIdsRef.current.has(r.id));
+        if (freshReqs.length > 0) {
+          freshReqs.forEach(r => notifiedRequestIdsRef.current.add(r.id));
+          const first = freshReqs[0];
+          const bodyMsg = `${first.requesterName} (${first.requesterEmail}) wants to view your expense summary as ${first.relationship}.`;
+
+          setSyncNotification({
+            id: `perm-${first.id}`,
+            title: 'Permission Request',
+            message: bodyMsg,
+            kind: 'permission_request',
+            actionRoute: '/family',
+            stats: {
+              newExpenses: 0,
+              newBills: 0,
+              newLoans: 0,
+              newDeposits: 0,
+              totalNew: freshReqs.length
+            },
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification('Scorpio Finance — Permission Request', {
+                body: bodyMsg,
+                icon: '/favicon.ico'
+              });
+            } catch {}
+          }
+        }
       }
       return actionable;
     },
@@ -247,8 +281,19 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       checkIncomingPermissionRequests();
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [user.email, checkIncomingPermissionRequests]);
+
+    // Periodically check Drive for incoming permission requests while app is active
+    const pollInterval = window.setInterval(() => {
+      if (!user.isGuest && accessToken && navigator.onLine && document.visibilityState === 'visible') {
+        checkIncomingPermissionRequests();
+      }
+    }, 25000);
+
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.clearInterval(pollInterval);
+    };
+  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
