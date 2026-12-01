@@ -50,6 +50,14 @@ Pop-Location
 if ($gradleExit -ne 0) { Write-Host "Gradle APK build failed!" -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
 
 $apkPath = Join-Path $projectRoot "android\app\build\outputs\apk\debug\app-debug.apk"
+$driveCopyDir = "G:\My Drive\Radha Sharma"
+if (Test-Path $driveCopyDir) {
+  $driveApkPath = Join-Path $driveCopyDir "Scorpio-Daily-Expense-Tracker.apk"
+  Copy-Item -Path $apkPath -Destination $driveApkPath -Force
+  Write-Host "[OK] Copied APK to $driveApkPath" -ForegroundColor Green
+} else {
+  Write-Host "[WARN] Google Drive folder not found at $driveCopyDir; skipped APK copy." -ForegroundColor Yellow
+}
 
 Write-Host "`n[4/4] Checking connected emulator / device..." -ForegroundColor Cyan
 $attached = (& $adb devices) | Select-String "\s+device$"
