@@ -1,22 +1,75 @@
 package com.justarya4it.scorpiodailyexpensetracker;
 
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
 
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
+    private View rootContentView;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Ensure safe insets for front-cam notches/cutouts and status bar (e.g. Nothing Phone, Pixel, Samsung)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (view, insets) -> {
-            int topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout()).top;
-            view.setPadding(0, topInset, 0, 0);
-            return insets;
-        });
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        rootContentView = findViewById(android.R.id.content);
+
+        // Apply initial bar contrast based on system night mode before WebView renders
+        int nightModeFlags = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        boolean systemIsDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES;
+        applySystemBarsTheme(systemIsDark);
+
+        // Apply status bar / camera cutout / nav bar insets once natively and consume them
+        // so WebView's CSS env(safe-area-inset-*) does not double-pad the header.
+        if (rootContentView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(rootContentView, (view, windowInsets) -> {
+                Insets barsAndCutout = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                view.setPadding(barsAndCutout.left, barsAndCutout.top, barsAndCutout.right, barsAndCutout.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(rootContentView);
+        }
+
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().addJavascriptInterface(new SystemUiBridge(), "ScorpioSystemUI");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySystemBarsTheme(boolean isDark) {
+        int barBgColor = isDark ? Color.parseColor("#0F172A") : Color.parseColor("#FFFFFF");
+        if (rootContentView != null) {
+            rootContentView.setBackgroundColor(barBgColor);
+        }
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+            getWindow(),
+            getWindow().getDecorView()
+        );
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!isDark);
+            controller.setAppearanceLightNavigationBars(!isDark);
+        }
+    }
+
+    private class SystemUiBridge {
+        @JavascriptInterface
+        public void setDarkMode(boolean isDark) {
+            runOnUiThread(() -> applySystemBarsTheme(isDark));
+        }
     }
 
     @Override

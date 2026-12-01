@@ -44,14 +44,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resolvedTheme: 'light' | 'dark' =
     theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : systemIsDark ? 'dark' : 'light';
 
-  // Apply dark class to <html>
+  // Apply dark class to <html> and sync native Android status bar contrast
   useEffect(() => {
     const root = document.documentElement;
-    if (resolvedTheme === 'dark') {
+    const isDark = resolvedTheme === 'dark';
+    if (isDark) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+    try {
+      (window as any).ScorpioSystemUI?.setDarkMode(isDark);
+    } catch {}
   }, [resolvedTheme]);
 
   const setTheme = useCallback((newTheme: ThemeMode) => {
