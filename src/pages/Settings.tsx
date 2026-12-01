@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Settings as SettingsIcon,
@@ -24,9 +24,9 @@ import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
 import { useTheme } from '../context/ThemeContext';
 import { exportUserPayload, importUserPayload } from '../db';
-import { formatDateTime, getTodayDateString } from '../utils/formatters';
+import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
-import { BudgetDrawerModal } from '../components/common/BudgetDrawerModal';
+import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
@@ -36,19 +36,12 @@ export const Settings: React.FC = () => {
 
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+  const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
 
-  const todayStr = getTodayDateString();
-  const currentMonthSpent = useMemo(() => {
-    if (!expenses) return 0;
-    const prefix = todayStr.slice(0, 7);
-    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
-  }, [expenses, todayStr]);
-
-  const currentYearSpent = useMemo(() => {
-    if (!expenses) return 0;
-    const prefix = todayStr.slice(0, 4);
-    return expenses.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (e.amount || 0), 0);
-  }, [expenses, todayStr]);
+  const handleOpenBudget = (target?: BudgetEditTarget) => {
+    setBudgetTarget(target || null);
+    setIsBudgetOpen(true);
+  };
 
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -230,16 +223,15 @@ export const Settings: React.FC = () => {
 
       {/* Optional Monthly / Yearly Budget Section */}
       <BudgetSummaryCard
-        currentMonthSpent={currentMonthSpent}
-        currentYearSpent={currentYearSpent}
-        onEditBudget={() => setIsBudgetOpen(true)}
+        expenses={expenses || []}
+        onEditBudget={handleOpenBudget}
       />
 
       <BudgetDrawerModal
         isOpen={isBudgetOpen}
         onClose={() => setIsBudgetOpen(false)}
-        currentMonthSpent={currentMonthSpent}
-        currentYearSpent={currentYearSpent}
+        expenses={expenses || []}
+        initialTarget={budgetTarget}
       />
 
       {/* Account Section */}

@@ -127,8 +127,10 @@ export interface SyncStatus {
 }
 
 export interface BudgetConfig {
-  monthlyLimit?: number;
-  yearlyLimit?: number;
+  monthlyBudgets?: Record<string, number>; // keyed by YYYY-MM
+  yearlyBudgets?: Record<string, number>;  // keyed by YYYY
+  monthlyLimit?: number;                   // legacy fallback
+  yearlyLimit?: number;                    // legacy fallback
   updatedAt: string;
 }
 

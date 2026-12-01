@@ -1,8 +1,50 @@
-import type { BudgetConfig } from '../types';
+import type { BudgetConfig, ExpenseRecord } from '../types';
+import { getTodayDateString } from './formatters';
 
 function getBudgetStorageKey(userEmail: string = 'guest'): string {
   const sanitized = (userEmail || 'guest').toLowerCase().trim().replace(/[^a-z0-9_]/g, '_');
   return `scorpio_budget_${sanitized}`;
+}
+
+function sanitizeBudgetMap(input?: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const [k, v] of Object.entries(input)) {
+    const num = typeof v === 'number' ? v : Number(v);
+    if (!isNaN(num) && isFinite(num) && num > 0) {
+      out[k] = num;
+    }
+  }
+  return out;
+}
+
+export function normalizeBudgetConfig(rawConfig: BudgetConfig | null | undefined): BudgetConfig | null {
+  if (!rawConfig || typeof rawConfig !== 'object') return null;
+
+  const monthlyBudgets = sanitizeBudgetMap(rawConfig.monthlyBudgets);
+  const yearlyBudgets = sanitizeBudgetMap(rawConfig.yearlyBudgets);
+
+  // Migrate legacy single-period limits onto current month/year if maps didn't already define them
+  const today = getTodayDateString();
+  const currentMonth = today.slice(0, 7);
+  const currentYear = today.slice(0, 4);
+
+  if (typeof rawConfig.monthlyLimit === 'number' && rawConfig.monthlyLimit > 0 && !monthlyBudgets[currentMonth]) {
+    monthlyBudgets[currentMonth] = rawConfig.monthlyLimit;
+  }
+  if (typeof rawConfig.yearlyLimit === 'number' && rawConfig.yearlyLimit > 0 && !yearlyBudgets[currentYear]) {
+    yearlyBudgets[currentYear] = rawConfig.yearlyLimit;
+  }
+
+  const hasMonthly = Object.keys(monthlyBudgets).length > 0;
+  const hasYearly = Object.keys(yearlyBudgets).length > 0;
+  if (!hasMonthly && !hasYearly) return null;
+
+  return {
+    ...(hasMonthly ? { monthlyBudgets } : {}),
+    ...(hasYearly ? { yearlyBudgets } : {}),
+    updatedAt: rawConfig.updatedAt || new Date().toISOString()
+  };
 }
 
 export function loadBudgetConfig(userEmail: string = 'guest'): BudgetConfig | null {
@@ -10,14 +52,7 @@ export function loadBudgetConfig(userEmail: string = 'guest'): BudgetConfig | nu
     const raw = localStorage.getItem(getBudgetStorageKey(userEmail));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as BudgetConfig;
-    const hasMonthly = typeof parsed.monthlyLimit === 'number' && parsed.monthlyLimit > 0;
-    const hasYearly = typeof parsed.yearlyLimit === 'number' && parsed.yearlyLimit > 0;
-    if (!hasMonthly && !hasYearly) return null;
-    return {
-      monthlyLimit: hasMonthly ? parsed.monthlyLimit : undefined,
-      yearlyLimit: hasYearly ? parsed.yearlyLimit : undefined,
-      updatedAt: parsed.updatedAt || new Date().toISOString()
-    };
+    return normalizeBudgetConfig(parsed);
   } catch {
     return null;
   }
@@ -26,16 +61,8 @@ export function loadBudgetConfig(userEmail: string = 'guest'): BudgetConfig | nu
 export function saveBudgetConfig(userEmail: string = 'guest', config: BudgetConfig | null): void {
   const key = getBudgetStorageKey(userEmail);
   try {
-    if (!config || (!config.monthlyLimit && !config.yearlyLimit)) {
-      localStorage.removeItem(key);
-      return;
-    }
-    const normalized: BudgetConfig = {
-      monthlyLimit: config.monthlyLimit && config.monthlyLimit > 0 ? config.monthlyLimit : undefined,
-      yearlyLimit: config.yearlyLimit && config.yearlyLimit > 0 ? config.yearlyLimit : undefined,
-      updatedAt: config.updatedAt || new Date().toISOString()
-    };
-    if (!normalized.monthlyLimit && !normalized.yearlyLimit) {
+    const normalized = normalizeBudgetConfig(config);
+    if (!normalized) {
       localStorage.removeItem(key);
       return;
     }
@@ -58,13 +85,112 @@ export function migrateGuestBudgetToUser(userEmail: string, clearGuestAfter: boo
   }
 }
 
+export function getBudgetForPeriodKey(
+  config: BudgetConfig | null,
+  scope: 'monthly' | 'yearly',
+  key: string
+): number | undefined {
+  if (!config) return undefined;
+  return scope === 'monthly' ? config.monthlyBudgets?.[key] : config.yearlyBudgets?.[key];
+}
+
+export function setBudgetForPeriodKey(
+  config: BudgetConfig | null,
+  scope: 'monthly' | 'yearly',
+  key: string,
+  limit?: number
+): BudgetConfig | null {
+  const monthlyBudgets = { ...(config?.monthlyBudgets || {}) };
+  const yearlyBudgets = { ...(config?.yearlyBudgets || {}) };
+
+  const validLimit = typeof limit === 'number' && !isNaN(limit) && limit > 0 ? limit : undefined;
+
+  if (scope === 'monthly') {
+    if (validLimit) {
+      monthlyBudgets[key] = validLimit;
+    } else {
+      delete monthlyBudgets[key];
+    }
+  } else {
+    if (validLimit) {
+      yearlyBudgets[key] = validLimit;
+    } else {
+      delete yearlyBudgets[key];
+    }
+  }
+
+  return normalizeBudgetConfig({
+    monthlyBudgets,
+    yearlyBudgets,
+    updatedAt: new Date().toISOString()
+  });
+}
+
+export function getSpentForPeriodKey(
+  expenses: ExpenseRecord[],
+  scope: 'monthly' | 'yearly',
+  key: string
+): number {
+  if (!expenses || expenses.length === 0 || !key) return 0;
+  return expenses
+    .filter(exp => exp.date && exp.date.startsWith(key))
+    .reduce((sum, exp) => sum + (exp.amount || 0), 0);
+}
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function formatBudgetPeriodLabel(scope: 'monthly' | 'yearly', key: string): string {
+  if (scope === 'yearly') return `Year ${key}`;
+  const [y, m] = key.split('-');
+  const monthIdx = parseInt(m, 10) - 1;
+  const monthName = SHORT_MONTHS[monthIdx] || m;
+  return `${monthName} ${y}`;
+}
+
+export interface BudgetEntryItem {
+  scope: 'monthly' | 'yearly';
+  key: string; // YYYY-MM or YYYY
+  label: string;
+  limit: number;
+}
+
+export function listConfiguredBudgets(config: BudgetConfig | null): BudgetEntryItem[] {
+  if (!config) return [];
+  const entries: BudgetEntryItem[] = [];
+
+  for (const [key, limit] of Object.entries(config.monthlyBudgets || {})) {
+    if (limit > 0) {
+      entries.push({
+        scope: 'monthly',
+        key,
+        label: formatBudgetPeriodLabel('monthly', key),
+        limit
+      });
+    }
+  }
+
+  for (const [key, limit] of Object.entries(config.yearlyBudgets || {})) {
+    if (limit > 0) {
+      entries.push({
+        scope: 'yearly',
+        key,
+        label: formatBudgetPeriodLabel('yearly', key),
+        limit
+      });
+    }
+  }
+
+  // Sort most recent keys first, yearly after monthly of same year or cleanly descending by key
+  return entries.sort((a, b) => b.key.localeCompare(a.key) || a.scope.localeCompare(b.scope));
+}
+
 export type BudgetHealthStatus = 'under' | 'warning' | 'over';
 
 export interface BudgetEvaluation {
   spent: number;
   limit: number;
-  remaining: number; // positive when under/equal, negative when over
-  overBy: number;    // > 0 when over budget
+  remaining: number;
+  overBy: number;
   percentUsed: number;
   barPercent: number;
   isOverBudget: boolean;

@@ -25,7 +25,7 @@ import {
 } from '../utils/period';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
-import { BudgetDrawerModal } from '../components/common/BudgetDrawerModal';
+import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 
 export const Dashboard: React.FC = () => {
   const { db } = useDatabase();
@@ -37,23 +37,13 @@ export const Dashboard: React.FC = () => {
 
   const [period, setPeriod] = useState<PeriodFilterState>(() => createInitialPeriod('CURRENT_MONTH'));
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+  const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
   const today = getTodayDateString();
-  const currentMonthPrefix = today.slice(0, 7);
-  const currentYearPrefix = today.slice(0, 4);
 
-  const currentMonthSpent = useMemo(() => {
-    if (!expenses) return 0;
-    return expenses
-      .filter(exp => exp.date?.startsWith(currentMonthPrefix))
-      .reduce((sum, exp) => sum + (exp.amount || 0), 0);
-  }, [expenses, currentMonthPrefix]);
-
-  const currentYearSpent = useMemo(() => {
-    if (!expenses) return 0;
-    return expenses
-      .filter(exp => exp.date?.startsWith(currentYearPrefix))
-      .reduce((sum, exp) => sum + (exp.amount || 0), 0);
-  }, [expenses, currentYearPrefix]);
+  const handleOpenBudget = (target?: BudgetEditTarget) => {
+    setBudgetTarget(target || null);
+    setIsBudgetOpen(true);
+  };
 
   // Period-filtered Expenses
   const periodExpenses = useMemo(() => {
@@ -240,10 +230,9 @@ export const Dashboard: React.FC = () => {
 
       {/* Optional Monthly / Yearly Budget Status */}
       <BudgetSummaryCard
-        currentMonthSpent={currentMonthSpent}
-        currentYearSpent={currentYearSpent}
-        activePeriodType={period.type}
-        onEditBudget={() => setIsBudgetOpen(true)}
+        expenses={expenses || []}
+        activePeriodFilter={period}
+        onEditBudget={handleOpenBudget}
       />
 
       {/* Grid: Upcoming Dues & Recent Expenses */}
@@ -364,8 +353,8 @@ export const Dashboard: React.FC = () => {
       <BudgetDrawerModal
         isOpen={isBudgetOpen}
         onClose={() => setIsBudgetOpen(false)}
-        currentMonthSpent={currentMonthSpent}
-        currentYearSpent={currentYearSpent}
+        expenses={expenses || []}
+        initialTarget={budgetTarget}
       />
     </div>
   );
