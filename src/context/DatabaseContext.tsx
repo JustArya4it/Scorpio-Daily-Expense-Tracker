@@ -3,8 +3,21 @@ import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import { syncWithGoogleDrive } from '../services/googleDrive';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
-import { loadFamilyConfig, saveFamilyConfig } from '../utils/familySharing';
-import type { BudgetConfig, FamilyConfig, SyncStatus, SyncNotification } from '../types';
+import {
+  decodePermissionRequestToken,
+  loadFamilyConfig,
+  loadLocalPermissionRequests,
+  removeLocalPermissionRequest,
+  saveFamilyConfig
+} from '../utils/familySharing';
+import { fetchIncomingPermissionRequestsFromDrive } from '../services/googleDrive';
+import type {
+  BudgetConfig,
+  FamilyConfig,
+  FamilyPermissionRequest,
+  SyncStatus,
+  SyncNotification
+} from '../types';
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
@@ -18,12 +31,15 @@ interface DatabaseContextType {
   updateBudgetConfig: (next: BudgetConfig | null) => void;
   familyConfig: FamilyConfig;
   updateFamilyConfig: (next: FamilyConfig) => void;
+  incomingPermissionRequest: FamilyPermissionRequest | null;
+  dismissIncomingPermissionRequest: (req: FamilyPermissionRequest) => void;
+  checkIncomingPermissionRequests: (overrideToken?: string) => Promise<void>;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
 
 export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, hasFamilyDriveReadScope } = useAuth();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const db = useMemo(() => {
@@ -45,11 +61,102 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [budgetConfig, setBudgetConfig] = useState<BudgetConfig | null>(() => loadBudgetConfig(user.email));
   const [familyConfig, setFamilyConfig] = useState<FamilyConfig>(() => loadFamilyConfig(user.email));
+  const [incomingPermissionRequest, setIncomingPermissionRequest] = useState<FamilyPermissionRequest | null>(null);
+
+  const filterFirstActionableRequest = useCallback(
+    (candidates: FamilyPermissionRequest[], cfg: FamilyConfig): FamilyPermissionRequest | null => {
+      const agreedEmails = new Set(
+        cfg.grantedShares.filter(s => s.agreed).map(s => s.viewerEmail.toLowerCase().trim())
+      );
+      const dismissed = new Set((cfg.dismissedRequestIds || []).map(x => x.toLowerCase()));
+
+      for (const req of candidates) {
+        const reqEmail = req.requesterEmail.toLowerCase().trim();
+        if (!user.isGuest && reqEmail === user.email.toLowerCase().trim()) continue;
+        if (agreedEmails.has(reqEmail)) continue;
+        if (dismissed.has(reqEmail) || dismissed.has(req.id.toLowerCase())) continue;
+        return req;
+      }
+      return null;
+    },
+    [user.email, user.isGuest]
+  );
+
+  const checkIncomingPermissionRequests = useCallback(
+    async (overrideToken?: string) => {
+      const cfg = loadFamilyConfig(user.email);
+      const candidates: FamilyPermissionRequest[] = [];
+
+      // 1. Check URL ?famReq= parameter (works via WhatsApp / Share link)
+      try {
+        const href = window.location.href;
+        if (href.includes('famReq=')) {
+          const decoded = decodePermissionRequestToken(href);
+          if (decoded) {
+            if (user.isGuest || decoded.targetEmail.toLowerCase() === user.email.toLowerCase()) {
+              candidates.push({ ...decoded, source: 'link' });
+            }
+          }
+        }
+      } catch {}
+
+      // 2. Check local inbox (for multi-account testing on same device)
+      if (!user.isGuest) {
+        candidates.push(...loadLocalPermissionRequests(user.email));
+      }
+
+      // 3. Check Google Drive shared requests if Drive read scope is active
+      const tokenToUse = overrideToken || accessToken;
+      if (!user.isGuest && tokenToUse && navigator.onLine && (hasFamilyDriveReadScope || overrideToken)) {
+        try {
+          const driveReqs = await fetchIncomingPermissionRequestsFromDrive(tokenToUse, user.email);
+          candidates.push(...driveReqs);
+        } catch {}
+      }
+
+      const actionable = filterFirstActionableRequest(candidates, cfg);
+      setIncomingPermissionRequest(actionable);
+    },
+    [user.email, user.isGuest, accessToken, hasFamilyDriveReadScope, filterFirstActionableRequest]
+  );
+
+  const dismissIncomingPermissionRequest = useCallback(
+    (req: FamilyPermissionRequest) => {
+      const cfg = loadFamilyConfig(user.email);
+      const dismissed = new Set(cfg.dismissedRequestIds || []);
+      dismissed.add(req.requesterEmail.toLowerCase().trim());
+      dismissed.add(req.id);
+      const updated: FamilyConfig = {
+        ...cfg,
+        dismissedRequestIds: Array.from(dismissed),
+        updatedAt: new Date().toISOString()
+      };
+      saveFamilyConfig(user.email, updated);
+      setFamilyConfig(updated);
+      removeLocalPermissionRequest(user.email, req.requesterEmail);
+      setIncomingPermissionRequest(null);
+
+      // Clean famReq query param from hash/URL if present
+      try {
+        if (window.location.href.includes('famReq=')) {
+          window.history.replaceState(null, '', window.location.pathname + '#/family');
+        }
+      } catch {}
+    },
+    [user.email]
+  );
 
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
     setFamilyConfig(loadFamilyConfig(user.email));
-  }, [user.email]);
+    checkIncomingPermissionRequests();
+
+    const onHashChange = () => {
+      checkIncomingPermissionRequests();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [user.email, checkIncomingPermissionRequests]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
@@ -95,6 +202,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const res = await syncWithGoogleDrive(user.email, accessToken, user.name);
       setBudgetConfig(loadBudgetConfig(user.email));
       setFamilyConfig(loadFamilyConfig(user.email));
+      checkIncomingPermissionRequests();
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: res.syncedAt,
@@ -287,7 +395,10 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         budgetConfig,
         updateBudgetConfig,
         familyConfig,
-        updateFamilyConfig
+        updateFamilyConfig,
+        incomingPermissionRequest,
+        dismissIncomingPermissionRequest,
+        checkIncomingPermissionRequests
       }}
     >
       {children}

@@ -184,10 +184,23 @@ export interface GrantedFamilyShare {
   permissionId?: string;
 }
 
+export interface FamilyPermissionRequest {
+  id: string;
+  requesterEmail: string;
+  requesterName: string;
+  targetEmail: string;
+  relationship: FamilyRelationship;
+  requestedAt: string;
+  source?: 'drive' | 'link' | 'local';
+  driveFileId?: string;
+}
+
 export interface FamilyConfig {
   connections: FamilyMemberConnection[];
   grantedShares: GrantedFamilyShare[];
+  dismissedRequestIds?: string[];
   summaryFileId?: string;
+  requestFileId?: string;
   updatedAt: string;
 }
 

@@ -22,18 +22,22 @@ import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
 import type {
   FamilyMemberConnection,
+  FamilyPermissionRequest,
   FamilyRelationship,
   FamilySummaryData,
   GrantedFamilyShare
 } from '../types';
 import {
+  buildPermissionRequestUrl,
   buildPrivacySafeFamilySummary,
   decodeFamilyShareCode,
-  encodeFamilyShareCode
+  encodeFamilyShareCode,
+  pushLocalPermissionRequest
 } from '../utils/familySharing';
 import { evaluateBudgetStatus } from '../utils/budget';
 import {
   fetchSharedFamilySummariesFromDrive,
+  publishFamilyPermissionRequestsToDrive,
   publishFamilySummaryToDrive,
   revokeFamilySharePermissionOnDrive
 } from '../services/googleDrive';
@@ -41,7 +45,7 @@ import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters'
 
 export const FamilySharing: React.FC = () => {
   const { user, accessToken, loginWithGoogle, authorizeFamilyDriveRead } = useAuth();
-  const { db, familyConfig, updateFamilyConfig, budgetConfig, isOnline } = useDatabase();
+  const { db, familyConfig, updateFamilyConfig, budgetConfig, isOnline, checkIncomingPermissionRequests } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]) || [];
 
   const [activeTab, setActiveTab] = useState<'view' | 'share'>('view');
@@ -95,7 +99,7 @@ export const FamilySharing: React.FC = () => {
   };
 
   // Add a family/friend account to monitor once they grant consent
-  const handleAddConnection = (e: React.FormEvent) => {
+  const handleAddConnection = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = newMemberEmail.trim().toLowerCase();
     const name = newMemberName.trim() || email.split('@')[0];
@@ -113,18 +117,47 @@ export const FamilySharing: React.FC = () => {
       return;
     }
 
+    const nowIso = new Date().toISOString();
     const newConn: FamilyMemberConnection = {
       id: `${Date.now()}`,
       email,
       name,
       relationship: newMemberRel,
       status: 'pending',
-      addedAt: new Date().toISOString()
+      addedAt: nowIso
     };
+
+    const nextConnections = [newConn, ...familyConfig.connections];
+    let nextReqFileId = familyConfig.requestFileId;
+
+    // Push permission request locally (same-device) and to Google Drive (cross-device)
+    const reqObj: FamilyPermissionRequest = {
+      id: newConn.id,
+      requesterEmail: user.email,
+      requesterName: user.name,
+      targetEmail: email,
+      relationship: newMemberRel,
+      requestedAt: nowIso
+    };
+    pushLocalPermissionRequest(reqObj);
+
+    if (!user.isGuest && accessToken && isOnline) {
+      try {
+        nextReqFileId = await publishFamilyPermissionRequestsToDrive(
+          user.email,
+          user.name,
+          accessToken,
+          nextConnections
+        );
+      } catch (err) {
+        console.warn('Could not publish permission request to Drive:', err);
+      }
+    }
 
     updateFamilyConfig({
       ...familyConfig,
-      connections: [newConn, ...familyConfig.connections]
+      requestFileId: nextReqFileId,
+      connections: nextConnections
     });
 
     setNewMemberName('');
@@ -132,9 +165,35 @@ export const FamilySharing: React.FC = () => {
     setNewMemberRel('Family');
     setIsAddDrawerOpen(false);
     setStatusBanner({
-      text: `Added ${name} (${email}). Tap "Sync from Drive" once they accept the sharing agreement on their app.`,
+      text: `Permission request sent for ${name} (${email}). They will see an Agree / Deny popup, or you can send them the Request Link below.`,
       type: 'info'
     });
+  };
+
+  const handleSendRequestLink = async (conn: FamilyMemberConnection) => {
+    const reqUrl = buildPermissionRequestUrl({
+      id: conn.id,
+      requesterEmail: user.isGuest ? 'family@gmail.com' : user.email,
+      requesterName: user.name || 'Family Member',
+      targetEmail: conn.email,
+      relationship: conn.relationship,
+      requestedAt: conn.addedAt
+    });
+
+    const shareMsg = `${user.name || 'Your family member'} wants to view your Scorpio Expense Summary (${conn.relationship}). Tap to Agree or Deny:\n${reqUrl}`;
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Scorpio Expense Permission Request',
+          text: `${user.name || 'Your family member'} wants to view your Scorpio Expense Summary. Tap to Agree or Deny:`,
+          url: reqUrl
+        });
+        return;
+      } catch {}
+    }
+
+    await handleCopyText(shareMsg, `req-${conn.id}`);
   };
 
   const handleRemoveConnection = (id: string) => {
@@ -160,6 +219,7 @@ export const FamilySharing: React.FC = () => {
     setStatusBanner(null);
     try {
       const readToken = await authorizeFamilyDriveRead();
+      await checkIncomingPermissionRequests(readToken);
       const result = await fetchSharedFamilySummariesFromDrive(
         readToken,
         user.email,
@@ -661,11 +721,33 @@ export const FamilySharing: React.FC = () => {
 
                     {/* Pending vs Active Summary */}
                     {conn.status === 'pending' || !summary ? (
-                      <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
-                        <p className="font-semibold">Waiting for {conn.name}&apos;s consent</p>
-                        <p className="text-[11px] opacity-90">
-                          Ask <strong>{conn.email}</strong> to open <strong>Family & Friends → Share My Summary</strong> in Scorpio Finance and grant permission to <strong>{user.isGuest ? 'your Gmail' : user.email}</strong>. Then tap <strong>Sync from Drive</strong> (or import their Share Code).
-                        </p>
+                      <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 space-y-2.5">
+                        <div className="space-y-1">
+                          <p className="font-semibold">Waiting for {conn.name}&apos;s consent</p>
+                          <p className="text-[11px] opacity-90">
+                            When <strong>{conn.email}</strong> opens the app (or taps your Request Link), they will see a popup with <strong>Agree & Allow</strong> / <strong>Deny</strong> buttons.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSendRequestLink(conn)}
+                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                          >
+                            {copiedId === `req-${conn.id}` ? (
+                              <>
+                                <Check className="w-4 h-4" />
+                                Request Link Copied!
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-4 h-4" />
+                                Send Request Popup Link
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-4">

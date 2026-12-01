@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { MigrationModal } from '../common/MigrationModal';
 import { SyncToastNotification } from '../common/SyncToastNotification';
+import { FamilyPermissionRequestModal } from '../common/FamilyPermissionRequestModal';
 
 export const Layout: React.FC = () => {
   return (
@@ -23,6 +24,7 @@ export const Layout: React.FC = () => {
 
       <BottomNav />
       <MigrationModal />
+      <FamilyPermissionRequestModal />
     </div>
   );
 };

@@ -10,6 +10,7 @@ import type {
   ExpenseRecord,
   ExportDataPayload,
   FamilyMemberConnection,
+  FamilyPermissionRequest,
   FamilySummaryData,
   GrantedFamilyShare,
   ImportStats
@@ -18,6 +19,7 @@ import type {
 const DRIVE_FOLDER_NAME = 'ScorpioExpenseTracker_Data';
 const DATA_FILE_NAME = 'finance_data.json';
 const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
+const FAMILY_REQUEST_FILE_NAME = 'scorpio_permission_requests.json';
 
 interface DriveFile {
   id: string;
@@ -211,9 +213,13 @@ export async function syncWithGoogleDrive(
   localStorage.setItem(`scorpio_last_synced_${userEmail}`, syncedAt);
 
   // 6. Auto-refresh shared family summary file if user has active agreed shares
+  //    and publish pending permission requests so family members see the Agree/Deny popup
   try {
     const familyCfg = loadFamilyConfig(userEmail);
     const activeShares = familyCfg.grantedShares.filter(s => s.agreed);
+    let updatedCfg = { ...familyCfg };
+    let changed = false;
+
     if (activeShares.length > 0) {
       const budgetCfg = loadBudgetConfig(userEmail);
       const published = await publishFamilySummaryToDrive(
@@ -224,11 +230,28 @@ export async function syncWithGoogleDrive(
         budgetCfg,
         familyCfg.grantedShares
       );
-      saveFamilyConfig(userEmail, {
-        ...familyCfg,
+      updatedCfg = {
+        ...updatedCfg,
         summaryFileId: published.fileId,
         grantedShares: published.updatedShares
-      });
+      };
+      changed = true;
+    }
+
+    const pendingConns = familyCfg.connections.filter(c => c.status === 'pending');
+    if (pendingConns.length > 0) {
+      const reqFileId = await publishFamilyPermissionRequestsToDrive(
+        userEmail,
+        userName || userEmail,
+        accessToken,
+        pendingConns
+      );
+      updatedCfg = { ...updatedCfg, requestFileId: reqFileId };
+      changed = true;
+    }
+
+    if (changed) {
+      saveFamilyConfig(userEmail, updatedCfg);
     }
   } catch (famErr) {
     console.warn('Non-blocking family summary refresh warning:', famErr);
@@ -442,4 +465,103 @@ export async function fetchSharedFamilySummariesFromDrive(
     matchedCount,
     unmatchedSharedFiles
   };
+}
+
+/**
+ * Publishes pending family permission requests to the requester's Google Drive and grants
+ * reader access to each target family member's Gmail so their app can show an Agree/Deny popup.
+ */
+export async function publishFamilyPermissionRequestsToDrive(
+  requesterEmail: string,
+  requesterName: string,
+  accessToken: string,
+  pendingConnections: FamilyMemberConnection[]
+): Promise<string> {
+  const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+  const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_REQUEST_FILE_NAME);
+
+  const payload = {
+    version: '1.0',
+    requesterEmail: requesterEmail.toLowerCase().trim(),
+    requesterName: requesterName || requesterEmail,
+    updatedAt: new Date().toISOString(),
+    requests: pendingConnections
+      .filter(c => c.status === 'pending')
+      .map(c => ({
+        id: c.id,
+        requesterEmail: requesterEmail.toLowerCase().trim(),
+        requesterName: requesterName || requesterEmail,
+        targetEmail: c.email.toLowerCase().trim(),
+        relationship: c.relationship,
+        requestedAt: c.addedAt
+      }))
+  };
+
+  const fileId = await uploadFileContent(
+    accessToken,
+    folderId,
+    FAMILY_REQUEST_FILE_NAME,
+    JSON.stringify(payload, null, 2),
+    existingFile?.id
+  );
+
+  for (const conn of pendingConnections) {
+    if (conn.status !== 'pending') continue;
+    try {
+      await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          role: 'reader',
+          type: 'user',
+          emailAddress: conn.email.trim()
+        })
+      });
+    } catch {}
+  }
+
+  return fileId;
+}
+
+/**
+ * Fetches incoming family permission requests shared with the signed-in user on Google Drive.
+ */
+export async function fetchIncomingPermissionRequestsFromDrive(
+  accessToken: string,
+  myEmail: string
+): Promise<FamilyPermissionRequest[]> {
+  const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_REQUEST_FILE_NAME}' and trashed = false`);
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+
+  const listRes = await fetch(listUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (!listRes.ok) return [];
+
+  const listData = await listRes.json();
+  const files: { id: string }[] = listData.files || [];
+  const normalizedMe = myEmail.toLowerCase().trim();
+  const incoming: FamilyPermissionRequest[] = [];
+
+  for (const file of files) {
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const reqs: FamilyPermissionRequest[] = data?.requests || [];
+      for (const req of reqs) {
+        if (req.targetEmail?.toLowerCase().trim() === normalizedMe) {
+          incoming.push({ ...req, source: 'drive', driveFileId: file.id });
+        }
+      }
+    } catch {}
+  }
+
+  return incoming;
 }

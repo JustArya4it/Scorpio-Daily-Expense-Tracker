@@ -2,6 +2,7 @@ import type {
   BudgetConfig,
   ExpenseRecord,
   FamilyConfig,
+  FamilyPermissionRequest,
   FamilySummaryData,
   GrantedFamilyShare
 } from '../types';
@@ -23,7 +24,9 @@ export function loadFamilyConfig(userEmail: string = 'guest'): FamilyConfig {
     return {
       connections: Array.isArray(parsed.connections) ? parsed.connections : [],
       grantedShares: Array.isArray(parsed.grantedShares) ? parsed.grantedShares : [],
+      dismissedRequestIds: Array.isArray(parsed.dismissedRequestIds) ? parsed.dismissedRequestIds : [],
       summaryFileId: parsed.summaryFileId,
+      requestFileId: parsed.requestFileId,
       updatedAt: parsed.updatedAt || ''
     };
   } catch {
@@ -178,4 +181,122 @@ export function decodeFamilyShareCode(rawInput: string): FamilySummaryData | nul
   } catch {
     return null;
   }
+}
+
+const REQ_PREFIX = 'SCORPIO-REQ1:';
+
+export function encodePermissionRequestToken(req: FamilyPermissionRequest): string {
+  const json = JSON.stringify(req);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodePermissionRequestToken(rawInput: string): FamilyPermissionRequest | null {
+  try {
+    let trimmed = rawInput.trim();
+    if (!trimmed) return null;
+
+    if (trimmed.includes('famReq=')) {
+      const m = trimmed.match(/famReq=([A-Za-z0-9_-]+)/);
+      if (m) trimmed = m[1];
+    } else if (trimmed.startsWith(REQ_PREFIX)) {
+      trimmed = trimmed.slice(REQ_PREFIX.length).trim();
+    }
+
+    const base64 = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json) as FamilyPermissionRequest;
+    if (!parsed || !parsed.requesterEmail || !parsed.targetEmail) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function buildPermissionRequestUrl(req: FamilyPermissionRequest): string {
+  const token = encodePermissionRequestToken(req);
+  return `https://justarya4it.github.io/Scorpio-Daily-Expense-Tracker/#/?famReq=${token}`;
+}
+
+function getLocalRequestInboxKey(targetEmail: string): string {
+  const sanitized = targetEmail.toLowerCase().trim().replace(/[^a-z0-9_]/g, '_');
+  return `scorpio_family_inbox_${sanitized}`;
+}
+
+export function pushLocalPermissionRequest(req: FamilyPermissionRequest): void {
+  try {
+    const key = getLocalRequestInboxKey(req.targetEmail);
+    const raw = localStorage.getItem(key);
+    const list: FamilyPermissionRequest[] = raw ? JSON.parse(raw) : [];
+    const filtered = list.filter(item => item.requesterEmail.toLowerCase() !== req.requesterEmail.toLowerCase());
+    filtered.unshift({ ...req, source: 'local' });
+    localStorage.setItem(key, JSON.stringify(filtered));
+  } catch {}
+}
+
+export function loadLocalPermissionRequests(targetEmail: string): FamilyPermissionRequest[] {
+  if (!targetEmail || targetEmail === 'guest') return [];
+  try {
+    const key = getLocalRequestInboxKey(targetEmail);
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as FamilyPermissionRequest[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function removeLocalPermissionRequest(targetEmail: string, requesterEmail: string): void {
+  if (!targetEmail || targetEmail === 'guest') return;
+  try {
+    const key = getLocalRequestInboxKey(targetEmail);
+    const list = loadLocalPermissionRequests(targetEmail).filter(
+      r => r.requesterEmail.toLowerCase() !== requesterEmail.toLowerCase()
+    );
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {}
+}
+
+export function pushLocalConsentConfirmation(viewerEmail: string, summary: FamilySummaryData): void {
+  if (!viewerEmail || viewerEmail === 'guest') return;
+  try {
+    const cfg = loadFamilyConfig(viewerEmail);
+    const nowIso = new Date().toISOString();
+    const ownerEmail = summary.ownerEmail.toLowerCase().trim();
+    const exists = cfg.connections.some(c => c.email.toLowerCase() === ownerEmail);
+    const updatedConnections = exists
+      ? cfg.connections.map(c =>
+          c.email.toLowerCase() === ownerEmail
+            ? { ...c, status: 'active' as const, lastFetchedAt: nowIso, summary }
+            : c
+        )
+      : [
+          {
+            id: `${Date.now()}`,
+            email: ownerEmail,
+            name: summary.ownerName || ownerEmail.split('@')[0],
+            relationship: 'Family' as const,
+            status: 'active' as const,
+            addedAt: nowIso,
+            lastFetchedAt: nowIso,
+            summary
+          },
+          ...cfg.connections
+        ];
+
+    saveFamilyConfig(viewerEmail, {
+      ...cfg,
+      connections: updatedConnections,
+      updatedAt: nowIso
+    });
+  } catch {}
 }
