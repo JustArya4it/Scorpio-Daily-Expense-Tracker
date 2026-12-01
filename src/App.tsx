@@ -11,6 +11,7 @@ import { Bills } from './pages/Bills';
 import { Loans } from './pages/Loans';
 import { Deposits } from './pages/Deposits';
 import { ReceiptVault } from './pages/ReceiptVault';
+import { FamilySharing } from './pages/FamilySharing';
 import { Settings } from './pages/Settings';
 
 export const App: React.FC = () => {
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
                 <Route path="loans" element={<Loans />} />
                 <Route path="deposits" element={<Deposits />} />
                 <Route path="vault" element={<ReceiptVault />} />
+                <Route path="family" element={<FamilySharing />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>

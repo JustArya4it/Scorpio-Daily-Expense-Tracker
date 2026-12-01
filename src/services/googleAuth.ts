@@ -13,6 +13,11 @@ const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file'
 ];
 
+const FAMILY_READ_SCOPES = [
+  ...GOOGLE_SCOPES,
+  'https://www.googleapis.com/auth/drive.readonly'
+];
+
 let webTokenClient: any = null;
 
 export function getGoogleClientId(): string {
@@ -125,6 +130,50 @@ export async function signInWithGoogle(): Promise<GoogleAuthResponse> {
       webTokenClient.requestAccessToken({ prompt: 'consent' });
     });
   }
+}
+
+/**
+ * Requests incremental read-only Drive scope so user can fetch shared family summaries
+ */
+export async function requestFamilyDriveReadScope(loginHintEmail?: string): Promise<string> {
+  const clientId = getGoogleClientId();
+
+  if (Capacitor.isNativePlatform()) {
+    const res = await SocialLogin.login({
+      provider: 'google',
+      options: {
+        scopes: FAMILY_READ_SCOPES
+      }
+    });
+    const token = (res.result as any)?.accessToken?.token || (res.result as any)?.accessToken;
+    if (token) return token;
+    throw new Error('Could not obtain Google Drive read permission on device.');
+  }
+
+  if (!clientId) {
+    throw new Error('Google Client ID is missing.');
+  }
+
+  return new Promise((resolve, reject) => {
+    const google = (window as any).google;
+    if (!google || !google.accounts || !google.accounts.oauth2) {
+      return reject(new Error('Google Identity Services is still loading. Please try again.'));
+    }
+
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: FAMILY_READ_SCOPES.join(' '),
+      ...(loginHintEmail ? { hint: loginHintEmail } : {}),
+      callback: (tokenResponse: any) => {
+        if (tokenResponse.error) {
+          return reject(new Error(tokenResponse.error_description || tokenResponse.error));
+        }
+        resolve(tokenResponse.access_token);
+      }
+    });
+
+    client.requestAccessToken({ prompt: 'consent' });
+  });
 }
 
 /**

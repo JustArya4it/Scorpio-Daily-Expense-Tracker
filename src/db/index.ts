@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload, ImportStats } from '../types';
 import { loadBudgetConfig, saveBudgetConfig, migrateGuestBudgetToUser } from '../utils/budget';
+import { loadFamilyConfig, saveFamilyConfig, migrateGuestFamilyToUser } from '../utils/familySharing';
 
 export class ScorpioDatabase extends Dexie {
   expenses!: Table<ExpenseRecord, number>;
@@ -109,6 +110,7 @@ export async function migrateGuestDataToUser(userEmail: string, clearGuestAfter:
   }
 
   migrateGuestBudgetToUser(userEmail, clearGuestAfter);
+  migrateGuestFamilyToUser(userEmail, clearGuestAfter);
 
   return {
     expenses: cleanExpenses.length,
@@ -131,6 +133,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
   ]);
 
   const budget = loadBudgetConfig(userEmail) || undefined;
+  const familyCfg = loadFamilyConfig(userEmail);
+  const hasFamilyCfg = familyCfg.connections.length > 0 || familyCfg.grantedShares.length > 0;
 
   return {
     version: '1.0.0',
@@ -140,7 +144,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     bills,
     loans,
     deposits,
-    ...(budget ? { budget } : {})
+    ...(budget ? { budget } : {}),
+    ...(hasFamilyCfg ? { familyConfig: familyCfg } : {})
   };
 }
 
@@ -232,6 +237,17 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     const localUpdated = localBudget?.updatedAt || '';
     if (!localBudget || (cloudUpdated && cloudUpdated > localUpdated)) {
       saveBudgetConfig(userEmail, payload.budget);
+    }
+  }
+
+  // Merge optional family sharing configuration if cloud copy is newer
+  if (payload.familyConfig) {
+    const localFamily = loadFamilyConfig(userEmail);
+    const cloudUpdated = payload.familyConfig.updatedAt || '';
+    const localUpdated = localFamily.updatedAt || '';
+    if ((!localFamily.updatedAt && (payload.familyConfig.connections.length > 0 || payload.familyConfig.grantedShares.length > 0)) ||
+        (cloudUpdated && cloudUpdated > localUpdated)) {
+      saveFamilyConfig(userEmail, payload.familyConfig);
     }
   }
 

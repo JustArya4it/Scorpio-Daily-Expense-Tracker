@@ -8,6 +8,7 @@ import {
   Landmark,
   PiggyBank,
   FolderArchive,
+  Users,
   Settings
 } from 'lucide-react';
 
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { to: '/loans', label: 'Loans & EMIs', icon: Landmark },
   { to: '/deposits', label: 'FD & RD Tracker', icon: PiggyBank },
   { to: '/vault', label: 'Receipt Vault', icon: FolderArchive },
+  { to: '/family', label: 'Family & Friends', icon: Users },
   { to: '/settings', label: 'Settings & Cloud', icon: Settings }
 ];
 

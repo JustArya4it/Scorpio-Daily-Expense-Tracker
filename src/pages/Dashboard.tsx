@@ -13,7 +13,8 @@ import {
   HeartPulse,
   ArrowUpRight,
   FolderArchive,
-  CheckCircle2
+  CheckCircle2,
+  Users
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -138,6 +139,13 @@ export const Dashboard: React.FC = () => {
           >
             <FolderArchive className="w-4 h-4" />
             Receipt Vault
+          </Link>
+          <Link
+            to="/family"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-xs transition border border-white/20"
+          >
+            <Users className="w-4 h-4" />
+            Family
           </Link>
         </div>
       </div>

@@ -9,6 +9,7 @@ import {
   Landmark,
   PiggyBank,
   FolderArchive,
+  Users,
   Settings,
   X
 } from 'lucide-react';
@@ -24,6 +25,7 @@ const MORE_TABS = [
   { to: '/loans', label: 'Loans & EMIs', icon: Landmark, desc: 'Track EMIs and remaining balances' },
   { to: '/deposits', label: 'FD & RD Tracker', icon: PiggyBank, desc: 'Fixed & recurring deposit maturities' },
   { to: '/vault', label: 'Receipt Vault', icon: FolderArchive, desc: 'Search all receipts with OCR' },
+  { to: '/family', label: 'Family & Friends', icon: Users, desc: 'Shared expense summaries with consent' },
   { to: '/settings', label: 'Settings & Cloud', icon: Settings, desc: 'Drive backup & accounts' }
 ];
 

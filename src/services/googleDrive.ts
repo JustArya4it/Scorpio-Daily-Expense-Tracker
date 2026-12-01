@@ -1,8 +1,23 @@
 import { exportUserPayload, importUserPayload } from '../db';
-import type { ExportDataPayload, ImportStats } from '../types';
+import { loadBudgetConfig } from '../utils/budget';
+import {
+  buildPrivacySafeFamilySummary,
+  loadFamilyConfig,
+  saveFamilyConfig
+} from '../utils/familySharing';
+import type {
+  BudgetConfig,
+  ExpenseRecord,
+  ExportDataPayload,
+  FamilyMemberConnection,
+  FamilySummaryData,
+  GrantedFamilyShare,
+  ImportStats
+} from '../types';
 
 const DRIVE_FOLDER_NAME = 'ScorpioExpenseTracker_Data';
 const DATA_FILE_NAME = 'finance_data.json';
+const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
 
 interface DriveFile {
   id: string;
@@ -138,7 +153,11 @@ async function uploadFileContent(
 /**
  * Performs full two-way synchronization between local Dexie DB and user's Google Drive
  */
-export async function syncWithGoogleDrive(userEmail: string, accessToken: string): Promise<{
+export async function syncWithGoogleDrive(
+  userEmail: string,
+  accessToken: string,
+  userName?: string
+): Promise<{
   syncedAt: string;
   folderId: string;
   fileId: string;
@@ -191,10 +210,236 @@ export async function syncWithGoogleDrive(userEmail: string, accessToken: string
   const syncedAt = new Date().toISOString();
   localStorage.setItem(`scorpio_last_synced_${userEmail}`, syncedAt);
 
+  // 6. Auto-refresh shared family summary file if user has active agreed shares
+  try {
+    const familyCfg = loadFamilyConfig(userEmail);
+    const activeShares = familyCfg.grantedShares.filter(s => s.agreed);
+    if (activeShares.length > 0) {
+      const budgetCfg = loadBudgetConfig(userEmail);
+      const published = await publishFamilySummaryToDrive(
+        userEmail,
+        userName || userEmail,
+        accessToken,
+        localPayload.expenses,
+        budgetCfg,
+        familyCfg.grantedShares
+      );
+      saveFamilyConfig(userEmail, {
+        ...familyCfg,
+        summaryFileId: published.fileId,
+        grantedShares: published.updatedShares
+      });
+    }
+  } catch (famErr) {
+    console.warn('Non-blocking family summary refresh warning:', famErr);
+  }
+
   return {
     syncedAt,
     folderId,
     fileId,
     importedStats
+  };
+}
+
+/**
+ * Publishes privacy-safe family expense summary to Google Drive and grants reader permissions
+ * to each agreed family/friend email.
+ */
+export async function publishFamilySummaryToDrive(
+  ownerEmail: string,
+  ownerName: string,
+  accessToken: string,
+  expenses: ExpenseRecord[],
+  budgetConfig: BudgetConfig | null,
+  grantedShares: GrantedFamilyShare[]
+): Promise<{
+  fileId: string;
+  summary: FamilySummaryData;
+  updatedShares: GrantedFamilyShare[];
+}> {
+  const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+  const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_SUMMARY_FILE_NAME);
+
+  const summary = buildPrivacySafeFamilySummary(
+    ownerEmail,
+    ownerName,
+    expenses,
+    budgetConfig,
+    grantedShares
+  );
+
+  const fileId = await uploadFileContent(
+    accessToken,
+    folderId,
+    FAMILY_SUMMARY_FILE_NAME,
+    JSON.stringify(summary, null, 2),
+    existingFile?.id
+  );
+
+  // Grant reader Drive permission for any newly added agreed shares
+  const updatedShares: GrantedFamilyShare[] = [];
+  for (const share of grantedShares) {
+    if (!share.agreed || share.permissionId) {
+      updatedShares.push(share);
+      continue;
+    }
+
+    try {
+      let permRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'user',
+            emailAddress: share.viewerEmail
+          })
+        }
+      );
+
+      if (!permRes.ok && permRes.status === 400) {
+        permRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${fileId}/permissions`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              role: 'reader',
+              type: 'user',
+              emailAddress: share.viewerEmail
+            })
+          }
+        );
+      }
+
+      if (permRes.ok) {
+        const permJson = await permRes.json();
+        updatedShares.push({ ...share, permissionId: permJson.id });
+      } else {
+        console.warn('Could not attach Drive permission for', share.viewerEmail, await permRes.text());
+        updatedShares.push(share);
+      }
+    } catch (err) {
+      console.warn('Permission grant error for', share.viewerEmail, err);
+      updatedShares.push(share);
+    }
+  }
+
+  return { fileId, summary, updatedShares };
+}
+
+/**
+ * Revokes an individual viewer's Google Drive permission
+ */
+export async function revokeFamilySharePermissionOnDrive(
+  accessToken: string,
+  fileId: string,
+  permissionId?: string
+): Promise<void> {
+  if (!fileId || !permissionId) return;
+  try {
+    await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions/${permissionId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+  } catch (err) {
+    console.warn('Drive permission revoke warning:', err);
+  }
+}
+
+/**
+ * Fetches shared family summary files from Google Drive (requires drive.readonly scope)
+ */
+export async function fetchSharedFamilySummariesFromDrive(
+  accessToken: string,
+  viewerEmail: string,
+  existingConnections: FamilyMemberConnection[]
+): Promise<{
+  connections: FamilyMemberConnection[];
+  matchedCount: number;
+  unmatchedSharedFiles: FamilySummaryData[];
+}> {
+  const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_SUMMARY_FILE_NAME}' and trashed = false`);
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+
+  const listRes = await fetch(listUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+
+  if (!listRes.ok) {
+    const errText = await listRes.text();
+    throw new Error(`Google Drive read failed (${listRes.status}): ${errText}`);
+  }
+
+  const listData = await listRes.json();
+  const files: { id: string; name: string; modifiedTime?: string }[] = listData.files || [];
+
+  const normalizedViewer = viewerEmail.toLowerCase().trim();
+  const summaryByOwner = new Map<string, { fileId: string; summary: FamilySummaryData }>();
+
+  for (const file of files) {
+    try {
+      const fileRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!fileRes.ok) continue;
+      const summary = (await fileRes.json()) as FamilySummaryData;
+      if (!summary || summary.agreed !== true || !summary.ownerEmail) continue;
+
+      const authorizedList = (summary.authorizedEmails || []).map(e => e.toLowerCase().trim());
+      if (authorizedList.length > 0 && !authorizedList.includes(normalizedViewer)) {
+        continue;
+      }
+
+      summaryByOwner.set(summary.ownerEmail.toLowerCase().trim(), {
+        fileId: file.id,
+        summary
+      });
+    } catch (err) {
+      console.warn('Failed reading shared summary file:', file.id, err);
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  let matchedCount = 0;
+  const matchedOwners = new Set<string>();
+
+  const updatedConnections = existingConnections.map(conn => {
+    const key = conn.email.toLowerCase().trim();
+    const match = summaryByOwner.get(key);
+    if (match) {
+      matchedCount++;
+      matchedOwners.add(key);
+      return {
+        ...conn,
+        status: 'active' as const,
+        driveFileId: match.fileId,
+        lastFetchedAt: nowIso,
+        summary: match.summary
+      };
+    }
+    return conn;
+  });
+
+  const unmatchedSharedFiles: FamilySummaryData[] = [];
+  for (const [ownerKey, val] of summaryByOwner.entries()) {
+    if (!matchedOwners.has(ownerKey)) {
+      unmatchedSharedFiles.push(val.summary);
+    }
+  }
+
+  return {
+    connections: updatedConnections,
+    matchedCount,
+    unmatchedSharedFiles
   };
 }

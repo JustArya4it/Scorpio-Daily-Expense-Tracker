@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { UserProfile } from '../types';
-import { initializeGoogleAuth, signInWithGoogle, signOutGoogle } from '../services/googleAuth';
+import {
+  initializeGoogleAuth,
+  requestFamilyDriveReadScope,
+  signInWithGoogle,
+  signOutGoogle
+} from '../services/googleAuth';
 import { hasGuestData } from '../db';
 
 interface AuthContextType {
@@ -9,6 +14,8 @@ interface AuthContextType {
   isLoading: boolean;
   isMigrationModalOpen: boolean;
   setIsMigrationModalOpen: (open: boolean) => void;
+  hasFamilyDriveReadScope: boolean;
+  authorizeFamilyDriveRead: () => Promise<string>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   continueAsGuest: () => void;
@@ -38,10 +45,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [isLoading, setIsLoading] = useState(false);
   const [isMigrationModalOpen, setIsMigrationModalOpen] = useState(false);
+  const [hasFamilyDriveReadScope, setHasFamilyDriveReadScope] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('scorpio_user_profile');
+      const parsed = saved ? (JSON.parse(saved) as UserProfile) : GUEST_USER;
+      return localStorage.getItem(`scorpio_family_read_${parsed.email}`) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     initializeGoogleAuth();
   }, []);
+
+  useEffect(() => {
+    if (user.isGuest) {
+      setHasFamilyDriveReadScope(false);
+    } else {
+      setHasFamilyDriveReadScope(localStorage.getItem(`scorpio_family_read_${user.email}`) === '1');
+    }
+  }, [user.email, user.isGuest]);
+
+  const authorizeFamilyDriveRead = async (): Promise<string> => {
+    if (user.isGuest) {
+      throw new Error('Please sign in with Google first.');
+    }
+    const newToken = await requestFamilyDriveReadScope(user.email);
+    setAccessToken(newToken);
+    localStorage.setItem('scorpio_access_token', newToken);
+    localStorage.setItem(`scorpio_family_read_${user.email}`, '1');
+    setHasFamilyDriveReadScope(true);
+    return newToken;
+  };
 
   const loginWithGoogle = async () => {
     setIsLoading(true);
@@ -87,6 +123,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isMigrationModalOpen,
         setIsMigrationModalOpen,
+        hasFamilyDriveReadScope,
+        authorizeFamilyDriveRead,
         loginWithGoogle,
         logout,
         continueAsGuest

@@ -134,6 +134,63 @@ export interface BudgetConfig {
   updatedAt: string;
 }
 
+export type FamilyRelationship = 'Family' | 'Friend';
+
+export interface FamilySummaryData {
+  version: string;
+  ownerEmail: string;
+  ownerName: string;
+  authorizedEmails: string[];
+  agreed: boolean;
+  agreedAt: string;
+  generatedAt: string;
+  includeBudgetStatus: boolean;
+  currentMonthKey: string;
+  currentYearKey: string;
+  currentMonthTotal: number;
+  currentMonthHealth: number;
+  currentMonthCount: number;
+  currentYearTotal: number;
+  currentYearHealth: number;
+  currentYearCount: number;
+  allTimeTotal: number;
+  monthlyTotals: Record<string, number>;
+  categoryTotalsCurrentMonth: Record<string, number>;
+  categoryTotalsCurrentYear: Record<string, number>;
+  currentMonthBudgetLimit?: number;
+  currentYearBudgetLimit?: number;
+}
+
+export interface FamilyMemberConnection {
+  id: string;
+  email: string;
+  name: string;
+  relationship: FamilyRelationship;
+  status: 'pending' | 'active';
+  addedAt: string;
+  lastFetchedAt?: string;
+  driveFileId?: string;
+  summary?: FamilySummaryData;
+}
+
+export interface GrantedFamilyShare {
+  id: string;
+  viewerEmail: string;
+  viewerName?: string;
+  relationship: FamilyRelationship;
+  agreed: boolean;
+  agreedAt: string;
+  includeBudgetStatus: boolean;
+  permissionId?: string;
+}
+
+export interface FamilyConfig {
+  connections: FamilyMemberConnection[];
+  grantedShares: GrantedFamilyShare[];
+  summaryFileId?: string;
+  updatedAt: string;
+}
+
 export interface ExportDataPayload {
   version: string;
   exportedAt: string;
@@ -143,6 +200,7 @@ export interface ExportDataPayload {
   loans: LoanRecord[];
   deposits: DepositRecord[];
   budget?: BudgetConfig;
+  familyConfig?: FamilyConfig;
 }
 
 export interface ImportStats {

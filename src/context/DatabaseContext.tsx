@@ -3,7 +3,8 @@ import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import { syncWithGoogleDrive } from '../services/googleDrive';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
-import type { BudgetConfig, SyncStatus, SyncNotification } from '../types';
+import { loadFamilyConfig, saveFamilyConfig } from '../utils/familySharing';
+import type { BudgetConfig, FamilyConfig, SyncStatus, SyncNotification } from '../types';
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
@@ -15,6 +16,8 @@ interface DatabaseContextType {
   isOnline: boolean;
   budgetConfig: BudgetConfig | null;
   updateBudgetConfig: (next: BudgetConfig | null) => void;
+  familyConfig: FamilyConfig;
+  updateFamilyConfig: (next: FamilyConfig) => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -41,9 +44,11 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const [budgetConfig, setBudgetConfig] = useState<BudgetConfig | null>(() => loadBudgetConfig(user.email));
+  const [familyConfig, setFamilyConfig] = useState<FamilyConfig>(() => loadFamilyConfig(user.email));
 
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
+    setFamilyConfig(loadFamilyConfig(user.email));
   }, [user.email]);
 
   // Auto-dismiss sync notification after 7 seconds
@@ -87,8 +92,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSyncStatus(prev => ({ ...prev, state: 'syncing', error: undefined }));
 
     try {
-      const res = await syncWithGoogleDrive(user.email, accessToken);
+      const res = await syncWithGoogleDrive(user.email, accessToken, user.name);
       setBudgetConfig(loadBudgetConfig(user.email));
+      setFamilyConfig(loadFamilyConfig(user.email));
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: res.syncedAt,
@@ -177,6 +183,13 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const updateBudgetConfig = useCallback((next: BudgetConfig | null) => {
     saveBudgetConfig(user.email, next);
     setBudgetConfig(loadBudgetConfig(user.email));
+    scheduleAutoSync(1500);
+  }, [user.email, scheduleAutoSync]);
+
+  const updateFamilyConfig = useCallback((next: FamilyConfig) => {
+    const stamped: FamilyConfig = { ...next, updatedAt: new Date().toISOString() };
+    saveFamilyConfig(user.email, stamped);
+    setFamilyConfig(stamped);
     scheduleAutoSync(1500);
   }, [user.email, scheduleAutoSync]);
 
@@ -272,7 +285,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         scheduleAutoSync,
         isOnline,
         budgetConfig,
-        updateBudgetConfig
+        updateBudgetConfig,
+        familyConfig,
+        updateFamilyConfig
       }}
     >
       {children}
