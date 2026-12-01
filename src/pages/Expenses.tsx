@@ -22,6 +22,8 @@ import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData'
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { PeriodFilter } from '../components/common/PeriodFilter';
+import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Food & Dining',
@@ -66,6 +68,7 @@ export const Expenses: React.FC = () => {
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
 
   // Dynamic tags from existing expenses
   const availableTags = useMemo(() => {
@@ -142,6 +145,10 @@ export const Expenses: React.FC = () => {
   const filteredExpenses = useMemo(() => {
     if (!expenses) return [];
     return expenses.filter(exp => {
+      // Period filter
+      if (!isDateInPeriod(exp.date, periodFilter)) {
+        return false;
+      }
       // Category filter
       if (selectedCategoryFilter !== 'ALL' && exp.category !== selectedCategoryFilter) {
         return false;
@@ -158,7 +165,7 @@ export const Expenses: React.FC = () => {
       }
       return true;
     });
-  }, [expenses, selectedCategoryFilter, searchQuery]);
+  }, [expenses, periodFilter, selectedCategoryFilter, searchQuery]);
 
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce((sum, item) => sum + (item.amount || 0), 0);
@@ -203,6 +210,14 @@ export const Expenses: React.FC = () => {
         </div>
       </div>
 
+      {/* Period Filter */}
+      <PeriodFilter
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        includeAll={true}
+        accentColor="emerald"
+      />
+
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -212,14 +227,14 @@ export const Expenses: React.FC = () => {
             placeholder="Search notes, categories, or text inside receipts (OCR)..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full min-h-[44px] pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
 
         <select
           value={selectedCategoryFilter}
           onChange={e => setSelectedCategoryFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
+          className="min-h-[44px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none"
         >
           <option value="ALL">All Categories</option>
           {CATEGORIES.map(c => (
@@ -230,10 +245,10 @@ export const Expenses: React.FC = () => {
 
       {/* Summary Banner */}
       <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
-        <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+        <span className="font-semibold text-emerald-900 dark:text-emerald-200 tabular-nums">
           Showing {filteredExpenses.length} entries
         </span>
-        <span className="font-extrabold text-emerald-800 dark:text-emerald-300 text-sm">
+        <span className="font-extrabold text-emerald-800 dark:text-emerald-300 text-sm tabular-nums">
           Total: {formatCurrency(totalFilteredAmount)}
         </span>
       </div>

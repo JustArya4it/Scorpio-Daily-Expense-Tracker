@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import {
@@ -17,6 +17,13 @@ import {
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
+import {
+  createInitialPeriod,
+  getPeriodDisplayTitle,
+  isDateInPeriod,
+  type PeriodFilterState
+} from '../utils/period';
+import { PeriodFilter } from '../components/common/PeriodFilter';
 
 export const Dashboard: React.FC = () => {
   const { db } = useDatabase();
@@ -26,24 +33,26 @@ export const Dashboard: React.FC = () => {
   const loans = useLiveQuery(() => db.loans.toArray(), [db]);
   const deposits = useLiveQuery(() => db.deposits.toArray(), [db]);
 
+  const [period, setPeriod] = useState<PeriodFilterState>(() => createInitialPeriod('CURRENT_MONTH'));
   const today = getTodayDateString();
-  const currentMonth = today.slice(0, 7); // YYYY-MM
 
-  // Monthly Expense Calculation
-  const monthlyExpenses = useMemo(() => {
-    if (!expenses) return 0;
-    return expenses
-      .filter(exp => exp.date && exp.date.startsWith(currentMonth))
-      .reduce((sum, exp) => sum + (exp.amount || 0), 0);
-  }, [expenses, currentMonth]);
+  // Period-filtered Expenses
+  const periodExpenses = useMemo(() => {
+    if (!expenses) return [];
+    return expenses.filter(exp => isDateInPeriod(exp.date, period));
+  }, [expenses, period]);
 
-  // Health Spending this month
-  const monthlyHealthExpenses = useMemo(() => {
-    if (!expenses) return 0;
-    return expenses
-      .filter(exp => exp.isHealth && exp.date && exp.date.startsWith(currentMonth))
+  // Period Expense Calculation
+  const periodTotalExpenses = useMemo(() => {
+    return periodExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
+  }, [periodExpenses]);
+
+  // Health Spending in Selected Period
+  const periodHealthExpenses = useMemo(() => {
+    return periodExpenses
+      .filter(exp => exp.isHealth || exp.category === 'Health & Medical')
       .reduce((sum, exp) => sum + (exp.amount || 0), 0);
-  }, [expenses, currentMonth]);
+  }, [periodExpenses]);
 
   // Upcoming Bills (Pending or Overdue)
   const upcomingBills = useMemo(() => {
@@ -124,22 +133,33 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* Period Selector */}
+      <PeriodFilter
+        value={period}
+        onChange={setPeriod}
+        includeAll={true}
+        accentColor="emerald"
+        label="Overview Period"
+      />
+
       {/* Top 4 Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        {/* Monthly Expense */}
+        {/* Selected Period Expense */}
         <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">This Month</span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="text-xs font-semibold uppercase tracking-wider truncate">
+              {getPeriodDisplayTitle(period)}
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-              {formatCurrency(monthlyExpenses)}
+            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+              {formatCurrency(periodTotalExpenses)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Health: {formatCurrency(monthlyHealthExpenses)}
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+              Health: {formatCurrency(periodHealthExpenses)} • {periodExpenses.length} {periodExpenses.length === 1 ? 'entry' : 'entries'}
             </p>
           </div>
         </div>

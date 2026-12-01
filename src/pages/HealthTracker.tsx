@@ -23,6 +23,8 @@ import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData'
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { PeriodFilter } from '../components/common/PeriodFilter';
+import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 const HEALTH_SUBCATS: HealthSubCategory[] = [
   'Doctor Consultation',
@@ -58,6 +60,7 @@ export const HealthTracker: React.FC = () => {
   // Search & Filter
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubCatFilter, setSelectedSubCatFilter] = useState<string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
 
   // Dynamic tags from existing health records
@@ -117,8 +120,12 @@ export const HealthTracker: React.FC = () => {
     }
   };
 
+  const periodHealthExpenses = useMemo(() => {
+    return healthExpenses.filter(item => isDateInPeriod(item.date, periodFilter));
+  }, [healthExpenses, periodFilter]);
+
   const filtered = useMemo(() => {
-    return healthExpenses.filter(item => {
+    return periodHealthExpenses.filter(item => {
       if (selectedSubCatFilter !== 'ALL' && item.healthSubCategory !== selectedSubCatFilter) {
         return false;
       }
@@ -132,7 +139,7 @@ export const HealthTracker: React.FC = () => {
       }
       return true;
     });
-  }, [healthExpenses, selectedSubCatFilter, searchQuery]);
+  }, [periodHealthExpenses, selectedSubCatFilter, searchQuery]);
 
   const totalHealthSpend = useMemo(() => {
     return filtered.reduce((s, e) => s + (e.amount || 0), 0);
@@ -141,12 +148,12 @@ export const HealthTracker: React.FC = () => {
   // Subcategory breakdown
   const subcatBreakdown = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const exp of healthExpenses) {
+    for (const exp of periodHealthExpenses) {
       const sub = exp.healthSubCategory || 'Other';
       map[sub] = (map[sub] || 0) + exp.amount;
     }
     return map;
-  }, [healthExpenses]);
+  }, [periodHealthExpenses]);
 
   return (
     <div className="space-y-6">
@@ -190,6 +197,14 @@ export const HealthTracker: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Period Filter */}
+      <PeriodFilter
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        includeAll={true}
+        accentColor="rose"
+      />
 
       {/* Subcategory Pills Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">

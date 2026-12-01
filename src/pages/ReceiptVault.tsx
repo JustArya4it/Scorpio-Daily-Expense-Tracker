@@ -17,6 +17,8 @@ import type { ReceiptAttachment } from '../types';
 import { formatDate } from '../utils/formatters';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { OCRModal } from '../components/common/OCRModal';
+import { PeriodFilter } from '../components/common/PeriodFilter';
+import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 interface AggregatedReceipt {
   receipt: ReceiptAttachment;
@@ -35,6 +37,7 @@ export const ReceiptVault: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | 'Expense' | 'Bill' | 'Loan' | 'Deposit'>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptAttachment | null>(null);
   const [ocrModalReceipt, setOcrModalReceipt] = useState<ReceiptAttachment | null>(null);
 
@@ -113,9 +116,12 @@ export const ReceiptVault: React.FC = () => {
     return list.sort((a, b) => b.receipt.uploadedAt.localeCompare(a.receipt.uploadedAt));
   }, [expenses, bills, loans, deposits]);
 
-  // Filtered by search & source
+  // Filtered by period, search & source
   const filteredReceipts = useMemo(() => {
     return allVaultReceipts.filter(item => {
+      if (!isDateInPeriod(item.parentDate, periodFilter)) {
+        return false;
+      }
       if (sourceFilter !== 'ALL' && item.sourceType !== sourceFilter) {
         return false;
       }
@@ -128,7 +134,7 @@ export const ReceiptVault: React.FC = () => {
       }
       return true;
     });
-  }, [allVaultReceipts, sourceFilter, searchQuery]);
+  }, [allVaultReceipts, periodFilter, sourceFilter, searchQuery]);
 
   return (
     <div className="space-y-6">
@@ -142,6 +148,14 @@ export const ReceiptVault: React.FC = () => {
           Search across all attached receipts, bills, EMI proofs and deposit certificates using printed OCR words
         </p>
       </div>
+
+      {/* Period Filter */}
+      <PeriodFilter
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        includeAll={true}
+        accentColor="emerald"
+      />
 
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-3">

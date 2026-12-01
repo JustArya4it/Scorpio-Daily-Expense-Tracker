@@ -21,6 +21,8 @@ import { formatCurrency, formatDate, calculateFDMaturity, getTodayDateString } f
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { PeriodFilter } from '../components/common/PeriodFilter';
+import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 export const Deposits: React.FC = () => {
   const { db, scheduleAutoSync } = useDatabase();
@@ -46,6 +48,7 @@ export const Deposits: React.FC = () => {
   // Filter & Search
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'FD' | 'RD'>('ALL');
   const [selectedTagFilter, setSelectedTagFilter] = useState<'ALL' | string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
 
@@ -130,6 +133,7 @@ export const Deposits: React.FC = () => {
   const filtered = useMemo(() => {
     if (!deposits) return [];
     return deposits.filter(d => {
+      if (!isDateInPeriod(d.maturityDate, periodFilter)) return false;
       if (typeFilter !== 'ALL' && d.type !== typeFilter) return false;
       if (selectedTagFilter !== 'ALL' && d.tag?.toLowerCase() !== selectedTagFilter.toLowerCase()) return false;
       if (searchQuery.trim()) {
@@ -142,7 +146,7 @@ export const Deposits: React.FC = () => {
       }
       return true;
     });
-  }, [deposits, typeFilter, selectedTagFilter, searchQuery]);
+  }, [deposits, periodFilter, typeFilter, selectedTagFilter, searchQuery]);
 
   const totalFDValue = useMemo(() => {
     if (!deposits) return 0;
@@ -228,6 +232,15 @@ export const Deposits: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* Period Filter */}
+      <PeriodFilter
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        includeAll={true}
+        accentColor="purple"
+        label="Maturity Period"
+      />
 
       {/* Search & Tag Filter Bar */}
       <div className="space-y-2.5">

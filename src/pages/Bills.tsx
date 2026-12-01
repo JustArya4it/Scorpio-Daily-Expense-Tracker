@@ -21,6 +21,8 @@ import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatt
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { PeriodFilter } from '../components/common/PeriodFilter';
+import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
 
 const BILL_TYPES: BillType[] = [
   'Credit Card',
@@ -61,6 +63,7 @@ export const Bills: React.FC = () => {
   // Filter & Search
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'PAID' | 'OVERDUE'>('ALL');
   const [selectedTagFilter, setSelectedTagFilter] = useState<'ALL' | string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
 
@@ -157,8 +160,12 @@ export const Bills: React.FC = () => {
     });
   }, [bills, today]);
 
+  const periodBills = useMemo(() => {
+    return processedBills.filter(b => isDateInPeriod(b.dueDate, periodFilter));
+  }, [processedBills, periodFilter]);
+
   const filteredBills = useMemo(() => {
-    return processedBills.filter(b => {
+    return periodBills.filter(b => {
       if (statusFilter === 'PENDING' && b.status !== 'Pending') return false;
       if (statusFilter === 'PAID' && b.status !== 'Paid') return false;
       if (statusFilter === 'OVERDUE' && b.status !== 'Overdue') return false;
@@ -173,14 +180,14 @@ export const Bills: React.FC = () => {
       }
       return true;
     });
-  }, [processedBills, statusFilter, selectedTagFilter, searchQuery]);
+  }, [periodBills, statusFilter, selectedTagFilter, searchQuery]);
 
   // Aggregate Metrics
   const totalPendingDue = useMemo(() => {
-    return processedBills
+    return periodBills
       .filter(b => b.status !== 'Paid')
       .reduce((sum, b) => sum + (b.totalDue || 0), 0);
-  }, [processedBills]);
+  }, [periodBills]);
 
   return (
     <div className="space-y-6">
@@ -200,6 +207,15 @@ export const Bills: React.FC = () => {
         </button>
       </div>
 
+      {/* Period Filter */}
+      <PeriodFilter
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        includeAll={true}
+        accentColor="emerald"
+        label="Due Period"
+      />
+
       {/* Metrics Banner */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div
@@ -211,7 +227,7 @@ export const Bills: React.FC = () => {
           }`}
         >
           <p className="text-[11px] text-slate-500 uppercase tracking-wider">All Bills</p>
-          <p className="text-lg font-black text-slate-900 dark:text-white mt-1">{processedBills.length}</p>
+          <p className="text-lg font-black text-slate-900 dark:text-white mt-1 tabular-nums">{periodBills.length}</p>
         </div>
 
         <div
@@ -223,8 +239,8 @@ export const Bills: React.FC = () => {
           }`}
         >
           <p className="text-[11px] text-amber-600 dark:text-amber-400 uppercase tracking-wider">Pending Dues</p>
-          <p className="text-lg font-black text-amber-600 dark:text-amber-400 mt-1">
-            {processedBills.filter(b => b.status === 'Pending').length}
+          <p className="text-lg font-black text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+            {periodBills.filter(b => b.status === 'Pending').length}
           </p>
         </div>
 
@@ -237,8 +253,8 @@ export const Bills: React.FC = () => {
           }`}
         >
           <p className="text-[11px] text-red-600 dark:text-red-400 uppercase tracking-wider">Overdue</p>
-          <p className="text-lg font-black text-red-600 dark:text-red-400 mt-1">
-            {processedBills.filter(b => b.status === 'Overdue').length}
+          <p className="text-lg font-black text-red-600 dark:text-red-400 mt-1 tabular-nums">
+            {periodBills.filter(b => b.status === 'Overdue').length}
           </p>
         </div>
 
@@ -251,8 +267,8 @@ export const Bills: React.FC = () => {
           }`}
         >
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Paid</p>
-          <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1">
-            {processedBills.filter(b => b.status === 'Paid').length}
+          <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {periodBills.filter(b => b.status === 'Paid').length}
           </p>
         </div>
       </div>
