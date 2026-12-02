@@ -144,7 +144,7 @@ export const Settings: React.FC = () => {
       <div>
         <h2 className="text-2xl font-black text-slate-900 dark:text-white">Settings & Vault Sync</h2>
         <p className="text-xs text-slate-500">
-          Manage your Gmail account, personal Google Drive backup, offline databases, and Android APK
+          Manage your theme appearance, app security, Gmail account, Google Drive backup, and offline databases
         </p>
       </div>
 
