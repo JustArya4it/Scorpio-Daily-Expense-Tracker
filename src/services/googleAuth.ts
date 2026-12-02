@@ -1,5 +1,5 @@
 import { SocialLogin } from '@capgo/capacitor-social-login';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { UserProfile } from '../types';
 
 export interface GoogleAuthResponse {
@@ -10,8 +10,54 @@ export interface GoogleAuthResponse {
 function sanitizePictureUrl(candidate: unknown): string | undefined {
   if (typeof candidate !== 'string') return undefined;
   const trimmed = candidate.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) return trimmed;
   return undefined;
+}
+
+function getHeaderCaseInsensitive(headers: Record<string, string> | undefined, target: string): string | undefined {
+  if (!headers) return undefined;
+  const lower = target.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return undefined;
+}
+
+/**
+ * Downloads an image URL using native HTTP (bypasses Android WebView Referer/CORS rules)
+ * and returns a self-contained data:image/... URI suitable for offline caching.
+ */
+export async function cacheAvatarAsDataUrl(imageUrl: string): Promise<string | undefined> {
+  if (!Capacitor.isNativePlatform()) return undefined;
+  if (!/^https?:\/\//i.test(imageUrl)) return undefined;
+
+  try {
+    const res = await CapacitorHttp.get({
+      url: imageUrl,
+      responseType: 'blob',
+      connectTimeout: 10000,
+      readTimeout: 10000
+    });
+
+    if (res.status < 200 || res.status >= 300 || typeof res.data !== 'string' || res.data.length < 32) {
+      return undefined;
+    }
+
+    // Keep localStorage lightweight (~150 KB max raw base64)
+    if (res.data.length > 200000) {
+      return undefined;
+    }
+
+    const contentType = getHeaderCaseInsensitive(res.headers, 'content-type') || 'image/jpeg';
+    const mimeType = contentType.split(';')[0].trim().toLowerCase();
+    if (!mimeType.startsWith('image/')) {
+      return undefined;
+    }
+
+    return `data:${mimeType};base64,${res.data}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function decodeIdTokenPicture(idToken: unknown): string | undefined {
@@ -31,12 +77,33 @@ function decodeIdTokenPicture(idToken: unknown): string | undefined {
 export async function fetchGoogleUserInfoPicture(accessToken: string): Promise<string | undefined> {
   if (!accessToken) return undefined;
   try {
-    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
-    if (!res.ok) return undefined;
-    const info = await res.json();
-    return sanitizePictureUrl(info?.picture);
+    const url = 'https://www.googleapis.com/oauth2/v3/userinfo';
+    let info: any = null;
+
+    if (Capacitor.isNativePlatform()) {
+      const res = await CapacitorHttp.get({
+        url,
+        headers: { Authorization: `Bearer ${accessToken}` },
+        responseType: 'json',
+        connectTimeout: 10000,
+        readTimeout: 10000
+      });
+      if (res.status >= 200 && res.status < 300) {
+        info = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+      }
+    } else {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (res.ok) {
+        info = await res.json();
+      }
+    }
+
+    const picUrl = sanitizePictureUrl(info?.picture);
+    if (!picUrl) return undefined;
+    const nativeCached = await cacheAvatarAsDataUrl(picUrl);
+    return nativeCached || picUrl;
   } catch {
     return undefined;
   }
@@ -113,6 +180,9 @@ export async function signInWithGoogle(): Promise<GoogleAuthResponse> {
         sanitizePictureUrl(profile.imageUrl) ||
         sanitizePictureUrl(profile.picture) ||
         decodeIdTokenPicture(idToken);
+      if (picture) {
+        picture = (await cacheAvatarAsDataUrl(picture)) || picture;
+      }
       if (!picture && typeof token === 'string') {
         picture = await fetchGoogleUserInfoPicture(token);
       }

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { UserProfile } from '../types';
 import {
+  cacheAvatarAsDataUrl,
   fetchGoogleUserInfoPicture,
   initializeGoogleAuth,
   refreshGoogleAccessToken,
@@ -80,15 +81,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user.email, user.isGuest]);
 
-  // Self-heal missing or corrupted Google profile photo URL for already-signed-in users
+  // Self-heal and natively cache Google profile photo for already-signed-in users
   useEffect(() => {
-    if (user.isGuest || user.picture || !accessToken) return;
+    if (user.isGuest) return;
+    if (user.picture && user.picture.startsWith('data:image/')) return;
     let cancelled = false;
-    fetchGoogleUserInfoPicture(accessToken).then((pic) => {
-      if (cancelled || !pic) return;
+
+    (async () => {
+      let resolvedPic: string | undefined;
+      if (user.picture && /^https?:\/\//i.test(user.picture)) {
+        resolvedPic = await cacheAvatarAsDataUrl(user.picture);
+      }
+      if (!resolvedPic && accessToken) {
+        resolvedPic = await fetchGoogleUserInfoPicture(accessToken);
+      }
+      if (cancelled || !resolvedPic) return;
+
       setUser((prev) => {
-        if (prev.isGuest || prev.picture === pic) return prev;
-        const updated = { ...prev, picture: pic };
+        if (prev.isGuest || prev.picture === resolvedPic) return prev;
+        const updated = { ...prev, picture: resolvedPic };
         try {
           localStorage.setItem('scorpio_user_profile', JSON.stringify(updated));
         } catch {
@@ -96,11 +107,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return updated;
       });
-    });
+    })();
+
     return () => {
       cancelled = true;
     };
-  }, [user.isGuest, user.picture, accessToken]);
+  }, [user.email, user.isGuest, user.picture, accessToken]);
 
   const authorizeFamilyDriveRead = async (): Promise<string> => {
     if (user.isGuest) {
