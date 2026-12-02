@@ -33,6 +33,7 @@ import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
+import { UserAvatar } from '../components/common/UserAvatar';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
@@ -436,13 +437,13 @@ export const Settings: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50">
           <div className="flex items-center gap-3">
-            {user.picture ? (
-              <img src={user.picture} alt={user.name} className="w-12 h-12 rounded-full border border-slate-300" />
-            ) : (
-              <div className="w-12 h-12 rounded-full bg-emerald-600 text-white font-extrabold flex items-center justify-center text-lg">
-                {user.name.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <UserAvatar
+              src={user.picture}
+              name={user.name}
+              sizeClass="w-12 h-12"
+              textSizeClass="text-lg"
+              borderClass="border border-slate-300 dark:border-slate-700"
+            />
             <div>
               <p className="font-bold text-slate-900 dark:text-white text-base">{user.name}</p>
               <p className="text-xs text-slate-500">{user.email}</p>

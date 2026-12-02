@@ -3,6 +3,7 @@ import { LogIn, LogOut, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppLock } from '../../context/AppLockContext';
 import { SyncStatusBadge } from '../common/SyncStatusBadge';
+import { UserAvatar } from '../common/UserAvatar';
 
 export const Navbar: React.FC = () => {
   const { user, loginWithGoogle, logout, isLoading } = useAuth();
@@ -53,17 +54,7 @@ export const Navbar: React.FC = () => {
             </button>
           ) : (
             <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
-              {user.picture ? (
-                <img
-                  src={user.picture}
-                  alt={user.name}
-                  className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs font-bold">
-                  {user.name.charAt(0).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar src={user.picture} name={user.name} sizeClass="w-8 h-8" textSizeClass="text-xs" />
               <div className="hidden md:block text-left">
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight truncate max-w-[120px]">
                   {user.name}

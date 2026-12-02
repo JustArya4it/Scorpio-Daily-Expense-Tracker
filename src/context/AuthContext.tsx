@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { UserProfile } from '../types';
 import {
+  fetchGoogleUserInfoPicture,
   initializeGoogleAuth,
   refreshGoogleAccessToken,
   requestFamilyDriveReadScope,
@@ -36,7 +37,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('scorpio_user_profile');
-      return saved ? JSON.parse(saved) : GUEST_USER;
+      if (!saved) return GUEST_USER;
+      const parsed = JSON.parse(saved) as UserProfile;
+      return {
+        ...parsed,
+        picture:
+          typeof parsed.picture === 'string' && /^(https?:\/\/|data:image\/)/i.test(parsed.picture)
+            ? parsed.picture
+            : undefined
+      };
     } catch {
       return GUEST_USER;
     }
@@ -70,6 +79,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setHasFamilyDriveReadScope(localStorage.getItem(`scorpio_family_read_${user.email}`) === '1');
     }
   }, [user.email, user.isGuest]);
+
+  // Self-heal missing or corrupted Google profile photo URL for already-signed-in users
+  useEffect(() => {
+    if (user.isGuest || user.picture || !accessToken) return;
+    let cancelled = false;
+    fetchGoogleUserInfoPicture(accessToken).then((pic) => {
+      if (cancelled || !pic) return;
+      setUser((prev) => {
+        if (prev.isGuest || prev.picture === pic) return prev;
+        const updated = { ...prev, picture: pic };
+        try {
+          localStorage.setItem('scorpio_user_profile', JSON.stringify(updated));
+        } catch {
+          // Ignore storage write errors
+        }
+        return updated;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.isGuest, user.picture, accessToken]);
 
   const authorizeFamilyDriveRead = async (): Promise<string> => {
     if (user.isGuest) {

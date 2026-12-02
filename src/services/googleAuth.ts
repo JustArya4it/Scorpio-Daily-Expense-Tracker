@@ -7,6 +7,41 @@ export interface GoogleAuthResponse {
   accessToken: string;
 }
 
+function sanitizePictureUrl(candidate: unknown): string | undefined {
+  if (typeof candidate !== 'string') return undefined;
+  const trimmed = candidate.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return undefined;
+}
+
+function decodeIdTokenPicture(idToken: unknown): string | undefined {
+  if (typeof idToken !== 'string') return undefined;
+  try {
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return undefined;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
+    const payload = JSON.parse(json);
+    return sanitizePictureUrl(payload?.picture);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function fetchGoogleUserInfoPicture(accessToken: string): Promise<string | undefined> {
+  if (!accessToken) return undefined;
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!res.ok) return undefined;
+    const info = await res.json();
+    return sanitizePictureUrl(info?.picture);
+  } catch {
+    return undefined;
+  }
+}
+
 const GOOGLE_SCOPES = [
   'email',
   'profile',
@@ -73,11 +108,19 @@ export async function signInWithGoogle(): Promise<GoogleAuthResponse> {
     if (res.result && (res.result as any).accessToken) {
       const profile = (res.result as any).profile || {};
       const token = (res.result as any).accessToken?.token || (res.result as any).accessToken;
+      const idToken = (res.result as any).idToken;
+      let picture =
+        sanitizePictureUrl(profile.imageUrl) ||
+        sanitizePictureUrl(profile.picture) ||
+        decodeIdTokenPicture(idToken);
+      if (!picture && typeof token === 'string') {
+        picture = await fetchGoogleUserInfoPicture(token);
+      }
       return {
         user: {
           email: profile.email || 'user@gmail.com',
           name: profile.name || profile.givenName || 'Google User',
-          picture: profile.imageUrl || profile.picture,
+          picture,
           isGuest: false
         },
         accessToken: token
