@@ -8,6 +8,7 @@ import {
   signOutGoogle
 } from '../services/googleAuth';
 import { hasGuestData } from '../db';
+import { suppressAppLockFor, clearAppLockSuppression } from '../services/biometricAuth';
 
 interface AuthContextType {
   user: UserProfile;
@@ -74,29 +75,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user.isGuest) {
       throw new Error('Please sign in with Google first.');
     }
-    const newToken = await requestFamilyDriveReadScope(user.email);
-    setAccessToken(newToken);
-    localStorage.setItem('scorpio_access_token', newToken);
-    localStorage.setItem(`scorpio_family_read_${user.email}`, '1');
-    setHasFamilyDriveReadScope(true);
-    return newToken;
-  };
-
-  const refreshAccessToken = async (allowInteractive: boolean = false): Promise<string | null> => {
-    if (user.isGuest) return null;
-    const newToken = await refreshGoogleAccessToken(user.email, allowInteractive);
-    if (newToken) {
+    suppressAppLockFor(30000);
+    try {
+      const newToken = await requestFamilyDriveReadScope(user.email);
       setAccessToken(newToken);
       localStorage.setItem('scorpio_access_token', newToken);
       localStorage.setItem(`scorpio_family_read_${user.email}`, '1');
       setHasFamilyDriveReadScope(true);
       return newToken;
+    } finally {
+      setTimeout(clearAppLockSuppression, 800);
     }
-    return null;
+  };
+
+  const refreshAccessToken = async (allowInteractive: boolean = false): Promise<string | null> => {
+    if (user.isGuest) return null;
+    if (allowInteractive) {
+      suppressAppLockFor(30000);
+    }
+    try {
+      const newToken = await refreshGoogleAccessToken(user.email, allowInteractive);
+      if (newToken) {
+        setAccessToken(newToken);
+        localStorage.setItem('scorpio_access_token', newToken);
+        localStorage.setItem(`scorpio_family_read_${user.email}`, '1');
+        setHasFamilyDriveReadScope(true);
+        return newToken;
+      }
+      return null;
+    } finally {
+      if (allowInteractive) {
+        setTimeout(clearAppLockSuppression, 800);
+      }
+    }
   };
 
   const loginWithGoogle = async () => {
     setIsLoading(true);
+    suppressAppLockFor(45000);
     try {
       const res = await signInWithGoogle();
       setUser(res.user);
@@ -116,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       alert(err.message || 'Google Login failed. Please verify your Google Client ID configuration.');
     } finally {
       setIsLoading(false);
+      setTimeout(clearAppLockSuppression, 800);
     }
   };
 

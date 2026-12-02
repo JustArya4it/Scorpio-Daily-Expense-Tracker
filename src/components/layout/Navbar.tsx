@@ -1,12 +1,14 @@
 import React from 'react';
-import { LogIn, LogOut, User, ShieldCheck, Sun, Moon, Monitor } from 'lucide-react';
+import { LogIn, LogOut, User, ShieldCheck, Sun, Moon, Monitor, Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useAppLock } from '../../context/AppLockContext';
 import { SyncStatusBadge } from '../common/SyncStatusBadge';
 
 export const Navbar: React.FC = () => {
   const { user, loginWithGoogle, logout, isLoading } = useAuth();
   const { theme, resolvedTheme, cycleTheme } = useTheme();
+  const { config: appLockConfig, lockApp } = useAppLock();
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition safe-area-pt">
@@ -28,6 +30,18 @@ export const Navbar: React.FC = () => {
         {/* Right Section: Sync Badge + Theme + Account */}
         <div className="flex items-center gap-2 sm:gap-3">
           <SyncStatusBadge />
+
+          {appLockConfig.enabled && (
+            <button
+              type="button"
+              onClick={lockApp}
+              className="p-2 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800"
+              title="Lock App Now"
+              aria-label="Lock App Now"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Theme Mode Button (System / Dark / Light) */}
           <button

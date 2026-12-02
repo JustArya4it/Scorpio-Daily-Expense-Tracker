@@ -18,18 +18,31 @@ import {
   Bell,
   Sun,
   Moon,
-  Monitor
+  Monitor,
+  Lock,
+  Fingerprint,
+  KeyRound,
+  ShieldOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useAppLock, type LockTimeoutSeconds } from '../context/AppLockContext';
 import { useDatabase } from '../context/DatabaseContext';
 import { useTheme } from '../context/ThemeContext';
 import { exportUserPayload, importUserPayload } from '../db';
 import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
+import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
+  const {
+    config: appLockConfig,
+    biometricAvailability,
+    setBiometricEnabled,
+    setLockTimeout,
+    lockApp
+  } = useAppLock();
   const { syncStatus, triggerSync, db, isOnline } = useDatabase();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +50,11 @@ export const Settings: React.FC = () => {
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
+  const [appLockModal, setAppLockModal] = useState<{ open: boolean; mode: AppLockModalMode }>({
+    open: false,
+    mode: 'setup'
+  });
+  const [biometricToggling, setBiometricToggling] = useState(false);
 
   const handleOpenBudget = (target?: BudgetEditTarget) => {
     setBudgetTarget(target || null);
@@ -233,6 +251,182 @@ export const Settings: React.FC = () => {
         expenses={expenses || []}
         initialTarget={budgetTarget}
       />
+
+      <AppLockSetupModal
+        isOpen={appLockModal.open}
+        mode={appLockModal.mode}
+        onClose={() => setAppLockModal((prev) => ({ ...prev, open: false }))}
+        onCompleted={(text, type = 'success') => setMsg({ text, type })}
+      />
+
+      {/* Optional App Security (PIN & Fingerprint) */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <Lock className="w-4 h-4 text-emerald-500" /> App Security (PIN & Fingerprint)
+          </h3>
+          <span
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+              appLockConfig.enabled
+                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            {appLockConfig.enabled
+              ? appLockConfig.biometricEnabled
+                ? 'Protected • PIN + Fingerprint'
+                : `Protected • ${appLockConfig.pinLength}-Digit PIN`
+              : 'Optional • Off'}
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Optionally lock Scorpio Finance on launch or when switching away so nobody with access to your phone can view your expenses.
+        </p>
+
+        {!appLockConfig.enabled ? (
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                PIN & Biometric Vault Lock
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {biometricAvailability.available
+                  ? biometricAvailability.message
+                  : `4 or 6-digit PIN supported (${biometricAvailability.message})`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAppLockModal({ open: true, mode: 'setup' })}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20 shrink-0"
+            >
+              <Lock className="w-4 h-4" />
+              Enable App Lock
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {/* Fingerprint / Biometric Toggle Row */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Fingerprint className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                    Fingerprint / Biometric Unlock
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {biometricAvailability.message}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={appLockConfig.biometricEnabled}
+                disabled={biometricToggling || (!appLockConfig.biometricEnabled && !biometricAvailability.available)}
+                onClick={async () => {
+                  setBiometricToggling(true);
+                  setMsg(null);
+                  try {
+                    const nextVal = !appLockConfig.biometricEnabled;
+                    const res = await setBiometricEnabled(nextVal);
+                    if (!res.ok) {
+                      setMsg({ text: res.error || 'Could not update fingerprint setting.', type: 'error' });
+                    } else {
+                      setMsg({
+                        text: nextVal ? 'Fingerprint unlock enabled!' : 'Fingerprint unlock turned off.',
+                        type: 'success'
+                      });
+                    }
+                  } finally {
+                    setBiometricToggling(false);
+                  }
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-40 ${
+                  appLockConfig.biometricEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                    appLockConfig.biometricEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Auto-lock Timing Selector */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                  Auto-Lock When Backgrounded
+                </p>
+                <span className="text-[11px] text-slate-400">Also locks on app start</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    { label: 'Immediately', value: 0 },
+                    { label: 'After 30s', value: 30 },
+                    { label: 'After 1 min', value: 60 },
+                    { label: 'After 5 min', value: 300 }
+                  ] as Array<{ label: string; value: LockTimeoutSeconds }>
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setLockTimeout(opt.value);
+                      setMsg({ text: `Auto-lock updated: ${opt.label}`, type: 'success' });
+                    }}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                      appLockConfig.lockTimeoutSeconds === opt.value
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Manage PIN / Lock Now / Disable Actions */}
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setAppLockModal({ open: true, mode: 'change' })}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-emerald-500" />
+                Change PIN
+              </button>
+
+              <button
+                type="button"
+                onClick={lockApp}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/70 transition"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Lock Now
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAppLockModal({ open: true, mode: 'disable' })}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-600 dark:text-red-400 text-xs font-semibold border border-red-200 dark:border-red-900/60 transition"
+              >
+                <ShieldOff className="w-3.5 h-3.5" />
+                Disable Lock
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Account Section */}
       <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">

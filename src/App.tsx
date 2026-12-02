@@ -2,8 +2,10 @@ import React from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
+import { AppLockProvider } from './context/AppLockContext';
 import { DatabaseProvider } from './context/DatabaseContext';
 import { Layout } from './components/layout/Layout';
+import { AppLockScreen } from './components/common/AppLockScreen';
 import { Dashboard } from './pages/Dashboard';
 import { Expenses } from './pages/Expenses';
 import { HealthTracker } from './pages/HealthTracker';
@@ -18,24 +20,27 @@ export const App: React.FC = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <DatabaseProvider>
-          <HashRouter>
-            <Routes>
-              <Route path="/" element={<Layout />}>
-                <Route index element={<Dashboard />} />
-                <Route path="expenses" element={<Expenses />} />
-                <Route path="health" element={<HealthTracker />} />
-                <Route path="bills" element={<Bills />} />
-                <Route path="loans" element={<Loans />} />
-                <Route path="deposits" element={<Deposits />} />
-                <Route path="vault" element={<ReceiptVault />} />
-                <Route path="family" element={<FamilySharing />} />
-                <Route path="settings" element={<Settings />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </HashRouter>
-        </DatabaseProvider>
+        <AppLockProvider>
+          <DatabaseProvider>
+            <HashRouter>
+              <Routes>
+                <Route path="/" element={<Layout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="expenses" element={<Expenses />} />
+                  <Route path="health" element={<HealthTracker />} />
+                  <Route path="bills" element={<Bills />} />
+                  <Route path="loans" element={<Loans />} />
+                  <Route path="deposits" element={<Deposits />} />
+                  <Route path="vault" element={<ReceiptVault />} />
+                  <Route path="family" element={<FamilySharing />} />
+                  <Route path="settings" element={<Settings />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </HashRouter>
+          </DatabaseProvider>
+          <AppLockScreen />
+        </AppLockProvider>
       </AuthProvider>
     </ThemeProvider>
   );

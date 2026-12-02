@@ -8,6 +8,7 @@ import { performOCR } from '../../utils/ocr';
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
+import { suppressAppLockFor, clearAppLockSuppression } from '../../services/biometricAuth';
 
 interface ReceiptUploaderProps {
   receipts: ReceiptAttachment[];
@@ -30,6 +31,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const [isWebcamOpen, setIsWebcamOpen] = useState(false);
 
   const handleFiles = async (files: FileList | File[] | null) => {
+    setTimeout(clearAppLockSuppression, 600);
     if (!files || files.length === 0) return;
     setCompressing(true);
 
@@ -78,6 +80,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const handleCameraClick = async () => {
     // If running inside Capacitor native mobile app, launch native camera
     if (Capacitor.isNativePlatform()) {
+      suppressAppLockFor(45000);
       try {
         const photo = await CapCamera.getPhoto({
           quality: 90,
@@ -95,6 +98,8 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
         }
       } catch (err) {
         console.warn('Native camera cancelled or failed, falling back to webcam/input:', err);
+      } finally {
+        setTimeout(clearAppLockSuppression, 800);
       }
     }
 
@@ -102,6 +107,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
     if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
       setIsWebcamOpen(true);
     } else {
+      suppressAppLockFor(45000);
       cameraInputRef.current?.click();
     }
   };
@@ -139,7 +145,10 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
 
         <button
           type="button"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => {
+            suppressAppLockFor(45000);
+            fileInputRef.current?.click();
+          }}
           disabled={compressing}
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
         >
