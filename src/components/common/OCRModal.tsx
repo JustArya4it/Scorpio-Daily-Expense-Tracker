@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { X, Copy, Check, Sparkles, Calendar, IndianRupee, Loader2, Maximize2 } from 'lucide-react';
-import { performOCR, OCRResult } from '../../utils/ocr';
+import {
+  performOCR,
+  extractAmountsFromText,
+  extractDatesFromText,
+  normalizeOcrCurrencyText,
+  OCRResult
+} from '../../utils/ocr';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
 
@@ -33,11 +39,11 @@ export const OCRModal: React.FC<OCRModalProps> = ({
   useEffect(() => {
     if (isOpen && imageSource) {
       if (initialText) {
-        // If we already have OCR text saved, parse amounts and dates immediately
+        const cleanInitial = normalizeOcrCurrencyText(initialText);
         setOcrResult({
-          rawText: initialText,
-          detectedAmounts: [],
-          detectedDates: []
+          rawText: cleanInitial,
+          detectedAmounts: extractAmountsFromText(cleanInitial),
+          detectedDates: extractDatesFromText(cleanInitial)
         });
       } else {
         // Run OCR automatically

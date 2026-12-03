@@ -1,5 +1,5 @@
 import type { ExpenseCategory, PaymentMode } from '../types';
-import { extractAmountsFromText, extractDatesFromText } from './ocr';
+import { extractAmountsFromText, extractDatesFromText, normalizeOcrCurrencyText } from './ocr';
 
 export interface ParsedUpiUri {
   payeeAddress: string;
@@ -126,7 +126,8 @@ export function extractIndianBankDate(text: string): string | undefined {
 
 export function extractPrimaryPaidAmount(text: string): number | undefined {
   // Strip trailing balance clause so "Avl Bal Rs 25,000" never overrides the debited amount
-  const cleanedForDebit = text.replace(
+  const normalized = normalizeOcrCurrencyText(text);
+  const cleanedForDebit = normalized.replace(
     /(?:Avl\.?\s*Bal(?:ance)?|Available\s*Bal(?:ance)?|Bal(?:ance)?\s*is)[^.;\n]*/gi,
     ''
   );
@@ -193,7 +194,7 @@ export function guessExpenseCategory(text: string): ExpenseCategory | undefined 
  * into structured expense fields.
  */
 export function parseBankOrUpiText(rawText: string): ParsedBankOrUpiDetails {
-  const text = (rawText || '').trim();
+  const text = normalizeOcrCurrencyText((rawText || '').trim());
 
   // Check if the pasted/shared text itself is a UPI QR URI
   const parsedUri = parseUpiUri(text);

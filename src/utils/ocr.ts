@@ -21,7 +21,7 @@ export async function performOCR(imageSource: File | string, onProgress?: (progr
 
   try {
     const ret = await worker.recognize(imageSource);
-    const rawText = ret.data.text || '';
+    const rawText = normalizeOcrCurrencyText(ret.data.text || '');
     await worker.terminate();
 
     const detectedAmounts = extractAmountsFromText(rawText);
@@ -39,32 +39,54 @@ export async function performOCR(imageSource: File | string, onProgress?: (progr
 }
 
 /**
- * Extracts possible currency amounts from OCR text
- * Handles ₹, Rs, Rs., INR, and plain numeric patterns like 1,250.00 or 499.50
+ * Normalizes common Tesseract OCR misreads of the Indian Rupee symbol (₹ -> z, Z, ¥, £, €)
+ * when standalone immediately before digits (e.g., "z 50" or "z50" -> "₹ 50").
+ */
+export function normalizeOcrCurrencyText(text: string): string {
+  if (!text) return '';
+  return text.replace(/(^|[\s(:=\-])(?:[zZ¥£€])\s*(?=[0-9])/g, '$1₹ ');
+}
+
+/**
+ * Extracts possible currency amounts from OCR text.
+ * Prioritizes currency-labeled amounts (₹, Rs, INR, Total, Paid) ahead of bare numbers.
  */
 export function extractAmountsFromText(text: string): number[] {
-  const amounts: number[] = [];
-  
-  // Patterns like ₹ 1,250.00, Rs. 450, INR 999.00, Total: 1200
-  const patterns = [
-    /(?:₹|Rs\.?|INR|Total|Amt|Amount|Due)\s*[:=]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/gi,
-    /\b([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})\b/g, // Plain decimal numbers like 149.00
-    /\b([0-9]{2,6})\b/g // Plain integers between 10 and 999999
-  ];
+  const normalized = normalizeOcrCurrencyText(text);
+  const currencyAmounts: number[] = [];
+  const otherAmounts: number[] = [];
 
-  for (const regex of patterns) {
-    let match;
-    while ((match = regex.exec(text)) !== null) {
-      const cleanNum = match[1].replace(/,/g, '');
-      const parsed = parseFloat(cleanNum);
-      if (!isNaN(parsed) && parsed > 0 && parsed < 10000000 && !amounts.includes(parsed)) {
-        amounts.push(parsed);
-      }
+  const pushUnique = (list: number[], val: number) => {
+    if (!isNaN(val) && val > 0 && val < 10000000 && !currencyAmounts.includes(val) && !otherAmounts.includes(val)) {
+      list.push(val);
+    }
+  };
+
+  // Tier 1: Currency/label prefixed amounts (supports Indian comma grouping 1,25,000.50 & single-digit ₹5)
+  const currencyPattern =
+    /(?:₹|Rs\.?|INR|Total|Amt|Amount|Paid|Due)\s*[:=]?\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/gi;
+  let match;
+  while ((match = currencyPattern.exec(normalized)) !== null) {
+    const parsed = parseFloat(match[1].replace(/,/g, ''));
+    pushUnique(currencyAmounts, parsed);
+  }
+
+  // Tier 2: Plain decimals (149.00) and plain integers (10..999999)
+  const fallbackPatterns = [
+    /\b([0-9]{1,3}(?:,[0-9]{2,3})*\.[0-9]{2})\b/g,
+    /\b([0-9]{2,6})\b/g
+  ];
+  for (const regex of fallbackPatterns) {
+    while ((match = regex.exec(normalized)) !== null) {
+      const parsed = parseFloat(match[1].replace(/,/g, ''));
+      pushUnique(otherAmounts, parsed);
     }
   }
 
-  // Sort descending so highest amount (often total) comes first
-  return amounts.sort((a, b) => b - a).slice(0, 5);
+  currencyAmounts.sort((a, b) => b - a);
+  otherAmounts.sort((a, b) => b - a);
+
+  return [...currencyAmounts, ...otherAmounts].slice(0, 5);
 }
 
 /**
