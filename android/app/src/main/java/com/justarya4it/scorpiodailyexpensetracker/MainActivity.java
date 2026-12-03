@@ -31,12 +31,14 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         boolean systemIsDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES;
         applySystemBarsTheme(systemIsDark);
 
-        // Apply status bar / camera cutout / nav bar insets once natively and consume them
-        // so WebView's CSS env(safe-area-inset-*) does not double-pad the header.
+        // Apply status bar / camera cutout / nav bar / software keyboard (IME) insets once natively
+        // and consume them so WebView shrinks above the keyboard without double safe-area padding.
         if (rootContentView != null) {
             ViewCompat.setOnApplyWindowInsetsListener(rootContentView, (view, windowInsets) -> {
                 Insets barsAndCutout = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.ime()
                 );
                 view.setPadding(barsAndCutout.left, barsAndCutout.top, barsAndCutout.right, barsAndCutout.bottom);
                 return WindowInsetsCompat.CONSUMED;
