@@ -16,6 +16,13 @@ import {
   loadLocalCallSignals,
   pushLocalCallSignal
 } from '../utils/webrtcCall';
+import {
+  installAudioUnlockListeners,
+  playCallEndedSound,
+  playMessageReceivedSound,
+  playMessageSentSound,
+  primeSoundAudio
+} from '../utils/soundEffects';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
 import {
   buildPrivacySafeFamilySummary,
@@ -651,6 +658,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             title: notifTitle,
             body: msgBody
           }).catch(() => {});
+          playMessageReceivedSound();
         }
       }
 
@@ -694,6 +702,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setFamilyMessages(nextMessages);
       markFamilyThreadRead(targetEmail);
+      primeSoundAudio();
+      playMessageSentSound();
 
       if (user.isGuest || !navigator.onLine) {
         return {
@@ -821,11 +831,13 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         });
       }
       setIncomingVideoCall(latest);
-      showLocalNotification({
-        id: `call_${latest.callId}`,
-        title: `Incoming Video Call`,
-        body: `${latest.callerName || latest.callerEmail} is calling you on Scorpio Video.`
-      }).catch(() => {});
+      if (!incomingVideoCall || incomingVideoCall.callId !== latest.callId) {
+        showLocalNotification({
+          id: `call_${latest.callId}`,
+          title: `Incoming Video Call`,
+          body: `${latest.callerName || latest.callerEmail} is calling you on Scorpio Video.`
+        }).catch(() => {});
+      }
     } else if (incomingVideoCall) {
       // Clear ring screen if caller cancelled/ended the call
       const terminated = candidates.find(
@@ -842,6 +854,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (peerEmail: string, peerName: string, peerPicture?: string) => {
       const targetEmail = normalizeEmail(peerEmail);
       if (!targetEmail || !targetEmail.includes('@')) return;
+      primeSoundAudio();
       const callId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       handledCallIdsRef.current.add(callId);
       setIncomingVideoCall(null);
@@ -859,6 +872,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const answerIncomingCall = useCallback(() => {
     if (!incomingVideoCall) return;
+    primeSoundAudio();
     const callerEmail = normalizeEmail(incomingVideoCall.callerEmail);
     handledCallIdsRef.current.add(incomingVideoCall.callId);
     clearLocalCallSignal(user.email, incomingVideoCall.callId);
@@ -876,6 +890,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const declineIncomingCall = useCallback(async () => {
     if (!incomingVideoCall) return;
+    primeSoundAudio();
+    playCallEndedSound();
     const req = incomingVideoCall;
     handledCallIdsRef.current.add(req.callId);
     clearLocalCallSignal(user.email, req.callId);
@@ -896,6 +912,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const current = activeVideoCall;
       setActiveVideoCall(null);
       if (!current) return;
+      primeSoundAudio();
+      playCallEndedSound();
       const peer = normalizeEmail(peerEmailOverride || current.peerEmail);
       clearLocalCallSignal(user.email, current.callId);
       await publishCallSignal(
@@ -914,6 +932,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   useEffect(() => {
+    const cleanupAudio = installAudioUnlockListeners();
     setBudgetConfig(loadBudgetConfig(user.email));
     setFamilyConfig(loadFamilyConfig(user.email));
     setFamilyMessages(loadFamilyMessages(user.email));
@@ -944,6 +963,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, 6000);
 
     return () => {
+      cleanupAudio();
       window.removeEventListener('hashchange', onHashChange);
       window.clearInterval(pollInterval);
       window.clearInterval(callPollInterval);

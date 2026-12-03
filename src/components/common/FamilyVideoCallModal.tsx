@@ -20,6 +20,11 @@ import {
   waitForIceGatheringComplete
 } from '../../utils/webrtcCall';
 import { normalizeEmail } from '../../utils/familyMessages';
+import {
+  playCallConnectedSound,
+  playIncomingRingSound,
+  playOutgoingRingSound
+} from '../../utils/soundEffects';
 
 const TRANSPARENT_POSTER =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -105,6 +110,35 @@ export const FamilyVideoCallModal: React.FC = () => {
       remoteEl.play().catch(() => {});
     }
   }, [activeVideoCall?.callId, hasRemoteStream]);
+
+  // Smooth gentle ringing & connection chimes during calls
+  useEffect(() => {
+    if (isLocked) return;
+
+    if (!activeVideoCall && incomingVideoCall?.callId) {
+      playIncomingRingSound();
+      const timer = window.setInterval(() => {
+        playIncomingRingSound();
+      }, 2400);
+      return () => window.clearInterval(timer);
+    }
+
+    if (activeVideoCall?.status === 'ringing' && activeVideoCall.role === 'caller') {
+      const initial = window.setTimeout(() => playOutgoingRingSound(), 300);
+      const timer = window.setInterval(() => {
+        playOutgoingRingSound();
+      }, 2600);
+      return () => {
+        window.clearTimeout(initial);
+        window.clearInterval(timer);
+      };
+    }
+
+    if (activeVideoCall?.status === 'connected') {
+      playCallConnectedSound();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(activeVideoCall), activeVideoCall?.status, activeVideoCall?.role, incomingVideoCall?.callId, isLocked]);
 
   // Live call duration timer while connected
   useEffect(() => {
