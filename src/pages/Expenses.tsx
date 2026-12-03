@@ -24,7 +24,8 @@ import {
   ChevronUp,
   HandCoins,
   Bell,
-  Clock
+  Clock,
+  Send
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { useAuth } from '../context/AuthContext';
@@ -71,6 +72,7 @@ const CATEGORIES: ExpenseCategory[] = [
   'Education',
   'Personal Care',
   'Lend Money',
+  'Send Money',
   'Other'
 ];
 
@@ -102,6 +104,7 @@ export const Expenses: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
   const [lentTo, setLentTo] = useState('');
+  const [sentTo, setSentTo] = useState('');
   const [returnDate, setReturnDate] = useState('');
   const [notifyOnReturn, setNotifyOnReturn] = useState(true);
 
@@ -236,6 +239,7 @@ export const Expenses: React.FC = () => {
     setNotes('');
     setReceipts([]);
     setLentTo('');
+    setSentTo('');
     setReturnDate('');
     setNotifyOnReturn(true);
     setShowSmsPaste(false);
@@ -257,6 +261,9 @@ export const Expenses: React.FC = () => {
     }
     if (cat === 'Lend Money' && !lentTo.trim() && payeeName.trim()) {
       setLentTo(payeeName.trim());
+    }
+    if (cat === 'Send Money' && !sentTo.trim() && payeeName.trim()) {
+      setSentTo(payeeName.trim());
     }
   };
 
@@ -281,6 +288,11 @@ export const Expenses: React.FC = () => {
       }
     }
 
+    if (category === 'Send Money' && !sentTo.trim()) {
+      setModalNotice({ text: 'Please enter the recipient name for Send Money.', type: 'error' });
+      return false;
+    }
+
     const now = new Date().toISOString();
     const record: ExpenseRecord = {
       amount: parsedAmount,
@@ -297,6 +309,11 @@ export const Expenses: React.FC = () => {
             returnDate,
             lendStatus: 'Pending' as const,
             notifyOnReturn
+          }
+        : {}),
+      ...(category === 'Send Money'
+        ? {
+            sentTo: sentTo.trim()
           }
         : {}),
       receipts,
@@ -512,8 +529,9 @@ export const Expenses: React.FC = () => {
         const matchesSubcat = (exp.healthSubCategory || '').toLowerCase().includes(q);
         const matchesTag = (exp.tag || '').toLowerCase().includes(q);
         const matchesBorrower = (exp.lentTo || '').toLowerCase().includes(q);
+        const matchesRecipient = (exp.sentTo || '').toLowerCase().includes(q);
         const matchesReceiptText = exp.receipts?.some(r => (r.ocrText || '').toLowerCase().includes(q));
-        return matchesCategory || matchesNotes || matchesSubcat || matchesTag || matchesBorrower || matchesReceiptText;
+        return matchesCategory || matchesNotes || matchesSubcat || matchesTag || matchesBorrower || matchesRecipient || matchesReceiptText;
       }
       return true;
     });
@@ -681,10 +699,17 @@ export const Expenses: React.FC = () => {
                         ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
                         : item.category === 'Lend Money'
                         ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                        : item.category === 'Send Money'
+                        ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300'
                         : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                     }`}>
                       {item.category}
                     </span>
+                    {item.category === 'Send Money' && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        Non-Returnable
+                      </span>
+                    )}
                     {item.category === 'Lend Money' && (
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -730,6 +755,14 @@ export const Expenses: React.FC = () => {
                         <span>•</span>
                         <span className="font-semibold text-slate-700 dark:text-slate-200">
                           Lent to: {item.lentTo}
+                        </span>
+                      </>
+                    )}
+                    {item.category === 'Send Money' && item.sentTo && (
+                      <>
+                        <span>•</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          Sent to: {item.sentTo}
                         </span>
                       </>
                     )}
@@ -1039,6 +1072,38 @@ export const Expenses: React.FC = () => {
                     <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>Notify me on return date to follow up</span>
                   </label>
+                </div>
+              )}
+
+              {/* Send Money Details (Non-Returnable) */}
+              {category === 'Send Money' && (
+                <div className="space-y-2.5 p-3.5 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
+                      <Send className="w-3.5 h-3.5" /> Send Money
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                      Non-Returnable
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-sky-900 dark:text-sky-200">
+                      Sent To (Recipient) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Mom, Friend, Gift / Support"
+                      value={sentTo}
+                      onChange={e => setSentTo(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+
+                  <p className="text-[11px] text-sky-700 dark:text-sky-300/90">
+                    Recorded as a non-returnable transfer — no return date or reminder notification required.
+                  </p>
                 </div>
               )}
 

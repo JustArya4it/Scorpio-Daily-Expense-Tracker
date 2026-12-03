@@ -11,6 +11,7 @@ export type ExpenseCategory =
   | 'Education'
   | 'Personal Care'
   | 'Lend Money'
+  | 'Send Money'
   | 'Other';
 
 export type LendStatus = 'Pending' | 'Returned';
@@ -37,6 +38,7 @@ export interface ExpenseRecord {
   tag?: string;
   notes?: string;
   lentTo?: string;
+  sentTo?: string;
   returnDate?: string; // YYYY-MM-DD
   lendStatus?: LendStatus;
   returnedDate?: string; // YYYY-MM-DD

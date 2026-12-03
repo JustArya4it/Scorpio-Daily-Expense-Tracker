@@ -182,6 +182,9 @@ export function guessExpenseCategory(text: string): ExpenseCategory | undefined 
   if (/(lend|lent|udhar|borrow|borrowed|loan\s+to)/.test(lower)) {
     return 'Lend Money';
   }
+  if (/(send\s+money|sent\s+money|money\s+transfer|transferred\s+to|remittance)/.test(lower)) {
+    return 'Send Money';
+  }
   return undefined;
 }
 
