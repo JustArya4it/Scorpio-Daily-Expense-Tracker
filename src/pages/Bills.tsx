@@ -193,14 +193,19 @@ export const Bills: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Bills & Credit Cards</h2>
-          <p className="text-xs text-slate-500">Track payment due dates, statement cycles & proof receipts</p>
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+            <CreditCard className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">Bills & Credit Cards</h2>
+            <p className="text-xs text-slate-500">Track payment due dates, statement cycles & proof receipts</p>
+          </div>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-md shadow-amber-600/20"
         >
           <Plus className="w-4 h-4" />
           Add Bill / Card
@@ -212,7 +217,7 @@ export const Bills: React.FC = () => {
         value={periodFilter}
         onChange={setPeriodFilter}
         includeAll={true}
-        accentColor="emerald"
+        accentColor="amber"
         label="Due Period"
       />
 
@@ -294,7 +299,7 @@ export const Bills: React.FC = () => {
               placeholder="Search by biller, type, notes, or person tag..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
             {searchQuery && (
               <button
@@ -367,7 +372,7 @@ export const Bills: React.FC = () => {
                     ? 'border-emerald-200 dark:border-emerald-900/60'
                     : isOverdue
                     ? 'border-red-300 dark:border-red-900/80 bg-red-50/20 dark:bg-red-950/20'
-                    : 'border-slate-200 dark:border-slate-800'
+                    : 'border-amber-200/80 dark:border-amber-900/50 hover:border-amber-300 dark:hover:border-amber-700'
                 }`}
               >
                 <div>
@@ -629,7 +634,7 @@ export const Bills: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20"
+                  className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md shadow-amber-600/20"
                 >
                   Save Bill
                 </button>

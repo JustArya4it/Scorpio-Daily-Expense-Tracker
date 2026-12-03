@@ -557,9 +557,14 @@ export const Expenses: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Daily Expenses</h2>
-          <p className="text-xs text-slate-500">Record everyday transactions with auto-compressed receipts</p>
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+            <Receipt className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">Daily Expenses</h2>
+            <p className="text-xs text-slate-500">Record everyday transactions with auto-compressed receipts</p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

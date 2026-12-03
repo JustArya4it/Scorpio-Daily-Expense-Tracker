@@ -11,7 +11,7 @@ interface PeriodFilterProps {
   value: PeriodFilterState;
   onChange: (next: PeriodFilterState) => void;
   includeAll?: boolean;
-  accentColor?: 'emerald' | 'rose' | 'violet' | 'purple';
+  accentColor?: 'emerald' | 'rose' | 'violet' | 'purple' | 'amber' | 'blue';
   label?: string;
 }
 
@@ -19,7 +19,18 @@ const ACCENT_ACTIVE: Record<NonNullable<PeriodFilterProps['accentColor']>, strin
   emerald: 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-600/20',
   rose: 'bg-rose-600 text-white border-rose-600 shadow-sm shadow-rose-600/20',
   violet: 'bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-600/20',
-  purple: 'bg-purple-600 text-white border-purple-600 shadow-sm shadow-purple-600/20'
+  purple: 'bg-purple-600 text-white border-purple-600 shadow-sm shadow-purple-600/20',
+  amber: 'bg-amber-600 text-white border-amber-600 shadow-sm shadow-amber-600/20',
+  blue: 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
+};
+
+const ACCENT_ICON: Record<NonNullable<PeriodFilterProps['accentColor']>, string> = {
+  emerald: 'text-emerald-500',
+  rose: 'text-rose-500',
+  violet: 'text-violet-500',
+  purple: 'text-purple-500',
+  amber: 'text-amber-500',
+  blue: 'text-blue-500'
 };
 
 export const PeriodFilter: React.FC<PeriodFilterProps> = ({
@@ -53,7 +64,7 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
     <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          <CalendarRange className="w-4 h-4 text-emerald-500 shrink-0" />
+          <CalendarRange className={`w-4 h-4 ${ACCENT_ICON[accentColor]} shrink-0`} />
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {label}
           </span>
