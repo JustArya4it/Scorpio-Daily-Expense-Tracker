@@ -1132,43 +1132,43 @@ export const FamilySharing: React.FC = () => {
                 return (
                   <div
                     key={conn.id}
-                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4"
+                    className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5 overflow-hidden"
                   >
                     {/* Header Row */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         <UserAvatar
                           src={connPicture}
                           name={conn.name}
                           sizeClass="w-10 h-10"
                           textSizeClass="text-sm"
                         />
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate max-w-full">
                               {conn.name}
                             </h3>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
                               {conn.relationship}
                             </span>
                             {conn.status === 'active' ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                                 Agreed & Active
                               </span>
                             ) : conn.status === 'revoked' ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 shrink-0">
                                 <XCircle className="w-3 h-3 text-rose-500" />
                                 Permission Revoked
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
                                 <Clock className="w-3 h-3 text-amber-500" />
                                 Pending Permission
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 mt-0.5">{conn.email}</p>
+                          <p className="text-xs text-slate-500 mt-0.5 truncate">{conn.email}</p>
                           {latestMsg && (
                             <button
                               type="button"
@@ -1176,13 +1176,14 @@ export const FamilySharing: React.FC = () => {
                                 setChatPeer({
                                   email: conn.email,
                                   name: conn.name,
+                                  picture: connPicture,
                                   relationship: conn.relationship
                                 })
                               }
                               className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline text-left max-w-full"
                             >
                               <MessageCircle className="w-3 h-3 shrink-0" />
-                              <span className="truncate max-w-[220px] sm:max-w-xs">
+                              <span className="truncate">
                                 {normalizeEmail(latestMsg.senderEmail) === normalizeEmail(user.email)
                                   ? `You: ${latestMsg.text}`
                                   : `${conn.name}: ${latestMsg.text}`}
@@ -1192,52 +1193,54 @@ export const FamilySharing: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => startVideoCall(conn.email, conn.name, connPicture)}
-                          className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition"
-                          title={`Video Call ${conn.name}`}
-                          aria-label={`Video Call ${conn.name}`}
-                        >
-                          <Video className="w-4 h-4" />
-                        </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveConnection(conn.id)}
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition shrink-0"
+                        title="Remove connection"
+                        aria-label="Remove connection"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setChatPeer({
-                              email: conn.email,
-                              name: conn.name,
-                              picture: connPicture,
-                              relationship: conn.relationship
-                            })
-                          }
-                          className={`relative min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
-                            unreadCount > 0
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/70'
-                          }`}
-                          title={`Message ${conn.name}`}
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          <span className="hidden sm:inline">Message</span>
-                          {unreadCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-white text-emerald-700 text-[10px] font-black tabular-nums leading-none">
-                              {unreadCount}
-                            </span>
-                          )}
-                        </button>
+                    {/* Dedicated Communication Bar (Always fits cleanly inside mobile screen) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startVideoCall(conn.email, conn.name, connPicture)}
+                        className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition"
+                        title={`Video Call ${conn.name}`}
+                      >
+                        <Video className="w-4 h-4 shrink-0" />
+                        <span>Video Call</span>
+                      </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveConnection(conn.id)}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                          title="Remove connection"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setChatPeer({
+                            email: conn.email,
+                            name: conn.name,
+                            picture: connPicture,
+                            relationship: conn.relationship
+                          })
+                        }
+                        className={`relative min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition border ${
+                          unreadCount > 0
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/70'
+                        }`}
+                        title={`Message ${conn.name}`}
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" />
+                        <span>Message</span>
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-white text-emerald-700 text-[10px] font-black tabular-nums leading-none">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </button>
                     </div>
 
                     {/* Pending, Revoked, or Active Summary */}
@@ -1569,29 +1572,29 @@ export const FamilySharing: React.FC = () => {
                 return (
                 <div
                   key={share.id}
-                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden"
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <UserAvatar
                       src={sharePicture}
                       name={shareDisplayName}
                       sizeClass="w-10 h-10"
                       textSizeClass="text-sm"
                     />
-                    <div className="space-y-1 min-w-0">
+                    <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate max-w-full">
                           {share.viewerName || share.viewerEmail}
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
                           {share.relationship}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
                           <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                           Agreed
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">{share.viewerEmail}</p>
+                      <p className="text-xs text-slate-500 truncate">{share.viewerEmail}</p>
                       <p className="text-[11px] text-slate-400 tabular-nums">
                         Agreed on {formatDate(share.agreedAt)} •{' '}
                         {share.includeBudgetStatus ? 'Includes budget status' : 'Totals only'}
@@ -1613,11 +1616,12 @@ export const FamilySharing: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => startVideoCall(share.viewerEmail, shareDisplayName, sharePicture)}
-                      className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1 transition"
+                      className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
                       title={`Video Call ${shareDisplayName}`}
                       aria-label={`Video Call ${shareDisplayName}`}
                     >
-                      <Video className="w-4 h-4" />
+                      <Video className="w-4 h-4 shrink-0" />
+                      <span>Video Call</span>
                     </button>
 
                     <button
