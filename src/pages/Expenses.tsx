@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Plus,
@@ -24,6 +24,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
+import { useAuth } from '../context/AuthContext';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
@@ -46,6 +47,11 @@ import {
   parseUpiUri,
   type ParsedBankOrUpiDetails
 } from '../utils/upiParser';
+import {
+  loadDefaultUpiApp,
+  saveDefaultUpiApp,
+  type UpiAppPreference
+} from '../utils/upiPreferences';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Food & Dining',
@@ -72,6 +78,7 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const Expenses: React.FC = () => {
+  const { user } = useAuth();
   const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
@@ -95,6 +102,10 @@ export const Expenses: React.FC = () => {
   const [payeeName, setPayeeName] = useState('');
   const [installedUpiApps, setInstalledUpiApps] = useState<InstalledUpiApp[]>([]);
   const [selectedUpiPackage, setSelectedUpiPackage] = useState('');
+  const [defaultUpiPref, setDefaultUpiPref] = useState<UpiAppPreference | null>(() =>
+    loadDefaultUpiApp(user.email)
+  );
+  const didInitUpiSelectionRef = useRef(false);
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const [upiLaunching, setUpiLaunching] = useState(false);
   const [awaitingUpiConfirm, setAwaitingUpiConfirm] = useState<{
@@ -151,17 +162,28 @@ export const Expenses: React.FC = () => {
     }
   }, [amount, payeeName]);
 
-  // Load installed UPI apps (ICICI iMobile / GPay / PhonePe / Paytm) when modal opens
+  // Load all installed UPI apps and pre-select the user's saved default (never auto-redirects)
   useEffect(() => {
-    if (!isModalOpen) return;
+    const saved = loadDefaultUpiApp(user.email);
+    setDefaultUpiPref(saved);
+
+    if (!isModalOpen) {
+      didInitUpiSelectionRef.current = false;
+      return;
+    }
+
     getInstalledUpiApps().then((apps) => {
       setInstalledUpiApps(apps);
-      if (apps.length > 0 && !selectedUpiPackage) {
-        const icici = apps.find(a => a.isIcici);
-        setSelectedUpiPackage(icici ? icici.packageName : '');
+      if (!didInitUpiSelectionRef.current) {
+        didInitUpiSelectionRef.current = true;
+        if (saved && apps.some(a => a.packageName === saved.packageName)) {
+          setSelectedUpiPackage(saved.packageName);
+        } else {
+          setSelectedUpiPackage('');
+        }
       }
     });
-  }, [isModalOpen, selectedUpiPackage]);
+  }, [isModalOpen, user.email]);
 
   // Consume Android Share Sheet payload (e.g. screenshot or link shared from ICICI iMobile)
   useEffect(() => {
@@ -880,19 +902,75 @@ export const Expenses: React.FC = () => {
                             onChange={e => setSelectedUpiPackage(e.target.value)}
                             className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none"
                           >
-                            <option value="">Choose UPI App (System)</option>
+                            <option value="">Always Ask (Choose UPI App)</option>
                             {installedUpiApps.map(app => (
                               <option key={app.packageName} value={app.packageName}>
-                                {app.label}{app.isIcici ? ' ★' : ''}
+                                {app.label}
+                                {defaultUpiPref?.packageName === app.packageName ? ' (Default)' : ''}
                               </option>
                             ))}
                           </select>
                         ) : (
                           <div className="px-3 py-2 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 flex items-center">
-                            Opens default Android UPI app
+                            Choose UPI app when paying
                           </div>
                         )}
                       </div>
+
+                      {/* Explicit Set/Clear Default UPI App (pre-selects only, never redirects automatically) */}
+                      {installedUpiApps.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {defaultUpiPref
+                              ? `Default pre-selected: ${defaultUpiPref.label}`
+                              : 'Default: Always ask which UPI app to use'}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {selectedUpiPackage &&
+                              defaultUpiPref?.packageName !== selectedUpiPackage && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const chosen = installedUpiApps.find(
+                                      a => a.packageName === selectedUpiPackage
+                                    );
+                                    if (!chosen) return;
+                                    const pref: UpiAppPreference = {
+                                      packageName: chosen.packageName,
+                                      label: chosen.label
+                                    };
+                                    saveDefaultUpiApp(user.email, pref);
+                                    setDefaultUpiPref(pref);
+                                    setModalNotice({
+                                      text: `${chosen.label} saved as default UPI app (pre-selected only; will never auto-open).`,
+                                      type: 'success'
+                                    });
+                                  }}
+                                  className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                >
+                                  Set as Default
+                                </button>
+                              )}
+                            {defaultUpiPref && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  saveDefaultUpiApp(user.email, null);
+                                  setDefaultUpiPref(null);
+                                  setSelectedUpiPackage('');
+                                  setModalNotice({
+                                    text: 'Default UPI app cleared — Android will ask you to choose each time.',
+                                    type: 'info'
+                                  });
+                                }}
+                                className="font-semibold text-slate-500 hover:text-red-500 transition"
+                              >
+                                Clear Default
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                       <button
                         type="button"

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -35,6 +35,8 @@ import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { getInstalledUpiApps, type InstalledUpiApp } from '../services/upiService';
+import { loadDefaultUpiApp, saveDefaultUpiApp, type UpiAppPreference } from '../utils/upiPreferences';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
@@ -57,6 +59,18 @@ export const Settings: React.FC = () => {
     mode: 'setup'
   });
   const [biometricToggling, setBiometricToggling] = useState(false);
+  const [installedUpiApps, setInstalledUpiApps] = useState<InstalledUpiApp[]>([]);
+  const [defaultUpiPref, setDefaultUpiPref] = useState<UpiAppPreference | null>(() =>
+    loadDefaultUpiApp(user.email)
+  );
+
+  useEffect(() => {
+    setDefaultUpiPref(loadDefaultUpiApp(user.email));
+  }, [user.email]);
+
+  useEffect(() => {
+    getInstalledUpiApps().then(setInstalledUpiApps);
+  }, []);
 
   const handleOpenBudget = (target?: BudgetEditTarget) => {
     setBudgetTarget(target || null);
@@ -427,6 +441,79 @@ export const Settings: React.FC = () => {
               </button>
             </div>
           </div>
+        )}
+      </div>
+
+      {/* Default UPI App Preference (Optional) */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <Smartphone className="w-4 h-4 text-emerald-500" /> Default UPI Payment App
+          </h3>
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            {defaultUpiPref ? defaultUpiPref.label : 'Always Ask'}
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Optionally choose a preferred UPI app (ICICI iMobile, Google Pay, PhonePe, Paytm, etc.) to pre-select inside Add Expense. It never launches or redirects automatically.
+        </p>
+
+        {installedUpiApps.length > 0 ? (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <select
+              value={defaultUpiPref?.packageName || ''}
+              onChange={(e) => {
+                const pkg = e.target.value;
+                if (!pkg) {
+                  saveDefaultUpiApp(user.email, null);
+                  setDefaultUpiPref(null);
+                  setMsg({ text: 'UPI preference set to Always Ask.', type: 'success' });
+                  return;
+                }
+                const found = installedUpiApps.find((a) => a.packageName === pkg);
+                if (!found) return;
+                const pref: UpiAppPreference = {
+                  packageName: found.packageName,
+                  label: found.label
+                };
+                saveDefaultUpiApp(user.email, pref);
+                setDefaultUpiPref(pref);
+                setMsg({
+                  text: `Default UPI app set to ${found.label} (pre-selected only; never auto-opens).`,
+                  type: 'success'
+                });
+              }}
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="">Always Ask (Choose UPI App every time)</option>
+              {installedUpiApps.map((app) => (
+                <option key={app.packageName} value={app.packageName}>
+                  {app.label}
+                </option>
+              ))}
+            </select>
+
+            {defaultUpiPref && (
+              <button
+                type="button"
+                onClick={() => {
+                  saveDefaultUpiApp(user.email, null);
+                  setDefaultUpiPref(null);
+                  setMsg({ text: 'Default UPI preference cleared.', type: 'success' });
+                }}
+                className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition shrink-0"
+              >
+                Reset to Always Ask
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-400">
+            {Capacitor.isNativePlatform()
+              ? 'No installed UPI apps detected on this device.'
+              : 'Installed UPI app selection is available in the Android app.'}
+          </p>
         )}
       </div>
 
