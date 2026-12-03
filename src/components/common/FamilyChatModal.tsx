@@ -46,27 +46,27 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
   const [isSending, setIsSending] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [viewportBox, setViewportBox] = useState<{ top: number; height: number } | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
-  // Track visualViewport so mobile soft keyboards never cover the message composer
+  // Use fixed inset-0 by default so the WebView bounds never overflow; only add bottom padding
+  // if a browser/WebView shrinks visualViewport without resizing the layout viewport.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
 
-    const updateBox = () => {
-      setViewportBox({
-        top: Math.max(0, Math.round(vv.offsetTop)),
-        height: Math.round(vv.height)
-      });
+    const updateInset = () => {
+      const layoutH = document.documentElement.clientHeight || window.innerHeight;
+      const diff = Math.round(layoutH - vv.height - vv.offsetTop);
+      setKeyboardInset(diff > 40 ? diff : 0);
     };
 
-    updateBox();
-    vv.addEventListener('resize', updateBox);
-    vv.addEventListener('scroll', updateBox);
+    updateInset();
+    vv.addEventListener('resize', updateInset);
+    vv.addEventListener('scroll', updateInset);
     return () => {
-      vv.removeEventListener('resize', updateBox);
-      vv.removeEventListener('scroll', updateBox);
+      vv.removeEventListener('resize', updateInset);
+      vv.removeEventListener('scroll', updateInset);
     };
   }, []);
 
@@ -131,16 +131,12 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
 
   return (
     <div
-      className="fixed left-0 right-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
-      style={
-        viewportBox
-          ? { top: `${viewportBox.top}px`, height: `${viewportBox.height}px` }
-          : { top: 0, bottom: 0 }
-      }
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+      style={keyboardInset > 0 ? { paddingBottom: `${keyboardInset}px` } : undefined}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg h-[min(82vh,600px)] max-h-[96%] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-lg h-[min(78vh,560px)] max-h-[94%] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
@@ -289,7 +285,7 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
         {/* Composer */}
         <form
           onSubmit={handleSend}
-          className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 shrink-0"
+          className="px-3.5 pt-3 pb-5 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 shrink-0"
         >
           <input
             type="text"
