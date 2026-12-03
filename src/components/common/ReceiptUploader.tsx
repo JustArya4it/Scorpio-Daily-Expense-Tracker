@@ -5,6 +5,7 @@ import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/
 import type { ReceiptAttachment } from '../../types';
 import { compressImage } from '../../utils/imageCompression';
 import { performOCR } from '../../utils/ocr';
+import { parseBankOrUpiText, type ParsedBankOrUpiDetails } from '../../utils/upiParser';
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
@@ -15,13 +16,15 @@ interface ReceiptUploaderProps {
   onChange: (receipts: ReceiptAttachment[]) => void;
   onAutoFillAmount?: (amount: number) => void;
   onAutoFillDate?: (dateStr: string) => void;
+  onAutoFillDetails?: (details: ParsedBankOrUpiDetails) => void;
 }
 
 export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   receipts,
   onChange,
   onAutoFillAmount,
-  onAutoFillDate
+  onAutoFillDate,
+  onAutoFillDetails
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +56,9 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
           }
           if (ocr.detectedDates.length > 0 && onAutoFillDate) {
             onAutoFillDate(ocr.detectedDates[0]);
+          }
+          if (extractedText.trim() && onAutoFillDetails) {
+            onAutoFillDetails(parseBankOrUpiText(extractedText));
           }
         } catch (e) {
           console.warn('Initial OCR notice:', e);

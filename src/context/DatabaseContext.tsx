@@ -19,12 +19,31 @@ import {
 } from '../utils/familySharing';
 import type {
   BudgetConfig,
+  ExpenseCategory,
   FamilyConfig,
   FamilyPermissionRequest,
   GrantedFamilyShare,
+  PaymentMode,
+  ReceiptAttachment,
   SyncStatus,
   SyncNotification
 } from '../types';
+import { addSharedContentListener, consumePendingShare } from '../services/upiService';
+import { performOCR } from '../utils/ocr';
+import { compressImage } from '../utils/imageCompression';
+import { parseBankOrUpiText, parseUpiUri } from '../utils/upiParser';
+
+export interface SharedExpenseDraft {
+  amount?: number;
+  date?: string;
+  category?: ExpenseCategory;
+  paymentMode?: PaymentMode;
+  notes?: string;
+  upiId?: string;
+  payeeName?: string;
+  receipt?: ReceiptAttachment;
+  rawSharedText?: string;
+}
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
@@ -44,6 +63,9 @@ interface DatabaseContextType {
   denyPermissionRequest: (req: FamilyPermissionRequest) => void;
   approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
   checkIncomingPermissionRequests: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyPermissionRequest[]>;
+  pendingSharedExpense: SharedExpenseDraft | null;
+  processingSharedExpense: boolean;
+  clearPendingSharedExpense: () => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextType | undefined>(undefined);
@@ -74,6 +96,106 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [incomingRequests, setIncomingRequests] = useState<FamilyPermissionRequest[]>([]);
   const [isPopupHidden, setIsPopupHidden] = useState(false);
   const notifiedRequestIdsRef = useRef<Set<string>>(new Set());
+  const [pendingSharedExpense, setPendingSharedExpense] = useState<SharedExpenseDraft | null>(null);
+  const [processingSharedExpense, setProcessingSharedExpense] = useState(false);
+
+  const clearPendingSharedExpense = useCallback(() => {
+    setPendingSharedExpense(null);
+  }, []);
+
+  // Listen for Android Share Sheet receipts/text (e.g. Share from ICICI iMobile)
+  const checkAndroidSharedContent = useCallback(async () => {
+    const share = await consumePendingShare();
+    if (!share) return;
+
+    setProcessingSharedExpense(true);
+    try {
+      if (share.type === 'image' && share.dataUrl) {
+        let ocrText = '';
+        try {
+          const ocr = await performOCR(share.dataUrl);
+          ocrText = ocr.rawText || '';
+        } catch (err) {
+          console.warn('Shared receipt OCR warning:', err);
+        }
+
+        let attachment: ReceiptAttachment | undefined;
+        try {
+          const resp = await fetch(share.dataUrl);
+          const blob = await resp.blob();
+          const file = new File([blob], `shared_upi_${Date.now()}.jpg`, { type: 'image/jpeg' });
+          const compressed = await compressImage(file);
+          attachment = {
+            id: `${Date.now()}_shared`,
+            name: file.name,
+            dataUrl: compressed.dataUrl,
+            ocrText,
+            sizeBytes: compressed.sizeBytes,
+            uploadedAt: new Date().toISOString()
+          };
+        } catch {
+          attachment = {
+            id: `${Date.now()}_shared`,
+            name: `shared_upi_${Date.now()}.jpg`,
+            dataUrl: share.dataUrl,
+            ocrText,
+            sizeBytes: share.dataUrl.length,
+            uploadedAt: new Date().toISOString()
+          };
+        }
+
+        const combined = `${ocrText}\n${share.text || ''}`.trim();
+        const parsed = parseBankOrUpiText(combined);
+        setPendingSharedExpense({
+          amount: parsed.amount,
+          date: parsed.date,
+          category: parsed.suggestedCategory,
+          paymentMode: parsed.paymentMode || 'UPI',
+          notes: parsed.notes,
+          receipt: attachment
+        });
+      } else if (share.type === 'text' && share.text) {
+        const uri = parseUpiUri(share.text);
+        if (uri) {
+          setPendingSharedExpense({
+            amount: uri.amount,
+            upiId: uri.payeeAddress,
+            payeeName: uri.payeeName,
+            notes: uri.note,
+            paymentMode: 'UPI'
+          });
+        } else {
+          const parsed = parseBankOrUpiText(share.text);
+          setPendingSharedExpense({
+            amount: parsed.amount,
+            date: parsed.date,
+            category: parsed.suggestedCategory,
+            paymentMode: parsed.paymentMode || 'UPI',
+            notes: parsed.notes,
+            rawSharedText: share.text
+          });
+        }
+      }
+    } finally {
+      setProcessingSharedExpense(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    checkAndroidSharedContent();
+    let cleanup: () => void = () => {};
+    let active = true;
+    addSharedContentListener(() => {
+      checkAndroidSharedContent();
+    }).then((fn) => {
+      if (active) cleanup = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      cleanup();
+    };
+  }, [checkAndroidSharedContent]);
 
   const filterActionableRequests = useCallback(
     (candidates: FamilyPermissionRequest[], cfg: FamilyConfig): FamilyPermissionRequest[] => {
@@ -596,7 +718,10 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hidePermissionPopupForSession,
         denyPermissionRequest,
         approvePermissionRequest,
-        checkIncomingPermissionRequests
+        checkIncomingPermissionRequests,
+        pendingSharedExpense,
+        processingSharedExpense,
+        clearPendingSharedExpense
       }}
     >
       {children}

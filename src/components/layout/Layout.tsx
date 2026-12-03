@@ -1,17 +1,37 @@
-import React from 'react';
-import { Outlet } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { MigrationModal } from '../common/MigrationModal';
 import { SyncToastNotification } from '../common/SyncToastNotification';
 import { FamilyPermissionRequestModal } from '../common/FamilyPermissionRequestModal';
+import { useDatabase } from '../../context/DatabaseContext';
+import { useAppLock } from '../../context/AppLockContext';
 
 export const Layout: React.FC = () => {
+  const { pendingSharedExpense, processingSharedExpense } = useDatabase();
+  const { isLocked } = useAppLock();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (pendingSharedExpense && !isLocked && location.pathname !== '/expenses') {
+      navigate('/expenses');
+    }
+  }, [pendingSharedExpense, isLocked, location.pathname, navigate]);
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       <Navbar />
       <SyncToastNotification />
+      {processingSharedExpense && !isLocked && (
+        <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          Reading shared ICICI / UPI receipt...
+        </div>
+      )}
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         <Sidebar />
