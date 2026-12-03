@@ -179,6 +179,9 @@ export function guessExpenseCategory(text: string): ExpenseCategory | undefined 
   if (/(salon|haircut|spa|parlour|parlor|grooming|gym|fitness)/.test(lower)) {
     return 'Personal Care';
   }
+  if (/(lend|lent|udhar|borrow|borrowed|loan\s+to)/.test(lower)) {
+    return 'Lend Money';
+  }
   return undefined;
 }
 

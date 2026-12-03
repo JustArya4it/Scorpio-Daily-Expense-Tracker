@@ -32,6 +32,12 @@ import { addSharedContentListener, consumePendingShare } from '../services/upiSe
 import { performOCR } from '../utils/ocr';
 import { compressImage } from '../utils/imageCompression';
 import { parseBankOrUpiText, parseUpiUri } from '../utils/upiParser';
+import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
+import {
+  getLendReminderKey,
+  scheduleLendReturnNotification,
+  showLocalNotification
+} from '../services/notifications';
 
 export interface SharedExpenseDraft {
   amount?: number;
@@ -698,6 +704,90 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     };
   }, [db, user.isGuest, accessToken, scheduleAutoSync]);
+
+  // 4. Lend Money return-date reminder check (on launch & resume)
+  const checkLendReturnReminders = useCallback(async () => {
+    try {
+      const lendRecords = await db.expenses.where('category').equals('Lend Money').toArray();
+      const today = getTodayDateString();
+      const pending = lendRecords.filter(
+        (exp) => exp.lendStatus !== 'Returned' && Boolean(exp.returnDate) && exp.notifyOnReturn !== false
+      );
+
+      if (pending.length === 0) return;
+
+      for (const exp of pending) {
+        if (exp.returnDate && exp.returnDate > today) {
+          scheduleLendReturnNotification(exp).catch(() => {});
+        }
+      }
+
+      const dueOrOverdue = pending.filter((exp) => exp.returnDate! <= today);
+      if (dueOrOverdue.length === 0) return;
+
+      const unnotified = dueOrOverdue.filter((exp) => {
+        const sentKey = `scorpio_lend_due_${user.email}_${getLendReminderKey(exp)}_${today}`;
+        return !localStorage.getItem(sentKey);
+      });
+
+      if (unnotified.length === 0) return;
+
+      unnotified.forEach((exp) => {
+        const sentKey = `scorpio_lend_due_${user.email}_${getLendReminderKey(exp)}_${today}`;
+        try {
+          localStorage.setItem(sentKey, '1');
+        } catch {
+          // Ignore quota errors
+        }
+      });
+
+      const first = unnotified[0];
+      const borrower = first.lentTo?.trim() || first.tag?.trim() || 'Borrower';
+      const overdueCount = unnotified.filter((e) => e.returnDate! < today).length;
+      const totalDueAmt = unnotified.reduce((sum, e) => sum + (e.amount || 0), 0);
+
+      const title = overdueCount > 0 ? 'Lent Money Return Overdue' : 'Lent Money Due Back Today';
+      const message =
+        unnotified.length === 1
+          ? `${formatCurrency(first.amount)} lent to ${borrower} was due ${first.returnDate === today ? 'today' : `on ${formatDate(first.returnDate!)}`}.`
+          : `${unnotified.length} lent amounts totaling ${formatCurrency(totalDueAmt)} are due for return (including ${borrower}).`;
+
+      setSyncNotification({
+        id: `lend_due_${Date.now()}`,
+        kind: 'lend_reminder',
+        actionRoute: '/expenses',
+        title,
+        message,
+        stats: {
+          newExpenses: 0,
+          newBills: 0,
+          newLoans: 0,
+          newDeposits: 0,
+          totalNew: unnotified.length
+        },
+        timestamp: new Date().toISOString()
+      });
+
+      showLocalNotification({
+        id: `lend_due_batch_${today}`,
+        title,
+        body: message
+      });
+    } catch (err) {
+      console.warn('Lend return reminder check warning:', err);
+    }
+  }, [db, user.email]);
+
+  useEffect(() => {
+    checkLendReturnReminders();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkLendReturnReminders();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [checkLendReturnReminders]);
 
   return (
     <DatabaseContext.Provider

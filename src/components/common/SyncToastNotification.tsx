@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CloudDownload, X, ArrowRight, Sparkles, User, Calendar } from 'lucide-react';
+import { CloudDownload, X, ArrowRight, Sparkles, User, BellRing } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDatabase } from '../../context/DatabaseContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -38,6 +38,7 @@ export const SyncToastNotification: React.FC = () => {
   const remainingCount = Math.max(0, recentExpenses.length - 3);
 
   const isPermissionRequest = syncNotification.kind === 'permission_request';
+  const isLendReminder = syncNotification.kind === 'lend_reminder';
   const hasExpenses = syncNotification.stats.newExpenses > 0;
   const hasBills = syncNotification.stats.newBills > 0;
   const hasDeposits = syncNotification.stats.newDeposits > 0;
@@ -48,8 +49,18 @@ export const SyncToastNotification: React.FC = () => {
       <div className="relative overflow-hidden rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-emerald-500/30 dark:border-emerald-500/40 shadow-2xl p-4 text-slate-900 dark:text-white">
         <div className="flex items-start gap-3">
           {/* Animated Icon */}
-          <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
-            <CloudDownload className="w-5 h-5 animate-bounce" />
+          <div
+            className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+              isLendReminder
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
+            {isLendReminder ? (
+              <BellRing className="w-5 h-5 animate-pulse" />
+            ) : (
+              <CloudDownload className="w-5 h-5 animate-bounce" />
+            )}
           </div>
 
           {/* Details */}
@@ -59,7 +70,7 @@ export const SyncToastNotification: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                 {syncNotification.title}
               </h4>
-              {!isPermissionRequest && (
+              {!isPermissionRequest && !isLendReminder && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
                   +{syncNotification.stats.totalNew} New
                 </span>
@@ -126,7 +137,13 @@ export const SyncToastNotification: React.FC = () => {
                   onClick={dismissSyncNotification}
                   className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:underline"
                 >
-                  <span>{isPermissionRequest ? 'Review & Approve / Deny' : 'View in Expenses'}</span>
+                  <span>
+                    {isPermissionRequest
+                      ? 'Review & Approve / Deny'
+                      : isLendReminder
+                      ? 'Open Daily Expenses'
+                      : 'View in Expenses'}
+                  </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>

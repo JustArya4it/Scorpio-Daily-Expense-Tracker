@@ -21,7 +21,10 @@ import {
   AlertCircle,
   ExternalLink,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  HandCoins,
+  Bell,
+  Clock
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { useAuth } from '../context/AuthContext';
@@ -52,6 +55,10 @@ import {
   saveDefaultUpiApp,
   type UpiAppPreference
 } from '../utils/upiPreferences';
+import {
+  cancelLendReturnNotification,
+  scheduleLendReturnNotification
+} from '../services/notifications';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Food & Dining',
@@ -63,6 +70,7 @@ const CATEGORIES: ExpenseCategory[] = [
   'Entertainment',
   'Education',
   'Personal Care',
+  'Lend Money',
   'Other'
 ];
 
@@ -93,6 +101,9 @@ export const Expenses: React.FC = () => {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [notes, setNotes] = useState('');
   const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
+  const [lentTo, setLentTo] = useState('');
+  const [returnDate, setReturnDate] = useState('');
+  const [notifyOnReturn, setNotifyOnReturn] = useState(true);
 
   // Bank SMS / UPI Integration State
   const [showSmsPaste, setShowSmsPaste] = useState(false);
@@ -224,6 +235,9 @@ export const Expenses: React.FC = () => {
     setPaymentMode('UPI');
     setNotes('');
     setReceipts([]);
+    setLentTo('');
+    setReturnDate('');
+    setNotifyOnReturn(true);
     setShowSmsPaste(false);
     setSmsText('');
     setShowUpiPayPanel(false);
@@ -241,6 +255,9 @@ export const Expenses: React.FC = () => {
     } else {
       setIsHealth(false);
     }
+    if (cat === 'Lend Money' && !lentTo.trim() && payeeName.trim()) {
+      setLentTo(payeeName.trim());
+    }
   };
 
   const saveExpenseRecord = async (overrideNotes?: string) => {
@@ -248,6 +265,20 @@ export const Expenses: React.FC = () => {
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       alert('Please enter a valid amount.');
       return false;
+    }
+
+    if (category === 'Lend Money') {
+      if (!lentTo.trim()) {
+        setModalNotice({ text: 'Please enter the borrower name for Lend Money.', type: 'error' });
+        return false;
+      }
+      if (!returnDate) {
+        setModalNotice({
+          text: 'Please choose the Expected Return Date so we can notify you when it is due back.',
+          type: 'error'
+        });
+        return false;
+      }
     }
 
     const now = new Date().toISOString();
@@ -260,12 +291,29 @@ export const Expenses: React.FC = () => {
       healthSubCategory: (category === 'Health & Medical' || isHealth) ? healthSubCategory : undefined,
       paymentMode,
       notes: (overrideNotes !== undefined ? overrideNotes : notes).trim(),
+      ...(category === 'Lend Money'
+        ? {
+            lentTo: lentTo.trim(),
+            returnDate,
+            lendStatus: 'Pending' as const,
+            notifyOnReturn
+          }
+        : {}),
       receipts,
       createdAt: now,
       updatedAt: now
     };
 
-    await db.expenses.add(record);
+    const addedId = await db.expenses.add(record);
+    if (category === 'Lend Money' && notifyOnReturn && returnDate) {
+      const notifRes = await scheduleLendReturnNotification({ ...record, id: addedId });
+      if (notifRes.scheduled) {
+        setPageBanner(
+          `Saved Lend Money to ${lentTo.trim()} — reminder notification scheduled for ${formatDate(returnDate)}.`
+        );
+        window.setTimeout(() => setPageBanner(null), 6000);
+      }
+    }
     scheduleAutoSync();
     setIsModalOpen(false);
     setAwaitingUpiConfirm(null);
@@ -395,10 +443,54 @@ export const Expenses: React.FC = () => {
   const handleDelete = async (id?: number) => {
     if (!id) return;
     if (confirm('Delete this expense entry?')) {
+      const existing = await db.expenses.get(id);
+      if (existing) {
+        await cancelLendReturnNotification(existing);
+      }
       await db.expenses.delete(id);
       scheduleAutoSync();
     }
   };
+
+  const handleToggleLendStatus = async (item: ExpenseRecord) => {
+    if (!item.id) return;
+    const today = getTodayDateString();
+    const markingReturned = item.lendStatus !== 'Returned';
+
+    await db.expenses.update(item.id, {
+      lendStatus: markingReturned ? 'Returned' : 'Pending',
+      returnedDate: markingReturned ? today : undefined,
+      updatedAt: new Date().toISOString()
+    });
+
+    if (markingReturned) {
+      await cancelLendReturnNotification(item);
+      setPageBanner(
+        `Marked ${formatCurrency(item.amount)} from ${item.lentTo || 'Borrower'} as Returned!`
+      );
+      window.setTimeout(() => setPageBanner(null), 5000);
+    } else if (item.notifyOnReturn !== false && item.returnDate) {
+      await scheduleLendReturnNotification({ ...item, lendStatus: 'Pending' });
+    }
+    scheduleAutoSync();
+  };
+
+  const todayStr = getTodayDateString();
+
+  const pendingLends = useMemo(() => {
+    if (!expenses) return [];
+    return expenses.filter(
+      e => e.category === 'Lend Money' && e.lendStatus !== 'Returned'
+    );
+  }, [expenses]);
+
+  const overdueLendCount = useMemo(() => {
+    return pendingLends.filter(e => e.returnDate && e.returnDate < todayStr).length;
+  }, [pendingLends, todayStr]);
+
+  const totalPendingLendAmount = useMemo(() => {
+    return pendingLends.reduce((sum, e) => sum + (e.amount || 0), 0);
+  }, [pendingLends]);
 
   // Filtered expenses list
   const filteredExpenses = useMemo(() => {
@@ -419,8 +511,9 @@ export const Expenses: React.FC = () => {
         const matchesNotes = (exp.notes || '').toLowerCase().includes(q);
         const matchesSubcat = (exp.healthSubCategory || '').toLowerCase().includes(q);
         const matchesTag = (exp.tag || '').toLowerCase().includes(q);
+        const matchesBorrower = (exp.lentTo || '').toLowerCase().includes(q);
         const matchesReceiptText = exp.receipts?.some(r => (r.ocrText || '').toLowerCase().includes(q));
-        return matchesCategory || matchesNotes || matchesSubcat || matchesTag || matchesReceiptText;
+        return matchesCategory || matchesNotes || matchesSubcat || matchesTag || matchesBorrower || matchesReceiptText;
       }
       return true;
     });
@@ -528,6 +621,32 @@ export const Expenses: React.FC = () => {
         </span>
       </div>
 
+      {/* Pending Lend Money Summary Strip */}
+      {pendingLends.length > 0 && (
+        <div className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+            <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>{pendingLends.length}</strong> Lend Money {pendingLends.length === 1 ? 'entry' : 'entries'} pending return ({formatCurrency(totalPendingLendAmount)})
+              {overdueLendCount > 0 && (
+                <span className="ml-1.5 px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 font-bold text-[10px]">
+                  {overdueLendCount} Overdue
+                </span>
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedCategoryFilter(prev => (prev === 'Lend Money' ? 'ALL' : 'Lend Money'))
+            }
+            className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-100/60 transition"
+          >
+            {selectedCategoryFilter === 'Lend Money' ? 'Show All Categories' : 'View Lend Money'}
+          </button>
+        </div>
+      )}
+
       {/* Optional Monthly / Yearly Budget Status */}
       <BudgetSummaryCard
         expenses={expenses || []}
@@ -560,10 +679,33 @@ export const Expenses: React.FC = () => {
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       item.isHealth
                         ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                        : item.category === 'Lend Money'
+                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                         : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
                     }`}>
                       {item.category}
                     </span>
+                    {item.category === 'Lend Money' && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          item.lendStatus === 'Returned'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : item.returnDate && item.returnDate < todayStr
+                            ? 'bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                            : item.returnDate === todayStr
+                            ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                            : 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                        }`}
+                      >
+                        {item.lendStatus === 'Returned'
+                          ? `Returned${item.returnedDate ? ` • ${formatDate(item.returnedDate)}` : ''}`
+                          : item.returnDate && item.returnDate < todayStr
+                          ? 'Overdue Return'
+                          : item.returnDate === todayStr
+                          ? 'Due Today'
+                          : 'Pending Return'}
+                      </span>
+                    )}
                     {item.tag && (
                       <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
                         <User className="w-3 h-3 text-violet-500" />
@@ -576,23 +718,56 @@ export const Expenses: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       {formatDate(item.date)}
                     </span>
                     <span>•</span>
                     <span className="font-medium">{item.paymentMode}</span>
+                    {item.category === 'Lend Money' && item.lentTo && (
+                      <>
+                        <span>•</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          Lent to: {item.lentTo}
+                        </span>
+                      </>
+                    )}
+                    {item.category === 'Lend Money' && item.returnDate && (
+                      <>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300">
+                          <Clock className="w-3 h-3" />
+                          Return by {formatDate(item.returnDate)}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
-                  title="Delete entry"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {item.category === 'Lend Money' && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleLendStatus(item)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                        item.lendStatus === 'Returned'
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
+                          : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                      }`}
+                    >
+                      {item.lendStatus === 'Returned' ? 'Mark Pending' : 'Mark Returned'}
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                    title="Delete entry"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {item.notes && (
@@ -814,6 +989,56 @@ export const Expenses: React.FC = () => {
                       <option key={sc} value={sc}>{sc}</option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {/* Lend Money Details & Return Date Notification */}
+              {category === 'Lend Money' && (
+                <div className="space-y-3 p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    <HandCoins className="w-4 h-4" /> Lend Money & Return Date
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                        Lent To (Borrower) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Rahul, Friend Name"
+                        value={lentTo}
+                        onChange={e => setLentTo(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                        Expected Return Date *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        min={date}
+                        value={returnDate}
+                        onChange={e => setReturnDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200 cursor-pointer pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={notifyOnReturn}
+                      onChange={e => setNotifyOnReturn(e.target.checked)}
+                      className="w-4 h-4 accent-amber-600 rounded"
+                    />
+                    <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>Notify me on return date to follow up</span>
+                  </label>
                 </div>
               )}
 

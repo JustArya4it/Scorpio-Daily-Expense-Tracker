@@ -10,7 +10,10 @@ export type ExpenseCategory =
   | 'Utilities'
   | 'Education'
   | 'Personal Care'
+  | 'Lend Money'
   | 'Other';
+
+export type LendStatus = 'Pending' | 'Returned';
 
 export type HealthSubCategory = 'Doctor Consultation' | 'Pharmacy & Medicines' | 'Lab Tests' | 'Hospitalization' | 'Equipment' | 'Other';
 
@@ -33,6 +36,11 @@ export interface ExpenseRecord {
   paymentMode: PaymentMode;
   tag?: string;
   notes?: string;
+  lentTo?: string;
+  returnDate?: string; // YYYY-MM-DD
+  lendStatus?: LendStatus;
+  returnedDate?: string; // YYYY-MM-DD
+  notifyOnReturn?: boolean;
   receipts: ReceiptAttachment[];
   createdAt: string;
   updatedAt: string;
@@ -233,6 +241,6 @@ export interface SyncNotification {
   stats: ImportStats;
   recentExpenses?: ExpenseRecord[];
   timestamp: string;
-  kind?: 'sync' | 'permission_request';
+  kind?: 'sync' | 'permission_request' | 'lend_reminder';
   actionRoute?: string;
 }

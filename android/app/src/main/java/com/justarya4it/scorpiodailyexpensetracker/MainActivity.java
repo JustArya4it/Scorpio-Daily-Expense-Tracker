@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScorpioBiometricPlugin.class);
         registerPlugin(ScorpioUpiPlugin.class);
+        registerPlugin(ScorpioNotificationPlugin.class);
         super.onCreate(savedInstanceState);
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

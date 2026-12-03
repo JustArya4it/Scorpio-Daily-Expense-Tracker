@@ -14,7 +14,8 @@ import {
   ArrowUpRight,
   FolderArchive,
   CheckCircle2,
-  Users
+  Users,
+  HandCoins
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -97,6 +98,15 @@ export const Dashboard: React.FC = () => {
       .sort((a, b) => a.maturityDate.localeCompare(b.maturityDate))
       .slice(0, 3);
   }, [deposits, today]);
+
+  // Pending Lend Money Returns
+  const pendingLends = useMemo(() => {
+    if (!expenses) return [];
+    return expenses
+      .filter(e => e.category === 'Lend Money' && e.lendStatus !== 'Returned')
+      .sort((a, b) => (a.returnDate || '9999-12-31').localeCompare(b.returnDate || '9999-12-31'))
+      .slice(0, 5);
+  }, [expenses]);
 
   return (
     <div className="space-y-6">
@@ -247,6 +257,62 @@ export const Dashboard: React.FC = () => {
         activePeriodFilter={period}
         onEditBudget={handleOpenBudget}
       />
+
+      {/* Pending Lend Money Return Reminders */}
+      {pendingLends.length > 0 && (
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <HandCoins className="w-4 h-4 text-amber-500" />
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
+                Lent Money Return Reminders
+              </h3>
+            </div>
+            <Link to="/expenses" className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-0.5">
+              Manage in Expenses <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingLends.map(lend => {
+              const isOverdue = Boolean(lend.returnDate && lend.returnDate < today);
+              const isDueToday = lend.returnDate === today;
+              return (
+                <div
+                  key={lend.id || lend.createdAt}
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                        {lend.lentTo || 'Borrower'}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          isOverdue
+                            ? 'bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300'
+                            : isDueToday
+                            ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                            : 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300'
+                        }`}
+                      >
+                        {isOverdue ? 'Overdue' : isDueToday ? 'Due Today' : 'Pending Return'}
+                      </span>
+                    </div>
+                    <p className={`text-xs mt-0.5 flex items-center gap-1 ${isOverdue ? 'text-red-500 font-semibold' : 'text-slate-500'}`}>
+                      {isOverdue && <AlertTriangle className="w-3 h-3" />}
+                      {lend.returnDate ? `Return by ${formatDate(lend.returnDate)}` : 'No return date set'}
+                    </p>
+                  </div>
+                  <p className="font-bold text-sm text-amber-600 dark:text-amber-400 tabular-nums">
+                    {formatCurrency(lend.amount)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Grid: Upcoming Dues & Recent Expenses */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
