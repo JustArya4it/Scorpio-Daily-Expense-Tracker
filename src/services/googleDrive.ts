@@ -23,6 +23,21 @@ const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
 const FAMILY_REQUEST_FILE_NAME = 'scorpio_permission_requests.json';
 const FAMILY_MESSAGES_FILE_NAME = 'scorpio_family_messages.json';
 
+interface DriveOwner {
+  emailAddress?: string;
+  photoLink?: string;
+  displayName?: string;
+}
+
+function normalizeDrivePhotoLink(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+  if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) return trimmed;
+  return undefined;
+}
+
 interface DriveFile {
   id: string;
   name: string;
@@ -277,7 +292,8 @@ export async function publishFamilySummaryToDrive(
   accessToken: string,
   expenses: ExpenseRecord[],
   budgetConfig: BudgetConfig | null,
-  grantedShares: GrantedFamilyShare[]
+  grantedShares: GrantedFamilyShare[],
+  ownerPicture?: string
 ): Promise<{
   fileId: string;
   summary: FamilySummaryData;
@@ -291,7 +307,8 @@ export async function publishFamilySummaryToDrive(
     ownerName,
     expenses,
     budgetConfig,
-    grantedShares
+    grantedShares,
+    ownerPicture
   );
 
   const fileId = await uploadFileContent(
@@ -420,7 +437,7 @@ export async function fetchSharedFamilySummariesFromDrive(
   unmatchedSharedFiles: FamilySummaryData[];
 }> {
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_SUMMARY_FILE_NAME}' and trashed = false`);
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime,owners(emailAddress,photoLink,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -444,10 +461,10 @@ export async function fetchSharedFamilySummariesFromDrive(
   }
 
   const listData = await listRes.json();
-  const files: { id: string; name: string; modifiedTime?: string }[] = listData.files || [];
+  const files: { id: string; name: string; modifiedTime?: string; owners?: DriveOwner[] }[] = listData.files || [];
 
   const normalizedViewer = viewerEmail.toLowerCase().trim();
-  const summaryByOwner = new Map<string, { fileId: string; summary: FamilySummaryData }>();
+  const summaryByOwner = new Map<string, { fileId: string; summary: FamilySummaryData; ownerPicture?: string }>();
 
   for (const file of files) {
     try {
@@ -464,9 +481,16 @@ export async function fetchSharedFamilySummariesFromDrive(
         continue;
       }
 
+      const driveOwnerPhoto = normalizeDrivePhotoLink(file.owners?.[0]?.photoLink);
+      const resolvedPicture = normalizeDrivePhotoLink(summary.ownerPicture) || driveOwnerPhoto;
+      const hydratedSummary: FamilySummaryData = resolvedPicture
+        ? { ...summary, ownerPicture: resolvedPicture }
+        : summary;
+
       summaryByOwner.set(summary.ownerEmail.toLowerCase().trim(), {
         fileId: file.id,
-        summary
+        summary: hydratedSummary,
+        ownerPicture: resolvedPicture
       });
     } catch (err) {
       console.warn('Failed reading shared summary file:', file.id, err);
@@ -486,6 +510,7 @@ export async function fetchSharedFamilySummariesFromDrive(
       matchedOwners.add(key);
       return {
         ...conn,
+        picture: match.ownerPicture || conn.picture,
         status: 'active' as const,
         source: 'drive' as const,
         driveFileId: match.fileId,
@@ -533,15 +558,18 @@ export async function publishFamilyPermissionRequestsToDrive(
   requesterEmail: string,
   requesterName: string,
   accessToken: string,
-  pendingConnections: FamilyMemberConnection[]
+  pendingConnections: FamilyMemberConnection[],
+  requesterPicture?: string
 ): Promise<string> {
   const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
   const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_REQUEST_FILE_NAME);
+  const cleanPhoto = normalizeDrivePhotoLink(requesterPicture);
 
   const payload = {
     version: '1.0',
     requesterEmail: requesterEmail.toLowerCase().trim(),
     requesterName: requesterName || requesterEmail,
+    ...(cleanPhoto ? { requesterPicture: cleanPhoto } : {}),
     updatedAt: new Date().toISOString(),
     requests: pendingConnections
       .filter(c => c.status === 'pending')
@@ -549,6 +577,7 @@ export async function publishFamilyPermissionRequestsToDrive(
         id: c.id,
         requesterEmail: requesterEmail.toLowerCase().trim(),
         requesterName: requesterName || requesterEmail,
+        ...(cleanPhoto ? { requesterPicture: cleanPhoto } : {}),
         targetEmail: c.email.toLowerCase().trim(),
         relationship: c.relationship,
         requestedAt: c.addedAt
@@ -638,7 +667,7 @@ export async function fetchIncomingPermissionRequestsFromDrive(
   options?: { throwOnAuthError?: boolean }
 ): Promise<FamilyPermissionRequest[]> {
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_REQUEST_FILE_NAME}' and trashed = false`);
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,owners(emailAddress,photoLink,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -666,7 +695,7 @@ export async function fetchIncomingPermissionRequestsFromDrive(
   }
 
   const listData = await listRes.json();
-  const files: { id: string }[] = listData.files || [];
+  const files: { id: string; owners?: DriveOwner[] }[] = listData.files || [];
   const normalizedMe = myEmail.toLowerCase().trim();
   const incoming: FamilyPermissionRequest[] = [];
 
@@ -678,10 +707,17 @@ export async function fetchIncomingPermissionRequestsFromDrive(
       );
       if (!res.ok) continue;
       const data = await res.json();
+      const driveOwnerPhoto = normalizeDrivePhotoLink(file.owners?.[0]?.photoLink);
+      const topPhoto = normalizeDrivePhotoLink(data?.requesterPicture) || driveOwnerPhoto;
       const reqs: FamilyPermissionRequest[] = data?.requests || [];
       for (const req of reqs) {
         if (req.targetEmail?.toLowerCase().trim() === normalizedMe) {
-          incoming.push({ ...req, source: 'drive', driveFileId: file.id });
+          incoming.push({
+            ...req,
+            requesterPicture: normalizeDrivePhotoLink(req.requesterPicture) || topPhoto,
+            source: 'drive',
+            driveFileId: file.id
+          });
         }
       }
     } catch {}
@@ -698,21 +734,26 @@ export async function publishFamilyMessagesToDrive(
   senderEmail: string,
   senderName: string,
   accessToken: string,
-  sentMessages: FamilyMessage[]
+  sentMessages: FamilyMessage[],
+  senderPicture?: string
 ): Promise<string> {
   const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
   const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_MESSAGES_FILE_NAME);
 
   const normalizedSender = senderEmail.toLowerCase().trim();
+  const cleanPhoto = normalizeDrivePhotoLink(senderPicture);
   const outbound = sentMessages
     .filter(m => m.senderEmail?.toLowerCase().trim() === normalizedSender)
-    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt))
+    // Keep per-message payloads light by storing avatar once at top-level senderPicture
+    .map(({ senderPicture: _sp, ...rest }) => rest);
   const compactOutbound = outbound.length > 250 ? outbound.slice(outbound.length - 250) : outbound;
 
   const payload = {
     version: '1.0',
     senderEmail: normalizedSender,
     senderName: senderName || normalizedSender,
+    ...(cleanPhoto ? { senderPicture: cleanPhoto } : {}),
     updatedAt: new Date().toISOString(),
     messages: compactOutbound
   };
@@ -805,7 +846,7 @@ export async function fetchFamilyMessagesFromDrive(
   options?: { throwOnAuthError?: boolean }
 ): Promise<FamilyMessage[]> {
   const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_MESSAGES_FILE_NAME}' and trashed = false`);
-  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,owners(emailAddress,photoLink,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -833,7 +874,7 @@ export async function fetchFamilyMessagesFromDrive(
   }
 
   const listData = await listRes.json();
-  const files: { id: string }[] = listData.files || [];
+  const files: { id: string; owners?: DriveOwner[] }[] = listData.files || [];
   const normalizedMe = myEmail.toLowerCase().trim();
   const collected: FamilyMessage[] = [];
 
@@ -845,6 +886,8 @@ export async function fetchFamilyMessagesFromDrive(
       );
       if (!res.ok) continue;
       const data = await res.json();
+      const driveOwnerPhoto = normalizeDrivePhotoLink(file.owners?.[0]?.photoLink);
+      const topPhoto = normalizeDrivePhotoLink(data?.senderPicture) || driveOwnerPhoto;
       const msgs: FamilyMessage[] = Array.isArray(data?.messages) ? data.messages : [];
       for (const m of msgs) {
         if (
@@ -855,7 +898,11 @@ export async function fetchFamilyMessagesFromDrive(
           m.sentAt &&
           m.recipientEmail?.toLowerCase().trim() === normalizedMe
         ) {
-          collected.push({ ...m, source: 'drive' });
+          collected.push({
+            ...m,
+            senderPicture: normalizeDrivePhotoLink(m.senderPicture) || topPhoto,
+            source: 'drive'
+          });
         }
       }
     } catch {}

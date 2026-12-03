@@ -157,3 +157,75 @@ export function getThreadMessages(
     })
     .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
 }
+
+function getAvatarMapStorageKey(userEmail: string = 'guest'): string {
+  return `scorpio_family_avatars_${sanitizeEmailKey(userEmail)}`;
+}
+
+export function loadFamilyAvatars(userEmail: string = 'guest'): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(getAvatarMapStorageKey(userEmail));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveFamilyAvatars(userEmail: string = 'guest', map: Record<string, string>): void {
+  try {
+    localStorage.setItem(getAvatarMapStorageKey(userEmail), JSON.stringify(map));
+  } catch {}
+}
+
+export function isValidPhotoUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^(https?:\/\/|data:image\/|blob:)/i.test(value.trim());
+}
+
+/**
+ * Generates an encrypted-parameter peer-to-peer VDO.Ninja video call URL requiring no signup or login.
+ */
+export function buildFamilyVideoRoom(
+  senderEmail: string,
+  peerEmail: string,
+  senderName: string
+): { roomUrl: string; roomId: string } {
+  const pair = [normalizeEmail(senderEmail), normalizeEmail(peerEmail)].sort().join('|');
+  let hash = 0;
+  for (let i = 0; i < pair.length; i++) {
+    hash = ((hash << 5) - hash + pair.charCodeAt(i)) | 0;
+  }
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const pass = Math.random().toString(36).slice(2, 10);
+  const roomId = `scorpio_${Math.abs(hash).toString(36)}_${suffix}`;
+  const label = encodeURIComponent((senderName || senderEmail || 'Scorpio').trim().slice(0, 32));
+  const roomUrl = `https://vdo.ninja/?room=${roomId}&password=${pass}&label=${label}`;
+  return { roomUrl, roomId };
+}
+
+/**
+ * Customizes a shared VDO.Ninja room URL with the joining participant's display name.
+ */
+export function buildVideoCallJoinUrl(roomUrl: string, myName: string): string {
+  try {
+    const url = new URL(roomUrl);
+    if (url.hostname.includes('vdo.ninja') && myName.trim()) {
+      url.searchParams.set('label', myName.trim().slice(0, 32));
+    }
+    return url.toString();
+  } catch {
+    return roomUrl;
+  }
+}
+
+export function openExternalVideoCall(url: string): void {
+  try {
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = url;
+    }
+  } catch {
+    window.location.href = url;
+  }
+}

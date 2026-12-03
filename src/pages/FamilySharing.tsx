@@ -18,11 +18,13 @@ import {
   AlertOctagon,
   Upload,
   FileCheck2,
-  MessageCircle
+  MessageCircle,
+  Video
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
 import { FamilyChatModal } from '../components/common/FamilyChatModal';
+import { UserAvatar } from '../components/common/UserAvatar';
 import { getThreadMessages, normalizeEmail } from '../utils/familyMessages';
 import type {
   FamilyMemberConnection,
@@ -61,6 +63,7 @@ export const FamilySharing: React.FC = () => {
     denyPermissionRequest,
     checkIncomingPermissionRequests,
     familyMessages,
+    familyAvatars,
     unreadFamilyMessagesByEmail,
     totalUnreadFamilyMessages,
     refreshFamilyMessages
@@ -69,7 +72,9 @@ export const FamilySharing: React.FC = () => {
   const [chatPeer, setChatPeer] = useState<{
     email: string;
     name: string;
+    picture?: string;
     relationship?: FamilyRelationship;
+    initialShowVideoMenu?: boolean;
   } | null>(null);
 
   const [reqIncludeBudgetMap, setReqIncludeBudgetMap] = useState<Record<string, boolean>>({});
@@ -112,9 +117,10 @@ export const FamilySharing: React.FC = () => {
       user.name,
       expenses,
       budgetConfig,
-      familyConfig.grantedShares
+      familyConfig.grantedShares,
+      user.picture
     );
-  }, [user.email, user.name, expenses, budgetConfig, familyConfig.grantedShares]);
+  }, [user.email, user.name, user.picture, expenses, budgetConfig, familyConfig.grantedShares]);
 
   const unreadSenders = useMemo(() => {
     const entries = Object.entries(unreadFamilyMessagesByEmail).filter(([, count]) => count > 0);
@@ -127,11 +133,12 @@ export const FamilySharing: React.FC = () => {
         email,
         count,
         name: conn?.name || share?.viewerName || latest?.senderName || email.split('@')[0],
+        picture: familyAvatars[email] || conn?.picture || conn?.summary?.ownerPicture || share?.viewerPicture || latest?.senderPicture,
         relationship: conn?.relationship || share?.relationship,
         latestText: latest?.text || ''
       };
     });
-  }, [unreadFamilyMessagesByEmail, familyConfig.connections, familyConfig.grantedShares, familyMessages, user.email]);
+  }, [unreadFamilyMessagesByEmail, familyConfig.connections, familyConfig.grantedShares, familyMessages, familyAvatars, user.email]);
 
   const handleCopyText = async (text: string, id: string) => {
     try {
@@ -157,7 +164,8 @@ export const FamilySharing: React.FC = () => {
         user.email,
         user.name,
         tokenToUse,
-        connectionsToPublish
+        connectionsToPublish,
+        user.picture
       );
     } catch (err: any) {
       const msg = err?.message || '';
@@ -168,7 +176,8 @@ export const FamilySharing: React.FC = () => {
             user.email,
             user.name,
             freshToken,
-            connectionsToPublish
+            connectionsToPublish,
+            user.picture
           );
         }
       }
@@ -214,6 +223,7 @@ export const FamilySharing: React.FC = () => {
       id: newConn.id,
       requesterEmail: user.email,
       requesterName: user.name,
+      requesterPicture: user.picture,
       targetEmail: email,
       relationship: newMemberRel,
       requestedAt: nowIso
@@ -658,7 +668,8 @@ export const FamilySharing: React.FC = () => {
           accessToken,
           expenses,
           budgetConfig,
-          nextShares
+          nextShares,
+          user.picture
         );
         updateFamilyConfig({
           ...familyConfig,
@@ -723,7 +734,8 @@ export const FamilySharing: React.FC = () => {
           accessToken,
           expenses,
           budgetConfig,
-          nextShares
+          nextShares,
+          user.picture
         );
         updateFamilyConfig({
           ...familyConfig,
@@ -847,18 +859,26 @@ export const FamilySharing: React.FC = () => {
                 key={sender.email}
                 className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-3"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
-                      {sender.name}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold tabular-nums">
-                      {sender.count}
-                    </span>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <UserAvatar
+                    src={sender.picture}
+                    name={sender.name}
+                    sizeClass="w-9 h-9"
+                    textSizeClass="text-xs"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                        {sender.name}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold tabular-nums">
+                        {sender.count}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                      {sender.latestText}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
-                    {sender.latestText}
-                  </p>
                 </div>
 
                 <button
@@ -867,6 +887,7 @@ export const FamilySharing: React.FC = () => {
                     setChatPeer({
                       email: sender.email,
                       name: sender.name,
+                      picture: sender.picture,
                       relationship: sender.relationship
                     })
                   }
@@ -908,9 +929,12 @@ export const FamilySharing: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center text-sm shrink-0">
-                        {(req.requesterName || req.requesterEmail).charAt(0).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        src={req.requesterPicture || familyAvatars[normalizeEmail(req.requesterEmail)]}
+                        name={req.requesterName || req.requesterEmail}
+                        sizeClass="w-10 h-10"
+                        textSizeClass="text-sm"
+                      />
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
@@ -1091,6 +1115,10 @@ export const FamilySharing: React.FC = () => {
                 const threadMsgs = getThreadMessages(familyMessages, user.email, conn.email);
                 const latestMsg = threadMsgs[threadMsgs.length - 1];
                 const unreadCount = unreadFamilyMessagesByEmail[normalizeEmail(conn.email)] || 0;
+                const connPicture =
+                  familyAvatars[normalizeEmail(conn.email)] ||
+                  conn.picture ||
+                  conn.summary?.ownerPicture;
                 const budgetLimit =
                   summary?.includeBudgetStatus
                     ? activeView === 'year'
@@ -1109,9 +1137,12 @@ export const FamilySharing: React.FC = () => {
                     {/* Header Row */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-black flex items-center justify-center text-sm shrink-0">
-                          {conn.name.charAt(0).toUpperCase()}
-                        </div>
+                        <UserAvatar
+                          src={connPicture}
+                          name={conn.name}
+                          sizeClass="w-10 h-10"
+                          textSizeClass="text-sm"
+                        />
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
@@ -1168,6 +1199,25 @@ export const FamilySharing: React.FC = () => {
                             setChatPeer({
                               email: conn.email,
                               name: conn.name,
+                              picture: connPicture,
+                              relationship: conn.relationship,
+                              initialShowVideoMenu: true
+                            })
+                          }
+                          className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition"
+                          title={`Video Call ${conn.name}`}
+                          aria-label={`Video Call ${conn.name}`}
+                        >
+                          <Video className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChatPeer({
+                              email: conn.email,
+                              name: conn.name,
+                              picture: connPicture,
                               relationship: conn.relationship
                             })
                           }
@@ -1521,40 +1571,50 @@ export const FamilySharing: React.FC = () => {
                 const shareThread = getThreadMessages(familyMessages, user.email, share.viewerEmail);
                 const shareLatest = shareThread[shareThread.length - 1];
                 const shareDisplayName = share.viewerName || share.viewerEmail.split('@')[0];
+                const sharePicture =
+                  familyAvatars[normalizeEmail(share.viewerEmail)] || share.viewerPicture;
 
                 return (
                 <div
                   key={share.id}
                   className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                        {share.viewerName || share.viewerEmail}
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                        {share.relationship}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                        Agreed
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500">{share.viewerEmail}</p>
-                    <p className="text-[11px] text-slate-400 tabular-nums">
-                      Agreed on {formatDate(share.agreedAt)} •{' '}
-                      {share.includeBudgetStatus ? 'Includes budget status' : 'Totals only'}
-                    </p>
-                    {shareLatest && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 truncate max-w-md flex items-center gap-1 pt-0.5">
-                        <MessageCircle className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          {normalizeEmail(shareLatest.senderEmail) === normalizeEmail(user.email)
-                            ? `You: ${shareLatest.text}`
-                            : `${shareDisplayName}: ${shareLatest.text}`}
+                  <div className="flex items-start gap-3 min-w-0">
+                    <UserAvatar
+                      src={sharePicture}
+                      name={shareDisplayName}
+                      sizeClass="w-10 h-10"
+                      textSizeClass="text-sm"
+                    />
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                          {share.viewerName || share.viewerEmail}
                         </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {share.relationship}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                          Agreed
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">{share.viewerEmail}</p>
+                      <p className="text-[11px] text-slate-400 tabular-nums">
+                        Agreed on {formatDate(share.agreedAt)} •{' '}
+                        {share.includeBudgetStatus ? 'Includes budget status' : 'Totals only'}
                       </p>
-                    )}
+                      {shareLatest && (
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400 truncate max-w-md flex items-center gap-1 pt-0.5">
+                          <MessageCircle className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            {normalizeEmail(shareLatest.senderEmail) === normalizeEmail(user.email)
+                              ? `You: ${shareLatest.text}`
+                              : `${shareDisplayName}: ${shareLatest.text}`}
+                          </span>
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1564,6 +1624,25 @@ export const FamilySharing: React.FC = () => {
                         setChatPeer({
                           email: share.viewerEmail,
                           name: shareDisplayName,
+                          picture: sharePicture,
+                          relationship: share.relationship,
+                          initialShowVideoMenu: true
+                        })
+                      }
+                      className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1 transition"
+                      title={`Video Call ${shareDisplayName}`}
+                      aria-label={`Video Call ${shareDisplayName}`}
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatPeer({
+                          email: share.viewerEmail,
+                          name: shareDisplayName,
+                          picture: sharePicture,
                           relationship: share.relationship
                         })
                       }
@@ -1910,7 +1989,9 @@ export const FamilySharing: React.FC = () => {
         <FamilyChatModal
           peerEmail={chatPeer.email}
           peerName={chatPeer.name}
+          peerPicture={chatPeer.picture}
           relationship={chatPeer.relationship}
+          initialShowVideoMenu={chatPeer.initialShowVideoMenu}
           onClose={() => setChatPeer(null)}
         />
       )}

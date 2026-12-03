@@ -61,7 +61,8 @@ export function buildPrivacySafeFamilySummary(
   ownerName: string,
   expenses: ExpenseRecord[],
   budgetConfig: BudgetConfig | null,
-  grantedShares: GrantedFamilyShare[]
+  grantedShares: GrantedFamilyShare[],
+  ownerPicture?: string
 ): FamilySummaryData {
   const today = getTodayDateString();
   const currentMonthKey = today.slice(0, 7);
@@ -117,6 +118,7 @@ export function buildPrivacySafeFamilySummary(
     version: '1.0',
     ownerEmail: ownerEmail.toLowerCase().trim(),
     ownerName: ownerName || ownerEmail,
+    ...(ownerPicture ? { ownerPicture } : {}),
     authorizedEmails,
     agreed: activeShares.length > 0,
     agreedAt: earliestAgreed,
@@ -146,7 +148,12 @@ export function buildPrivacySafeFamilySummary(
 const CODE_PREFIX = 'SCORPIO-FAM1:';
 
 export function encodeFamilyShareCode(summary: FamilySummaryData): string {
-  const json = JSON.stringify(summary);
+  // Keep copied Share Codes lightweight by omitting large base64 data: avatars
+  const compactSummary: FamilySummaryData =
+    summary.ownerPicture && summary.ownerPicture.startsWith('data:')
+      ? { ...summary, ownerPicture: undefined }
+      : summary;
+  const json = JSON.stringify(compactSummary);
   const bytes = new TextEncoder().encode(json);
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {

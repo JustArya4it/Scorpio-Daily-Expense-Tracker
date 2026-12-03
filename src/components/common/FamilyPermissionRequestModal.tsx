@@ -3,11 +3,14 @@ import { ShieldCheck, CheckCircle2, XCircle, X, LogIn } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useDatabase } from '../../context/DatabaseContext';
 import { formatDate } from '../../utils/formatters';
+import { UserAvatar } from './UserAvatar';
+import { normalizeEmail } from '../../utils/familyMessages';
 
 export const FamilyPermissionRequestModal: React.FC = () => {
   const { user, loginWithGoogle } = useAuth();
   const {
     incomingPermissionRequest,
+    familyAvatars,
     hidePermissionPopupForSession,
     denyPermissionRequest,
     approvePermissionRequest
@@ -77,9 +80,12 @@ export const FamilyPermissionRequestModal: React.FC = () => {
         {/* Approval Form Body */}
         <div className="p-5 space-y-4">
           <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-            <div className="w-11 h-11 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center text-base shrink-0">
-              {(req.requesterName || req.requesterEmail).charAt(0).toUpperCase()}
-            </div>
+            <UserAvatar
+              src={req.requesterPicture || familyAvatars[normalizeEmail(req.requesterEmail)]}
+              name={req.requesterName || req.requesterEmail}
+              sizeClass="w-11 h-11"
+              textSizeClass="text-base"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">

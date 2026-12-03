@@ -150,6 +150,7 @@ export interface FamilySummaryData {
   version: string;
   ownerEmail: string;
   ownerName: string;
+  ownerPicture?: string;
   authorizedEmails: string[];
   agreed: boolean;
   agreedAt: string;
@@ -175,6 +176,7 @@ export interface FamilyMemberConnection {
   id: string;
   email: string;
   name: string;
+  picture?: string;
   relationship: FamilyRelationship;
   status: 'pending' | 'active' | 'revoked';
   source?: 'drive' | 'code' | 'local';
@@ -188,6 +190,7 @@ export interface GrantedFamilyShare {
   id: string;
   viewerEmail: string;
   viewerName?: string;
+  viewerPicture?: string;
   relationship: FamilyRelationship;
   agreed: boolean;
   agreedAt: string;
@@ -199,6 +202,7 @@ export interface FamilyPermissionRequest {
   id: string;
   requesterEmail: string;
   requesterName: string;
+  requesterPicture?: string;
   targetEmail: string;
   relationship: FamilyRelationship;
   requestedAt: string;
@@ -219,11 +223,14 @@ export interface FamilyMessage {
   id: string;
   senderEmail: string;
   senderName: string;
+  senderPicture?: string;
   recipientEmail: string;
   recipientName?: string;
   text: string;
   sentAt: string; // ISO timestamp
   source?: 'drive' | 'local';
+  callRoomUrl?: string;
+  callProvider?: 'vdo' | 'meet';
 }
 
 export interface ExportDataPayload {

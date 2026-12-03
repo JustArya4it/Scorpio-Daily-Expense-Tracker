@@ -21,12 +21,15 @@ import {
 } from '../utils/familySharing';
 import {
   computeUnreadByEmail,
+  isValidPhotoUrl,
+  loadFamilyAvatars,
   loadFamilyMessages,
   loadLocalIncomingFamilyMessages,
   loadMessageReadMap,
   mergeFamilyMessages,
   normalizeEmail,
   pushLocalFamilyMessage,
+  saveFamilyAvatars,
   saveFamilyMessages,
   saveMessageReadMap
 } from '../utils/familyMessages';
@@ -93,12 +96,14 @@ interface DatabaseContextType {
   approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
   checkIncomingPermissionRequests: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyPermissionRequest[]>;
   familyMessages: FamilyMessage[];
+  familyAvatars: Record<string, string>;
   unreadFamilyMessagesByEmail: Record<string, number>;
   totalUnreadFamilyMessages: number;
   sendFamilyMessage: (
     recipientEmail: string,
     recipientName: string,
-    text: string
+    text: string,
+    options?: { callRoomUrl?: string; callProvider?: 'vdo' | 'meet' }
   ) => Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }>;
   refreshFamilyMessages: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyMessage[]>;
   markFamilyThreadRead: (peerEmail: string) => void;
@@ -139,6 +144,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [isPopupHidden, setIsPopupHidden] = useState(false);
   const notifiedRequestIdsRef = useRef<Set<string>>(new Set());
   const [familyMessages, setFamilyMessages] = useState<FamilyMessage[]>(() => loadFamilyMessages(user.email));
+  const [familyAvatars, setFamilyAvatars] = useState<Record<string, string>>(() => loadFamilyAvatars(user.email));
   const [messageReadMap, setMessageReadMap] = useState<Record<string, string>>(() => loadMessageReadMap(user.email));
   const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
   const [pendingSharedChoice, setPendingSharedChoice] = useState<SharedExpenseDraft | null>(null);
@@ -339,6 +345,20 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       const actionable = filterActionableRequests(candidates, cfg);
+      const reqAvatars: Record<string, string> = {};
+      for (const req of actionable) {
+        const em = normalizeEmail(req.requesterEmail);
+        if (em && isValidPhotoUrl(req.requesterPicture)) {
+          reqAvatars[em] = req.requesterPicture.trim();
+        }
+      }
+      if (Object.keys(reqAvatars).length > 0) {
+        setFamilyAvatars(prev => {
+          const next = { ...prev, ...reqAvatars };
+          saveFamilyAvatars(user.email, next);
+          return next;
+        });
+      }
       setIncomingRequests(actionable);
       if (actionable.length > 0) {
         setIsPopupHidden(false);
@@ -424,6 +444,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         id: `${Date.now()}`,
         viewerEmail,
         viewerName: req.requesterName,
+        viewerPicture: req.requesterPicture,
         relationship: req.relationship || 'Family',
         agreed: true,
         agreedAt: new Date().toISOString(),
@@ -445,7 +466,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           accessToken,
           expenses,
           budgetCfg,
-          nextShares
+          nextShares,
+          user.picture
         );
         summaryFileId = res.fileId;
         finalShares = res.updatedShares;
@@ -456,7 +478,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         user.name,
         expenses,
         budgetCfg,
-        finalShares
+        finalShares,
+        user.picture
       );
       pushLocalConsentConfirmation(viewerEmail, summary);
       removeLocalPermissionRequest(user.email, viewerEmail);
@@ -472,7 +495,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIncomingRequests(prev => prev.filter(r => r.requesterEmail.toLowerCase() !== viewerEmail));
       clearUrlRequestToken();
     },
-    [user.email, user.name, user.isGuest, accessToken, db]
+    [user.email, user.name, user.picture, user.isGuest, accessToken, db]
   );
 
   const incomingPermissionRequest = !isPopupHidden && incomingRequests.length > 0 ? incomingRequests[0] : null;
@@ -523,26 +546,52 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         user.email
       );
 
+      // Collect discovered profile pictures per member email
+      const discoveredAvatars: Record<string, string> = {};
+      if (normalizedMe && isValidPhotoUrl(user.picture)) {
+        discoveredAvatars[normalizedMe] = user.picture.trim();
+      }
+      for (const m of merged) {
+        const sEmail = normalizeEmail(m.senderEmail);
+        if (sEmail && isValidPhotoUrl(m.senderPicture)) {
+          discoveredAvatars[sEmail] = m.senderPicture.trim();
+        }
+      }
+      if (Object.keys(discoveredAvatars).length > 0) {
+        setFamilyAvatars(prev => {
+          const next = { ...prev, ...discoveredAvatars };
+          saveFamilyAvatars(user.email, next);
+          return next;
+        });
+      }
+
       // Flush any locally queued outgoing messages once Drive is online
-      let finalMessages = merged;
+      let cleanedMessages = merged;
       if (!user.isGuest && tokenToUse && navigator.onLine) {
         const pendingOutbox = merged.filter(
           m => normalizeEmail(m.senderEmail) === normalizedMe && m.source !== 'drive'
         );
         if (pendingOutbox.length > 0) {
           try {
-            await publishFamilyMessagesToDrive(user.email, user.name, tokenToUse, merged);
-            finalMessages = merged.map(m =>
+            await publishFamilyMessagesToDrive(user.email, user.name, tokenToUse, merged, user.picture);
+            cleanedMessages = merged.map(m =>
               normalizeEmail(m.senderEmail) === normalizedMe ? { ...m, source: 'drive' as const } : m
             );
           } catch {}
         }
       }
 
-      if (finalMessages.length !== existing.length || finalMessages !== merged || newlyAddedIncoming.length > 0) {
-        saveFamilyMessages(user.email, finalMessages);
+      // Strip redundant data:image blobs inside stored messages now that familyAvatars caches them
+      const compactForStorage = cleanedMessages.map(m =>
+        m.senderPicture && m.senderPicture.startsWith('data:')
+          ? { ...m, senderPicture: undefined }
+          : m
+      );
+
+      if (compactForStorage.length !== existing.length || cleanedMessages !== merged || newlyAddedIncoming.length > 0) {
+        saveFamilyMessages(user.email, compactForStorage);
       }
-      setFamilyMessages(finalMessages);
+      setFamilyMessages(compactForStorage);
 
       if (newlyAddedIncoming.length > 0) {
         const currentReadMap = loadMessageReadMap(user.email);
@@ -556,14 +605,20 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           unnotified.forEach(m => notifiedMessageIdsRef.current.add(m.id));
           const latest = unnotified[unnotified.length - 1];
           const senderLabel = latest.senderName || latest.senderEmail;
-          const msgBody = unnotified.length > 1
+          const isVideoInvite = Boolean(latest.callRoomUrl);
+          const notifTitle = isVideoInvite
+            ? `Video Call from ${senderLabel}`
+            : `Message from ${senderLabel}`;
+          const msgBody = isVideoInvite
+            ? `${senderLabel} started a video call — tap to join`
+            : unnotified.length > 1
             ? `${senderLabel}: "${latest.text}" (+${unnotified.length - 1} more)`
             : `${senderLabel}: "${latest.text}"`;
 
           setSyncNotification({
             id: `fam-msg-${latest.id}`,
-            title: `Message from ${senderLabel}`,
-            message: latest.text,
+            title: notifTitle,
+            message: isVideoInvite ? 'Tap Open Family Chat to join the live video call.' : latest.text,
             kind: 'family_message',
             actionRoute: '/family',
             stats: {
@@ -578,22 +633,23 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
           showLocalNotification({
             id: `fam_msg_${latest.id}`,
-            title: `Message from ${senderLabel}`,
+            title: notifTitle,
             body: msgBody
           }).catch(() => {});
         }
       }
 
-      return finalMessages;
+      return compactForStorage;
     },
-    [user.email, user.name, user.isGuest, accessToken]
+    [user.email, user.name, user.picture, user.isGuest, accessToken]
   );
 
   const sendFamilyMessage = useCallback(
     async (
       recipientEmail: string,
       recipientName: string,
-      rawText: string
+      rawText: string,
+      options?: { callRoomUrl?: string; callProvider?: 'vdo' | 'meet' }
     ): Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }> => {
       const text = rawText.trim();
       const targetEmail = normalizeEmail(recipientEmail);
@@ -605,17 +661,25 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         senderEmail: normalizeEmail(user.email),
         senderName: user.name || user.email.split('@')[0],
+        ...(isValidPhotoUrl(user.picture) && !user.picture.startsWith('data:')
+          ? { senderPicture: user.picture }
+          : {}),
         recipientEmail: targetEmail,
         recipientName: recipientName?.trim() || undefined,
         text,
         sentAt: new Date().toISOString(),
-        source: 'local'
+        source: 'local',
+        ...(options?.callRoomUrl ? { callRoomUrl: options.callRoomUrl } : {}),
+        ...(options?.callProvider ? { callProvider: options.callProvider } : {})
       };
 
       const existing = loadFamilyMessages(user.email);
       let nextMessages = [...existing, newMsg];
       saveFamilyMessages(user.email, nextMessages);
-      pushLocalFamilyMessage(newMsg);
+      pushLocalFamilyMessage({
+        ...newMsg,
+        ...(isValidPhotoUrl(user.picture) ? { senderPicture: user.picture } : {})
+      });
       setFamilyMessages(nextMessages);
       markFamilyThreadRead(targetEmail);
 
@@ -636,7 +700,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       const publishWithToken = async (tok: string) => {
-        await publishFamilyMessagesToDrive(user.email, user.name, tok, nextMessages);
+        await publishFamilyMessagesToDrive(user.email, user.name, tok, nextMessages, user.picture);
       };
 
       try {
@@ -662,13 +726,14 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return { ok: true, syncedToDrive: false, error: err?.message || 'Drive upload delayed; saved locally.' };
       }
     },
-    [user.email, user.name, user.isGuest, accessToken, refreshAccessToken, markFamilyThreadRead]
+    [user.email, user.name, user.picture, user.isGuest, accessToken, refreshAccessToken, markFamilyThreadRead]
   );
 
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
     setFamilyConfig(loadFamilyConfig(user.email));
     setFamilyMessages(loadFamilyMessages(user.email));
+    setFamilyAvatars(loadFamilyAvatars(user.email));
     setMessageReadMap(loadMessageReadMap(user.email));
     checkIncomingPermissionRequests();
     refreshFamilyMessages();
@@ -1080,6 +1145,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         approvePermissionRequest,
         checkIncomingPermissionRequests,
         familyMessages,
+        familyAvatars,
         unreadFamilyMessagesByEmail,
         totalUnreadFamilyMessages,
         sendFamilyMessage,
