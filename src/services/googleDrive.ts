@@ -14,7 +14,8 @@ import type {
   FamilyPermissionRequest,
   FamilySummaryData,
   GrantedFamilyShare,
-  ImportStats
+  ImportStats,
+  VideoCallSignal
 } from '../types';
 
 const DRIVE_FOLDER_NAME = 'ScorpioExpenseTracker_Data';
@@ -22,6 +23,7 @@ const DATA_FILE_NAME = 'finance_data.json';
 const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
 const FAMILY_REQUEST_FILE_NAME = 'scorpio_permission_requests.json';
 const FAMILY_MESSAGES_FILE_NAME = 'scorpio_family_messages.json';
+const FAMILY_CALL_SIGNAL_FILE_NAME = 'scorpio_video_call.json';
 
 interface DriveOwner {
   emailAddress?: string;
@@ -930,4 +932,157 @@ export async function fetchFamilyMessagesFromDrive(
   } catch {}
 
   return collected;
+}
+
+/**
+ * Publishes the latest WebRTC video call signal (offer / answer / decline / end)
+ * to the user's Google Drive and grants read-only permission to the peer Gmail.
+ */
+export async function publishVideoCallSignalToDrive(
+  myEmail: string,
+  accessToken: string,
+  signal: VideoCallSignal,
+  peerEmail: string
+): Promise<string> {
+  const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+  const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_CALL_SIGNAL_FILE_NAME);
+
+  const normalizedMe = myEmail.toLowerCase().trim();
+  const normalizedPeer = peerEmail.toLowerCase().trim();
+
+  const payload = {
+    version: '1.0',
+    ownerEmail: normalizedMe,
+    updatedAt: signal.updatedAt || new Date().toISOString(),
+    signal
+  };
+
+  const fileId = await uploadFileContent(
+    accessToken,
+    folderId,
+    FAMILY_CALL_SIGNAL_FILE_NAME,
+    JSON.stringify(payload),
+    existingFile?.id
+  );
+
+  if (normalizedPeer && normalizedPeer.includes('@') && normalizedPeer !== normalizedMe) {
+    try {
+      let alreadyShared = false;
+      const permsRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?fields=permissions(id,emailAddress)`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (permsRes.ok) {
+        const permsData = await permsRes.json();
+        alreadyShared = (permsData.permissions || []).some(
+          (p: any) => (p.emailAddress || '').toLowerCase().trim() === normalizedPeer
+        );
+      }
+
+      if (!alreadyShared) {
+        let permRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              role: 'reader',
+              type: 'user',
+              emailAddress: normalizedPeer
+            })
+          }
+        );
+
+        if (!permRes.ok && permRes.status === 400) {
+          await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              role: 'reader',
+              type: 'user',
+              emailAddress: normalizedPeer
+            })
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('Video call Drive permission share warning:', err);
+    }
+  }
+
+  return fileId;
+}
+
+/**
+ * Reads recent WebRTC video call signals shared with myEmail on Google Drive.
+ */
+export async function fetchVideoCallSignalsFromDrive(
+  accessToken: string,
+  myEmail: string,
+  maxAgeMs: number = 180000
+): Promise<VideoCallSignal[]> {
+  const query = encodeURIComponent(
+    `sharedWithMe = true and name = '${FAMILY_CALL_SIGNAL_FILE_NAME}' and trashed = false`
+  );
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime,owners(emailAddress,photoLink,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  let listRes: Response;
+  try {
+    listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (!listRes.ok) return [];
+
+  const listData = await listRes.json();
+  const files: { id: string; modifiedTime?: string; owners?: DriveOwner[] }[] = listData.files || [];
+  const normalizedMe = myEmail.toLowerCase().trim();
+  const now = Date.now();
+  const signals: VideoCallSignal[] = [];
+
+  for (const file of files) {
+    if (file.modifiedTime) {
+      const mTime = Date.parse(file.modifiedTime);
+      if (!isNaN(mTime) && now - mTime > maxAgeMs) continue;
+    }
+
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const sig = data?.signal as VideoCallSignal | undefined;
+      if (!sig || !sig.callId || !sig.callerEmail || !sig.calleeEmail || !sig.updatedAt) continue;
+
+      const updatedMs = Date.parse(sig.updatedAt);
+      if (!isNaN(updatedMs) && now - updatedMs > maxAgeMs) continue;
+
+      const isForMe =
+        sig.calleeEmail.toLowerCase().trim() === normalizedMe ||
+        sig.callerEmail.toLowerCase().trim() === normalizedMe;
+      if (!isForMe) continue;
+
+      const driveOwnerPhoto = normalizeDrivePhotoLink(file.owners?.[0]?.photoLink);
+      signals.push({
+        ...sig,
+        callerPicture: normalizeDrivePhotoLink(sig.callerPicture) || driveOwnerPhoto
+      });
+    } catch {}
+  }
+
+  return signals;
 }

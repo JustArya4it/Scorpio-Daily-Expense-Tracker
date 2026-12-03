@@ -5,10 +5,17 @@ import {
   fetchFamilyMessagesFromDrive,
   fetchIncomingPermissionRequestsFromDrive,
   fetchSharedFamilySummariesFromDrive,
+  fetchVideoCallSignalsFromDrive,
   publishFamilyMessagesToDrive,
   publishFamilySummaryToDrive,
+  publishVideoCallSignalToDrive,
   syncWithGoogleDrive
 } from '../services/googleDrive';
+import {
+  clearLocalCallSignal,
+  loadLocalCallSignals,
+  pushLocalCallSignal
+} from '../utils/webrtcCall';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
 import {
   buildPrivacySafeFamilySummary,
@@ -34,6 +41,7 @@ import {
   saveMessageReadMap
 } from '../utils/familyMessages';
 import type {
+  ActiveVideoCallState,
   BillType,
   BudgetConfig,
   ExpenseCategory,
@@ -45,7 +53,8 @@ import type {
   PaymentMode,
   ReceiptAttachment,
   SyncStatus,
-  SyncNotification
+  SyncNotification,
+  VideoCallSignal
 } from '../types';
 import { addSharedContentListener, consumePendingShare } from '../services/upiService';
 import { performOCR } from '../utils/ocr';
@@ -102,11 +111,19 @@ interface DatabaseContextType {
   sendFamilyMessage: (
     recipientEmail: string,
     recipientName: string,
-    text: string,
-    options?: { callRoomUrl?: string; callProvider?: 'vdo' | 'meet' }
+    text: string
   ) => Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }>;
   refreshFamilyMessages: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyMessage[]>;
   markFamilyThreadRead: (peerEmail: string) => void;
+  activeVideoCall: ActiveVideoCallState | null;
+  setActiveVideoCall: React.Dispatch<React.SetStateAction<ActiveVideoCallState | null>>;
+  incomingVideoCall: VideoCallSignal | null;
+  startVideoCall: (peerEmail: string, peerName: string, peerPicture?: string) => void;
+  answerIncomingCall: () => void;
+  declineIncomingCall: () => Promise<void>;
+  publishCallSignal: (signal: VideoCallSignal, peerEmail: string) => Promise<void>;
+  fetchPeerCallSignal: (callId: string) => Promise<VideoCallSignal | null>;
+  endActiveVideoCall: (peerEmail?: string) => Promise<void>;
   pendingSharedChoice: SharedExpenseDraft | null;
   chooseSharedDestination: (dest: ShareDestination) => void;
   dismissSharedChoice: () => void;
@@ -147,6 +164,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [familyAvatars, setFamilyAvatars] = useState<Record<string, string>>(() => loadFamilyAvatars(user.email));
   const [messageReadMap, setMessageReadMap] = useState<Record<string, string>>(() => loadMessageReadMap(user.email));
   const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
+  const [activeVideoCall, setActiveVideoCall] = useState<ActiveVideoCallState | null>(null);
+  const [incomingVideoCall, setIncomingVideoCall] = useState<VideoCallSignal | null>(null);
+  const handledCallIdsRef = useRef<Set<string>>(new Set());
   const [pendingSharedChoice, setPendingSharedChoice] = useState<SharedExpenseDraft | null>(null);
   const [pendingSharedExpense, setPendingSharedExpense] = useState<SharedExpenseDraft | null>(null);
   const [processingSharedExpense, setProcessingSharedExpense] = useState(false);
@@ -605,20 +625,15 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           unnotified.forEach(m => notifiedMessageIdsRef.current.add(m.id));
           const latest = unnotified[unnotified.length - 1];
           const senderLabel = latest.senderName || latest.senderEmail;
-          const isVideoInvite = Boolean(latest.callRoomUrl);
-          const notifTitle = isVideoInvite
-            ? `Video Call from ${senderLabel}`
-            : `Message from ${senderLabel}`;
-          const msgBody = isVideoInvite
-            ? `${senderLabel} started a video call — tap to join`
-            : unnotified.length > 1
+          const notifTitle = `Message from ${senderLabel}`;
+          const msgBody = unnotified.length > 1
             ? `${senderLabel}: "${latest.text}" (+${unnotified.length - 1} more)`
             : `${senderLabel}: "${latest.text}"`;
 
           setSyncNotification({
             id: `fam-msg-${latest.id}`,
             title: notifTitle,
-            message: isVideoInvite ? 'Tap Open Family Chat to join the live video call.' : latest.text,
+            message: latest.text,
             kind: 'family_message',
             actionRoute: '/family',
             stats: {
@@ -648,8 +663,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     async (
       recipientEmail: string,
       recipientName: string,
-      rawText: string,
-      options?: { callRoomUrl?: string; callProvider?: 'vdo' | 'meet' }
+      rawText: string
     ): Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }> => {
       const text = rawText.trim();
       const targetEmail = normalizeEmail(recipientEmail);
@@ -668,9 +682,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         recipientName: recipientName?.trim() || undefined,
         text,
         sentAt: new Date().toISOString(),
-        source: 'local',
-        ...(options?.callRoomUrl ? { callRoomUrl: options.callRoomUrl } : {}),
-        ...(options?.callProvider ? { callProvider: options.callProvider } : {})
+        source: 'local'
       };
 
       const existing = loadFamilyMessages(user.email);
@@ -729,6 +741,178 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [user.email, user.name, user.picture, user.isGuest, accessToken, refreshAccessToken, markFamilyThreadRead]
   );
 
+  const publishCallSignal = useCallback(
+    async (signal: VideoCallSignal, peerEmail: string) => {
+      const targetEmail = normalizeEmail(peerEmail);
+      pushLocalCallSignal(targetEmail, signal);
+      if (user.isGuest || !navigator.onLine) return;
+
+      let tokenToUse = accessToken;
+      if (!tokenToUse) {
+        tokenToUse = await refreshAccessToken(false);
+      }
+      if (!tokenToUse) return;
+
+      try {
+        await publishVideoCallSignalToDrive(user.email, tokenToUse, signal, targetEmail);
+      } catch (err: any) {
+        const msg = err?.message || '';
+        if (msg.includes('401') || msg.includes('UNAUTHENTICATED')) {
+          const fresh = await refreshAccessToken(false);
+          if (fresh) {
+            await publishVideoCallSignalToDrive(user.email, fresh, signal, targetEmail).catch(() => {});
+          }
+        }
+      }
+    },
+    [user.email, user.isGuest, accessToken, refreshAccessToken]
+  );
+
+  const fetchPeerCallSignal = useCallback(
+    async (callId: string): Promise<VideoCallSignal | null> => {
+      const candidates: VideoCallSignal[] = [];
+      if (!user.isGuest) {
+        candidates.push(...loadLocalCallSignals(user.email));
+      }
+      if (!user.isGuest && accessToken && navigator.onLine) {
+        try {
+          const driveSignals = await fetchVideoCallSignalsFromDrive(accessToken, user.email);
+          candidates.push(...driveSignals);
+        } catch {}
+      }
+      const matching = candidates
+        .filter(s => s.callId === callId && s.status !== 'ringing')
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return matching[0] || null;
+    },
+    [user.email, user.isGuest, accessToken]
+  );
+
+  const checkIncomingVideoCalls = useCallback(async () => {
+    if (user.isGuest || activeVideoCall) return;
+    const normalizedMe = normalizeEmail(user.email);
+    const candidates: VideoCallSignal[] = [...loadLocalCallSignals(user.email)];
+    if (accessToken && navigator.onLine) {
+      try {
+        const driveSignals = await fetchVideoCallSignalsFromDrive(accessToken, user.email, 120000);
+        candidates.push(...driveSignals);
+      } catch {}
+    }
+
+    const ringing = candidates
+      .filter(
+        s =>
+          s.status === 'ringing' &&
+          normalizeEmail(s.calleeEmail) === normalizedMe &&
+          normalizeEmail(s.callerEmail) !== normalizedMe &&
+          Boolean(s.offerSdp) &&
+          !handledCallIdsRef.current.has(s.callId)
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    if (ringing.length > 0) {
+      const latest = ringing[0];
+      if (isValidPhotoUrl(latest.callerPicture)) {
+        const cEmail = normalizeEmail(latest.callerEmail);
+        setFamilyAvatars(prev => {
+          const next = { ...prev, [cEmail]: latest.callerPicture! };
+          saveFamilyAvatars(user.email, next);
+          return next;
+        });
+      }
+      setIncomingVideoCall(latest);
+      showLocalNotification({
+        id: `call_${latest.callId}`,
+        title: `Incoming Video Call`,
+        body: `${latest.callerName || latest.callerEmail} is calling you on Scorpio Video.`
+      }).catch(() => {});
+    } else if (incomingVideoCall) {
+      // Clear ring screen if caller cancelled/ended the call
+      const terminated = candidates.find(
+        s => s.callId === incomingVideoCall.callId && (s.status === 'ended' || s.status === 'declined')
+      );
+      if (terminated) {
+        handledCallIdsRef.current.add(incomingVideoCall.callId);
+        setIncomingVideoCall(null);
+      }
+    }
+  }, [user.email, user.isGuest, accessToken, activeVideoCall, incomingVideoCall]);
+
+  const startVideoCall = useCallback(
+    (peerEmail: string, peerName: string, peerPicture?: string) => {
+      const targetEmail = normalizeEmail(peerEmail);
+      if (!targetEmail || !targetEmail.includes('@')) return;
+      const callId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      handledCallIdsRef.current.add(callId);
+      setIncomingVideoCall(null);
+      setActiveVideoCall({
+        role: 'caller',
+        callId,
+        peerEmail: targetEmail,
+        peerName: peerName || targetEmail.split('@')[0],
+        peerPicture: peerPicture || familyAvatars[targetEmail],
+        status: 'starting'
+      });
+    },
+    [familyAvatars]
+  );
+
+  const answerIncomingCall = useCallback(() => {
+    if (!incomingVideoCall) return;
+    const callerEmail = normalizeEmail(incomingVideoCall.callerEmail);
+    handledCallIdsRef.current.add(incomingVideoCall.callId);
+    clearLocalCallSignal(user.email, incomingVideoCall.callId);
+    setActiveVideoCall({
+      role: 'callee',
+      callId: incomingVideoCall.callId,
+      peerEmail: callerEmail,
+      peerName: incomingVideoCall.callerName || callerEmail.split('@')[0],
+      peerPicture: incomingVideoCall.callerPicture || familyAvatars[callerEmail],
+      status: 'connecting',
+      offerSdp: incomingVideoCall.offerSdp
+    });
+    setIncomingVideoCall(null);
+  }, [incomingVideoCall, familyAvatars, user.email]);
+
+  const declineIncomingCall = useCallback(async () => {
+    if (!incomingVideoCall) return;
+    const req = incomingVideoCall;
+    handledCallIdsRef.current.add(req.callId);
+    clearLocalCallSignal(user.email, req.callId);
+    setIncomingVideoCall(null);
+    await publishCallSignal(
+      {
+        ...req,
+        status: 'declined',
+        offerSdp: undefined,
+        updatedAt: new Date().toISOString()
+      },
+      req.callerEmail
+    );
+  }, [incomingVideoCall, user.email, publishCallSignal]);
+
+  const endActiveVideoCall = useCallback(
+    async (peerEmailOverride?: string) => {
+      const current = activeVideoCall;
+      setActiveVideoCall(null);
+      if (!current) return;
+      const peer = normalizeEmail(peerEmailOverride || current.peerEmail);
+      clearLocalCallSignal(user.email, current.callId);
+      await publishCallSignal(
+        {
+          callId: current.callId,
+          callerEmail: current.role === 'caller' ? normalizeEmail(user.email) : peer,
+          callerName: user.name || user.email,
+          calleeEmail: current.role === 'caller' ? peer : normalizeEmail(user.email),
+          status: 'ended',
+          updatedAt: new Date().toISOString()
+        },
+        peer
+      );
+    },
+    [activeVideoCall, user.email, user.name, publishCallSignal]
+  );
+
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
     setFamilyConfig(loadFamilyConfig(user.email));
@@ -737,6 +921,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setMessageReadMap(loadMessageReadMap(user.email));
     checkIncomingPermissionRequests();
     refreshFamilyMessages();
+    checkIncomingVideoCalls();
 
     const onHashChange = () => {
       checkIncomingPermissionRequests();
@@ -751,11 +936,19 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     }, 25000);
 
+    // Poll faster for incoming video call rings when app is visible
+    const callPollInterval = window.setInterval(() => {
+      if (!user.isGuest && navigator.onLine && document.visibilityState === 'visible') {
+        checkIncomingVideoCalls();
+      }
+    }, 6000);
+
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       window.clearInterval(pollInterval);
+      window.clearInterval(callPollInterval);
     };
-  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests, refreshFamilyMessages]);
+  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests, refreshFamilyMessages, checkIncomingVideoCalls]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
@@ -1151,6 +1344,15 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         sendFamilyMessage,
         refreshFamilyMessages,
         markFamilyThreadRead,
+        activeVideoCall,
+        setActiveVideoCall,
+        incomingVideoCall,
+        startVideoCall,
+        answerIncomingCall,
+        declineIncomingCall,
+        publishCallSignal,
+        fetchPeerCallSignal,
+        endActiveVideoCall,
         pendingSharedChoice,
         chooseSharedDestination,
         dismissSharedChoice,

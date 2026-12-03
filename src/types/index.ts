@@ -229,8 +229,32 @@ export interface FamilyMessage {
   text: string;
   sentAt: string; // ISO timestamp
   source?: 'drive' | 'local';
-  callRoomUrl?: string;
-  callProvider?: 'vdo' | 'meet';
+}
+
+export type VideoCallSignalStatus = 'ringing' | 'answered' | 'declined' | 'ended';
+
+export interface VideoCallSignal {
+  callId: string;
+  callerEmail: string;
+  callerName: string;
+  callerPicture?: string;
+  calleeEmail: string;
+  calleeName?: string;
+  status: VideoCallSignalStatus;
+  offerSdp?: string;
+  answerSdp?: string;
+  updatedAt: string; // ISO timestamp
+}
+
+export interface ActiveVideoCallState {
+  role: 'caller' | 'callee';
+  callId: string;
+  peerEmail: string;
+  peerName: string;
+  peerPicture?: string;
+  status: 'starting' | 'ringing' | 'connecting' | 'connected' | 'declined' | 'ended' | 'error';
+  offerSdp?: string;
+  error?: string;
 }
 
 export interface ExportDataPayload {

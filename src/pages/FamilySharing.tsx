@@ -66,7 +66,8 @@ export const FamilySharing: React.FC = () => {
     familyAvatars,
     unreadFamilyMessagesByEmail,
     totalUnreadFamilyMessages,
-    refreshFamilyMessages
+    refreshFamilyMessages,
+    startVideoCall
   } = useDatabase();
 
   const [chatPeer, setChatPeer] = useState<{
@@ -74,7 +75,6 @@ export const FamilySharing: React.FC = () => {
     name: string;
     picture?: string;
     relationship?: FamilyRelationship;
-    initialShowVideoMenu?: boolean;
   } | null>(null);
 
   const [reqIncludeBudgetMap, setReqIncludeBudgetMap] = useState<Record<string, boolean>>({});
@@ -1195,15 +1195,7 @@ export const FamilySharing: React.FC = () => {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() =>
-                            setChatPeer({
-                              email: conn.email,
-                              name: conn.name,
-                              picture: connPicture,
-                              relationship: conn.relationship,
-                              initialShowVideoMenu: true
-                            })
-                          }
+                          onClick={() => startVideoCall(conn.email, conn.name, connPicture)}
                           className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition"
                           title={`Video Call ${conn.name}`}
                           aria-label={`Video Call ${conn.name}`}
@@ -1620,15 +1612,7 @@ export const FamilySharing: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() =>
-                        setChatPeer({
-                          email: share.viewerEmail,
-                          name: shareDisplayName,
-                          picture: sharePicture,
-                          relationship: share.relationship,
-                          initialShowVideoMenu: true
-                        })
-                      }
+                      onClick={() => startVideoCall(share.viewerEmail, shareDisplayName, sharePicture)}
                       className="min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1 transition"
                       title={`Video Call ${shareDisplayName}`}
                       aria-label={`Video Call ${shareDisplayName}`}
@@ -1991,7 +1975,6 @@ export const FamilySharing: React.FC = () => {
           peerName={chatPeer.name}
           peerPicture={chatPeer.picture}
           relationship={chatPeer.relationship}
-          initialShowVideoMenu={chatPeer.initialShowVideoMenu}
           onClose={() => setChatPeer(null)}
         />
       )}

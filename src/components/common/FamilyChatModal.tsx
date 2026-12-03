@@ -7,19 +7,12 @@ import {
   CheckCheck,
   Clock,
   Sparkles,
-  Video,
-  ExternalLink
+  Video
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useDatabase } from '../../context/DatabaseContext';
 import type { FamilyRelationship } from '../../types';
-import {
-  buildFamilyVideoRoom,
-  buildVideoCallJoinUrl,
-  getThreadMessages,
-  normalizeEmail,
-  openExternalVideoCall
-} from '../../utils/familyMessages';
+import { getThreadMessages, normalizeEmail } from '../../utils/familyMessages';
 import { formatDate } from '../../utils/formatters';
 import { UserAvatar } from './UserAvatar';
 
@@ -28,7 +21,6 @@ interface FamilyChatModalProps {
   peerName: string;
   peerPicture?: string;
   relationship?: FamilyRelationship;
-  initialShowVideoMenu?: boolean;
   onClose: () => void;
 }
 
@@ -43,7 +35,6 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
   peerName,
   peerPicture,
   relationship,
-  initialShowVideoMenu = false,
   onClose
 }) => {
   const { user, accessToken } = useAuth();
@@ -53,14 +44,13 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
     sendFamilyMessage,
     refreshFamilyMessages,
     markFamilyThreadRead,
+    startVideoCall,
     isOnline
   } = useDatabase();
 
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showVideoPanel, setShowVideoPanel] = useState(initialShowVideoMenu);
-  const [isStartingCall, setIsStartingCall] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -145,36 +135,9 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
     }
   };
 
-  const handleStartPrivateVideoCall = async () => {
-    if (isStartingCall) return;
-    setIsStartingCall(true);
-    setStatusNotice(null);
-    try {
-      const { roomUrl } = buildFamilyVideoRoom(user.email, peerEmail, user.name || user.email.split('@')[0]);
-      const res = await sendFamilyMessage(
-        peerEmail,
-        peerName,
-        `Started a Scorpio Video Call — tap Join Video Call to connect.`,
-        { callRoomUrl: roomUrl, callProvider: 'vdo' }
-      );
-      if (!res.syncedToDrive && res.error) {
-        setStatusNotice(res.error);
-      }
-      setShowVideoPanel(false);
-      openExternalVideoCall(roomUrl);
-    } finally {
-      setIsStartingCall(false);
-    }
-  };
-
-  const handleOpenGoogleMeet = async () => {
-    setShowVideoPanel(false);
-    await sendFamilyMessage(
-      peerEmail,
-      peerName,
-      `Opening Google Meet for a video call with you — I'll share the Meet link shortly.`
-    );
-    openExternalVideoCall('https://meet.google.com/new');
+  const handleStartInAppVideoCall = () => {
+    onClose();
+    startVideoCall(peerEmail, peerName, resolvedPeerPicture);
   };
 
   const normalizedMe = normalizeEmail(user.email);
@@ -220,17 +183,13 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setShowVideoPanel((prev) => !prev)}
-              title="Video Call"
-              aria-label="Video Call"
-              className={`min-h-[40px] px-2.5 flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition ${
-                showVideoPanel
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/80'
-              }`}
+              onClick={handleStartInAppVideoCall}
+              title={`Start Video Call with ${peerName}`}
+              aria-label={`Start Video Call with ${peerName}`}
+              className="min-h-[40px] px-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
             >
               <Video className="w-4 h-4" />
-              <span className="hidden sm:inline">Video</span>
+              <span className="hidden sm:inline">Video Call</span>
             </button>
             <button
               type="button"
@@ -252,47 +211,6 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
           </div>
         </div>
 
-        {/* Video Call Launcher Strip */}
-        {showVideoPanel && (
-          <div className="px-4 py-3 bg-emerald-50/90 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-900/60 space-y-2 shrink-0">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                <Video className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Start a Video Call with {peerName}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowVideoPanel(false)}
-                className="text-emerald-700/70 hover:text-emerald-900 dark:text-emerald-300/70"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
-              Sends an instant Join Call button to {peerName}&apos;s chat with a live alert.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleStartPrivateVideoCall}
-                disabled={isStartingCall}
-                className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition"
-              >
-                <Video className="w-4 h-4" />
-                {isStartingCall ? 'Starting...' : 'Instant Video Room'}
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenGoogleMeet}
-                className="min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-emerald-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                Google Meet
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Status notice */}
         {statusNotice && (
           <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/50 text-[11px] font-medium text-amber-800 dark:text-amber-300 shrink-0">
@@ -312,7 +230,7 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
                   Message or Video Call {peerName}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
-                  Messages and video call invites sync through Google Drive with {peerEmail}.
+                  Messages sync directly through Google Drive with {peerEmail}. Tap Video Call above to call right inside the app.
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -362,7 +280,7 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
                       />
                     )}
                     <div
-                      className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs shadow-xs space-y-1.5 ${
+                      className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs shadow-xs space-y-1 ${
                         isMine
                           ? 'bg-emerald-600 text-white rounded-br-md'
                           : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-md'
@@ -376,26 +294,6 @@ export const FamilyChatModal: React.FC<FamilyChatModalProps> = ({
                       <p className="whitespace-pre-wrap break-words leading-relaxed">
                         {msg.text}
                       </p>
-
-                      {msg.callRoomUrl && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openExternalVideoCall(
-                              buildVideoCallJoinUrl(msg.callRoomUrl!, user.name || user.email.split('@')[0])
-                            )
-                          }
-                          className={`w-full min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                            isMine
-                              ? 'bg-white text-emerald-700 hover:bg-emerald-50'
-                              : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
-                          }`}
-                        >
-                          <Video className="w-4 h-4" />
-                          <span>Join Video Call</span>
-                          <ExternalLink className="w-3 h-3 opacity-80" />
-                        </button>
-                      )}
 
                       <div
                         className={`flex items-center justify-end gap-1 text-[10px] tabular-nums ${

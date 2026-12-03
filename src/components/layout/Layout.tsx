@@ -8,6 +8,7 @@ import { MigrationModal } from '../common/MigrationModal';
 import { SyncToastNotification } from '../common/SyncToastNotification';
 import { FamilyPermissionRequestModal } from '../common/FamilyPermissionRequestModal';
 import { SharedUpiDestinationModal } from '../common/SharedUpiDestinationModal';
+import { FamilyVideoCallModal } from '../common/FamilyVideoCallModal';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAppLock } from '../../context/AppLockContext';
 
@@ -50,6 +51,7 @@ export const Layout: React.FC = () => {
       <MigrationModal />
       <FamilyPermissionRequestModal />
       <SharedUpiDestinationModal />
+      <FamilyVideoCallModal />
     </div>
   );
 };
