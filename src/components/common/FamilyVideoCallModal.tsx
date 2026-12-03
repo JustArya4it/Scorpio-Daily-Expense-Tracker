@@ -6,7 +6,9 @@ import {
   MicOff,
   PhoneOff,
   Phone,
-  SwitchCamera
+  SwitchCamera,
+  FlipHorizontal2,
+  RotateCw
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppLock } from '../../context/AppLockContext';
@@ -49,8 +51,43 @@ export const FamilyVideoCallModal: React.FC = () => {
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [mirrorSelf, setMirrorSelf] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('scorpio_video_mirror') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [videoRotation, setVideoRotation] = useState<number>(() => {
+    try {
+      const val = Number(localStorage.getItem('scorpio_video_rotate') || '0');
+      return [0, 90, 180, 270].includes(val) ? val : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [hasRemoteStream, setHasRemoteStream] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
+
+  const toggleMirrorSelf = () => {
+    setMirrorSelf((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('scorpio_video_mirror', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const cycleVideoRotation = () => {
+    setVideoRotation((prev) => {
+      const next = (prev + 90) % 360;
+      try {
+        localStorage.setItem('scorpio_video_rotate', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Sync ref elements if streams exist when UI re-renders
   useEffect(() => {
@@ -455,6 +492,31 @@ export const FamilyVideoCallModal: React.FC = () => {
             <p className="text-[11px] text-emerald-300 font-semibold tabular-nums">{statusText}</p>
           </div>
         </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleMirrorSelf}
+            title={mirrorSelf ? 'Unmirror self camera' : 'Mirror self camera'}
+            aria-label="Mirror video"
+            className={`min-h-[38px] min-w-[38px] p-2 rounded-full backdrop-blur-md transition flex items-center justify-center ${
+              mirrorSelf ? 'bg-emerald-600 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
+            }`}
+          >
+            <FlipHorizontal2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={cycleVideoRotation}
+            title={`Rotate video (${videoRotation}°)`}
+            aria-label="Rotate video"
+            className={`min-h-[38px] min-w-[38px] p-2 rounded-full backdrop-blur-md transition flex items-center justify-center ${
+              videoRotation !== 0 ? 'bg-emerald-600 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
+            }`}
+          >
+            <RotateCw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Picture-in-Picture Local Self Camera Preview */}
@@ -465,9 +527,12 @@ export const FamilyVideoCallModal: React.FC = () => {
             autoPlay
             playsInline
             muted
+            style={{
+              transform: `${mirrorSelf ? 'scaleX(-1) ' : ''}rotate(${videoRotation}deg)`.trim() || 'none'
+            }}
             className={`w-full h-full object-cover ${
-              facingMode === 'user' ? 'scale-x-[-1]' : ''
-            } ${isCameraOff ? 'opacity-0' : 'opacity-100'}`}
+              isCameraOff ? 'opacity-0' : 'opacity-100'
+            }`}
           />
           {isCameraOff && (
             <div className="absolute inset-0 flex items-center justify-center bg-slate-800 text-slate-400">
