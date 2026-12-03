@@ -13,7 +13,8 @@ import {
   FileText,
   User,
   Tag,
-  Search
+  Search,
+  AlertCircle
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
@@ -22,7 +23,9 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
+import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
+import type { ParsedBankOrUpiDetails, ParsedUpiUri } from '../utils/upiParser';
 
 const BILL_TYPES: BillType[] = [
   'Credit Card',
@@ -59,6 +62,14 @@ export const Bills: React.FC = () => {
   const [paymentDate, setPaymentDate] = useState(today);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [paymentReceipts, setPaymentReceipts] = useState<ReceiptAttachment[]>([]);
+  const [paymentNotesAppend, setPaymentNotesAppend] = useState('');
+
+  // UPI / Notification UI State
+  const [billUpiId, setBillUpiId] = useState('');
+  const [billPayeeName, setBillPayeeName] = useState('');
+  const [modalNotice, setModalNotice] = useState<UpiNotice | null>(null);
+  const [payModalNotice, setPayModalNotice] = useState<UpiNotice | null>(null);
+  const [pageBanner, setPageBanner] = useState<string | null>(null);
 
   // Filter & Search
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'PAID' | 'OVERDUE'>('ALL');
@@ -87,30 +98,49 @@ export const Bills: React.FC = () => {
     setMinDue('');
     setNotes('');
     setReceipts([]);
+    setBillUpiId('');
+    setBillPayeeName('');
+    setModalNotice(null);
     setIsModalOpen(true);
   };
 
-  const handleCreateBill = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const applyParsedBillDetails = (details: ParsedBankOrUpiDetails, parsedUri: ParsedUpiUri | null = null) => {
+    if (details.amount) setTotalDue(details.amount.toString());
+    if (details.date) setDueDate(details.date);
+    if (details.payee && !billerName.trim()) setBillerName(details.payee);
+    if (details.payee) setBillPayeeName(details.payee);
+    if (details.notes) setNotes(prev => (prev.trim() ? prev : details.notes));
+    if (parsedUri) {
+      setBillUpiId(parsedUri.payeeAddress);
+      if (parsedUri.payeeName && !billerName.trim()) setBillerName(parsedUri.payeeName);
+    }
+  };
+
+  const saveNewBill = async (paidViaUpi?: { txnRef?: string; upiId: string; payeeLabel: string }) => {
     const parsedTotal = parseFloat(totalDue);
     if (isNaN(parsedTotal) || parsedTotal <= 0) {
       alert('Please enter a valid total due amount.');
-      return;
+      return false;
     }
 
     const now = new Date().toISOString();
     const isOverdue = dueDate < today;
+    const baseNotes = notes.trim();
+    const finalNotes = paidViaUpi
+      ? `${baseNotes ? `${baseNotes} • ` : ''}${paidViaUpi.txnRef ? `UPI Txn: ${paidViaUpi.txnRef}` : `Paid via UPI (${paidViaUpi.upiId})`}`
+      : baseNotes;
 
     const record: BillRecord = {
-      billerName: billerName.trim(),
+      billerName: billerName.trim() || paidViaUpi?.payeeLabel || 'Bill Payment',
       billType,
       tag: tag.trim() || undefined,
       statementDate: statementDate || undefined,
       dueDate,
       totalDue: parsedTotal,
       minDue: minDue ? parseFloat(minDue) : undefined,
-      status: isOverdue ? 'Overdue' : 'Pending',
-      notes: notes.trim(),
+      status: paidViaUpi ? 'Paid' : isOverdue ? 'Overdue' : 'Pending',
+      ...(paidViaUpi ? { paymentDate: today, paymentMode: 'UPI' as PaymentMode } : {}),
+      notes: finalNotes,
       receipts,
       createdAt: now,
       updatedAt: now
@@ -119,19 +149,27 @@ export const Bills: React.FC = () => {
     await db.bills.add(record);
     scheduleAutoSync();
     setIsModalOpen(false);
+    return true;
   };
 
-  const handleConfirmPayment = async (e: React.FormEvent) => {
+  const handleCreateBill = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payingBill?.id) return;
+    await saveNewBill();
+  };
+
+  const finalizeBillPayment = async (extraNote?: string) => {
+    if (!payingBill?.id) return false;
 
     const now = new Date().toISOString();
     const updatedReceipts = [...payingBill.receipts, ...paymentReceipts];
+    const extra = (extraNote !== undefined ? extraNote : paymentNotesAppend).trim();
+    const combinedNotes = [payingBill.notes?.trim(), extra].filter(Boolean).join(' • ');
 
     await db.bills.update(payingBill.id, {
       status: 'Paid',
       paymentDate,
       paymentMode,
+      ...(combinedNotes ? { notes: combinedNotes } : {}),
       receipts: updatedReceipts,
       updatedAt: now
     });
@@ -139,6 +177,14 @@ export const Bills: React.FC = () => {
 
     setPayingBill(null);
     setPaymentReceipts([]);
+    setPaymentNotesAppend('');
+    setPayModalNotice(null);
+    return true;
+  };
+
+  const handleConfirmPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await finalizeBillPayment();
   };
 
   const handleDelete = async (id?: number) => {
@@ -193,14 +239,12 @@ export const Bills: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-            <CreditCard className="w-6 h-6" />
-          </div>
-          <div>
+        <div>
+          <div className="flex items-center gap-2">
+            <CreditCard className="w-6 h-6 text-amber-500" />
             <h2 className="text-2xl font-black text-slate-900 dark:text-white">Bills & Credit Cards</h2>
-            <p className="text-xs text-slate-500">Track payment due dates, statement cycles & proof receipts</p>
           </div>
+          <p className="text-xs text-slate-500">Track payment due dates, statement cycles & proof receipts</p>
         </div>
 
         <button
@@ -213,6 +257,22 @@ export const Bills: React.FC = () => {
       </div>
 
       {/* Period Filter */}
+      {pageBanner && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-amber-500 shrink-0" />
+            {pageBanner}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPageBanner(null)}
+            className="text-amber-600 dark:text-amber-300 hover:opacity-75"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <PeriodFilter
         value={periodFilter}
         onChange={setPeriodFilter}
@@ -469,6 +529,8 @@ export const Bills: React.FC = () => {
                         setPaymentDate(today);
                         setPaymentMode('UPI');
                         setPaymentReceipts([]);
+                        setPaymentNotesAppend('');
+                        setPayModalNotice(null);
                       }}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
                     >
@@ -507,6 +569,31 @@ export const Bills: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreateBill} className="p-6 overflow-y-auto space-y-4">
+              {modalNotice && (
+                <div
+                  className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${
+                    modalNotice.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                      : modalNotice.type === 'error'
+                      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                      : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                  }`}
+                >
+                  {modalNotice.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span className="flex-1">{modalNotice.text}</span>
+                </div>
+              )}
+
+              <UpiSmsQuickFill
+                buttonLabel="Auto-Fill Bill"
+                onAutoFill={applyParsedBillDetails}
+                onNotify={setModalNotice}
+              />
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -622,6 +709,35 @@ export const Bills: React.FC = () => {
                 onChange={setReceipts}
                 onAutoFillAmount={amt => setTotalDue(amt.toString())}
                 onAutoFillDate={dStr => setDueDate(dStr)}
+                onAutoFillDetails={details => applyParsedBillDetails(details)}
+              />
+
+              <UpiPaySection
+                amount={parseFloat(totalDue) || 0}
+                defaultNote={notes || (billerName ? `Bill payment for ${billerName}` : '')}
+                initialUpiId={billUpiId}
+                initialPayeeName={billPayeeName || billerName}
+                accentColor="amber"
+                actionLabel={`Pay ${totalDue && parseFloat(totalDue) > 0 ? formatCurrency(parseFloat(totalDue)) : '₹0'} via UPI & Mark Paid`}
+                confirmLabel="Yes, Paid — Save as Paid"
+                onPayeeNameChange={(name) => {
+                  setBillPayeeName(name);
+                  if (!billerName.trim() && name.trim()) setBillerName(name.trim());
+                }}
+                onQrOrUriParsed={(parsed) => {
+                  if (parsed.amount && !totalDue) setTotalDue(parsed.amount.toString());
+                  if (parsed.note && !notes) setNotes(parsed.note);
+                }}
+                onPaymentSuccess={async ({ txnRef, upiId: paidUpi, payeeLabel, amount: paidAmt }) => {
+                  const saved = await saveNewBill({ txnRef, upiId: paidUpi, payeeLabel });
+                  if (saved) {
+                    setPageBanner(
+                      `Paid bill ${formatCurrency(paidAmt)} via UPI & saved as Paid${txnRef ? ` (Ref: ${txnRef})` : ''}!`
+                    );
+                    window.setTimeout(() => setPageBanner(null), 6000);
+                  }
+                }}
+                onNotify={setModalNotice}
               />
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
@@ -660,7 +776,36 @@ export const Bills: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleConfirmPayment} className="space-y-4">
+            <form onSubmit={handleConfirmPayment} className="space-y-4 max-h-[75vh] overflow-y-auto pr-0.5">
+              {payModalNotice && (
+                <div
+                  className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${
+                    payModalNotice.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                      : payModalNotice.type === 'error'
+                      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                      : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                  }`}
+                >
+                  {payModalNotice.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span className="flex-1">{payModalNotice.text}</span>
+                </div>
+              )}
+
+              <UpiSmsQuickFill
+                buttonLabel="Auto-Fill Payment"
+                onAutoFill={(details) => {
+                  if (details.date) setPaymentDate(details.date);
+                  if (details.paymentMode) setPaymentMode(details.paymentMode);
+                  if (details.notes) setPaymentNotesAppend(details.notes);
+                }}
+                onNotify={setPayModalNotice}
+              />
+
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex justify-between items-center text-xs">
                 <span className="font-semibold text-emerald-900 dark:text-emerald-200">Amount Being Paid:</span>
                 <span className="font-extrabold text-base text-emerald-700 dark:text-emerald-300">
@@ -699,7 +844,36 @@ export const Bills: React.FC = () => {
               <ReceiptUploader
                 receipts={paymentReceipts}
                 onChange={setPaymentReceipts}
+                onAutoFillDate={dStr => setPaymentDate(dStr)}
+                onAutoFillDetails={(details) => {
+                  if (details.paymentMode) setPaymentMode(details.paymentMode);
+                  if (details.notes) setPaymentNotesAppend(details.notes);
+                }}
               />
+
+              {paymentMode === 'UPI' && (
+                <UpiPaySection
+                  amount={payingBill.totalDue}
+                  defaultNote={`Bill payment for ${payingBill.billerName}`}
+                  initialPayeeName={payingBill.billerName}
+                  accentColor="amber"
+                  actionLabel={`Pay ${formatCurrency(payingBill.totalDue)} Bill via UPI & Mark Paid`}
+                  confirmLabel="Yes, Paid — Mark Bill Paid"
+                  onPaymentSuccess={async ({ txnRef, upiId: paidUpi, amount: paidAmt }) => {
+                    const extra = txnRef
+                      ? `UPI Txn: ${txnRef}`
+                      : `Paid via UPI (${paidUpi})`;
+                    const saved = await finalizeBillPayment(extra);
+                    if (saved) {
+                      setPageBanner(
+                        `Paid ${payingBill.billerName} (${formatCurrency(paidAmt)}) via UPI & marked Paid${txnRef ? ` (Ref: ${txnRef})` : ''}!`
+                      );
+                      window.setTimeout(() => setPageBanner(null), 6000);
+                    }
+                  }}
+                  onNotify={setPayModalNotice}
+                />
+              )}
 
               <div className="pt-3 flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
                 <button

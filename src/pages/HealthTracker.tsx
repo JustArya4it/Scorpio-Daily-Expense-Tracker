@@ -14,7 +14,9 @@ import {
   Calendar,
   X,
   User,
-  Tag
+  Tag,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
@@ -24,7 +26,9 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
+import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
+import type { ParsedBankOrUpiDetails, ParsedUpiUri } from '../utils/upiParser';
 
 const HEALTH_SUBCATS: HealthSubCategory[] = [
   'Doctor Consultation',
@@ -56,6 +60,10 @@ export const HealthTracker: React.FC = () => {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [notes, setNotes] = useState('');
   const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState('');
+  const [modalNotice, setModalNotice] = useState<UpiNotice | null>(null);
+  const [pageBanner, setPageBanner] = useState<string | null>(null);
 
   // Search & Filter
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,15 +89,29 @@ export const HealthTracker: React.FC = () => {
     setPaymentMode('UPI');
     setNotes('');
     setReceipts([]);
+    setUpiId('');
+    setPayeeName('');
+    setModalNotice(null);
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const applyParsedHealthUpi = (details: ParsedBankOrUpiDetails, parsedUri: ParsedUpiUri | null = null) => {
+    if (details.amount) setAmount(details.amount.toString());
+    if (details.date) setDate(details.date);
+    if (details.paymentMode) setPaymentMode(details.paymentMode);
+    if (details.payee) setPayeeName(details.payee);
+    if (details.notes) setNotes(prev => (prev.trim() ? prev : details.notes));
+    if (parsedUri) {
+      setUpiId(parsedUri.payeeAddress);
+      if (parsedUri.payeeName) setPayeeName(parsedUri.payeeName);
+    }
+  };
+
+  const saveMedicalRecord = async (overrideNotes?: string) => {
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       alert('Please enter a valid amount.');
-      return;
+      return false;
     }
 
     const now = new Date().toISOString();
@@ -101,7 +123,7 @@ export const HealthTracker: React.FC = () => {
       isHealth: true,
       healthSubCategory,
       paymentMode,
-      notes: notes.trim(),
+      notes: (overrideNotes !== undefined ? overrideNotes : notes).trim(),
       receipts,
       createdAt: now,
       updatedAt: now
@@ -110,6 +132,12 @@ export const HealthTracker: React.FC = () => {
     await db.expenses.add(record);
     scheduleAutoSync();
     setIsModalOpen(false);
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveMedicalRecord();
   };
 
   const handleDelete = async (id?: number) => {
@@ -199,6 +227,22 @@ export const HealthTracker: React.FC = () => {
       </div>
 
       {/* Period Filter */}
+      {pageBanner && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-rose-500 shrink-0" />
+            {pageBanner}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPageBanner(null)}
+            className="text-rose-600 dark:text-rose-300 hover:opacity-75"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <PeriodFilter
         value={periodFilter}
         onChange={setPeriodFilter}
@@ -359,6 +403,31 @@ export const HealthTracker: React.FC = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4">
+              {modalNotice && (
+                <div
+                  className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${
+                    modalNotice.type === 'success'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                      : modalNotice.type === 'error'
+                      ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                      : 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                  }`}
+                >
+                  {modalNotice.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span className="flex-1">{modalNotice.text}</span>
+                </div>
+              )}
+
+              <UpiSmsQuickFill
+                buttonLabel="Auto-Fill Medical Entry"
+                onAutoFill={applyParsedHealthUpi}
+                onNotify={setModalNotice}
+              />
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -447,7 +516,38 @@ export const HealthTracker: React.FC = () => {
                 onChange={setReceipts}
                 onAutoFillAmount={amt => setAmount(amt.toString())}
                 onAutoFillDate={dStr => setDate(dStr)}
+                onAutoFillDetails={details => applyParsedHealthUpi(details)}
               />
+
+              {paymentMode === 'UPI' && (
+                <UpiPaySection
+                  amount={parseFloat(amount) || 0}
+                  defaultNote={notes}
+                  initialUpiId={upiId}
+                  initialPayeeName={payeeName}
+                  accentColor="rose"
+                  confirmLabel="Yes, Paid — Save Medical Entry"
+                  onPayeeNameChange={setPayeeName}
+                  onQrOrUriParsed={(parsed) => {
+                    if (parsed.amount && !amount) setAmount(parsed.amount.toString());
+                    if (parsed.note && !notes) setNotes(parsed.note);
+                  }}
+                  onPaymentSuccess={async ({ txnRef, upiId: paidUpi, payeeLabel, amount: paidAmt }) => {
+                    const baseNote = notes.trim() || `Paid to ${payeeLabel}`;
+                    const finalNote = txnRef
+                      ? `${baseNote} • UPI Txn: ${txnRef}`
+                      : `${baseNote} • UPI (${paidUpi})`;
+                    const saved = await saveMedicalRecord(finalNote);
+                    if (saved) {
+                      setPageBanner(
+                        `Paid ${formatCurrency(paidAmt)} via UPI & logged medical entry${txnRef ? ` (Ref: ${txnRef})` : ''}!`
+                      );
+                      window.setTimeout(() => setPageBanner(null), 6000);
+                    }
+                  }}
+                  onNotify={setModalNotice}
+                />
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
                 <button
