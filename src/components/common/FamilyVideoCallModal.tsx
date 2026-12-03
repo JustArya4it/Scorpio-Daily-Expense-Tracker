@@ -21,6 +21,9 @@ import {
 } from '../../utils/webrtcCall';
 import { normalizeEmail } from '../../utils/familyMessages';
 
+const TRANSPARENT_POSTER =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 function formatCallDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
@@ -89,15 +92,19 @@ export const FamilyVideoCallModal: React.FC = () => {
     });
   };
 
-  // Sync ref elements if streams exist when UI re-renders
+  // Attach streams ONLY if the element does not already point to the same MediaStream
   useEffect(() => {
-    if (localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+    const localEl = localVideoRef.current;
+    if (localEl && localStreamRef.current && localEl.srcObject !== localStreamRef.current) {
+      localEl.srcObject = localStreamRef.current;
+      localEl.play().catch(() => {});
     }
-    if (remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    const remoteEl = remoteVideoRef.current;
+    if (remoteEl && remoteStreamRef.current && remoteEl.srcObject !== remoteStreamRef.current) {
+      remoteEl.srcObject = remoteStreamRef.current;
+      remoteEl.play().catch(() => {});
     }
-  });
+  }, [activeVideoCall?.callId, hasRemoteStream]);
 
   // Live call duration timer while connected
   useEffect(() => {
@@ -149,8 +156,9 @@ export const FamilyVideoCallModal: React.FC = () => {
 
         localStreamRef.current = stream;
         if (!videoEnabled) setIsCameraOff(true);
-        if (localVideoRef.current) {
+        if (localVideoRef.current && localVideoRef.current.srcObject !== stream) {
           localVideoRef.current.srcObject = stream;
+          localVideoRef.current.play().catch(() => {});
         }
 
         const pc = new RTCPeerConnection(RTC_CONFIG);
@@ -164,8 +172,9 @@ export const FamilyVideoCallModal: React.FC = () => {
           const remoteStream = event.streams[0] || new MediaStream([event.track]);
           remoteStreamRef.current = remoteStream;
           setHasRemoteStream(true);
-          if (remoteVideoRef.current) {
+          if (remoteVideoRef.current && remoteVideoRef.current.srcObject !== remoteStream) {
             remoteVideoRef.current.srcObject = remoteStream;
+            remoteVideoRef.current.play().catch(() => {});
           }
         };
 
@@ -448,13 +457,16 @@ export const FamilyVideoCallModal: React.FC = () => {
         ref={remoteVideoRef}
         autoPlay
         playsInline
-        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-          hasRemoteStream ? 'opacity-100' : 'opacity-0'
+        controls={false}
+        disablePictureInPicture
+        poster={TRANSPARENT_POSTER}
+        className={`video-call-surface absolute inset-0 w-full h-full object-cover ${
+          hasRemoteStream ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       />
 
-      {/* Fallback Center Avatar while Ringing / Connecting / Camera off */}
-      {(!hasRemoteStream || activeVideoCall.status !== 'connected') && (
+      {/* Fallback Center Avatar while waiting for remote video stream */}
+      {!hasRemoteStream && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-4 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900">
           <div className="p-1.5 rounded-full ring-4 ring-emerald-500/30">
             <UserAvatar
@@ -527,10 +539,13 @@ export const FamilyVideoCallModal: React.FC = () => {
             autoPlay
             playsInline
             muted
+            controls={false}
+            disablePictureInPicture
+            poster={TRANSPARENT_POSTER}
             style={{
               transform: `${mirrorSelf ? 'scaleX(-1) ' : ''}rotate(${videoRotation}deg)`.trim() || 'none'
             }}
-            className={`w-full h-full object-cover ${
+            className={`video-call-surface w-full h-full object-cover ${
               isCameraOff ? 'opacity-0' : 'opacity-100'
             }`}
           />

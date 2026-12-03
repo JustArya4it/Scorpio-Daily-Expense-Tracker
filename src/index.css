@@ -37,3 +37,12 @@
 .safe-area-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
+/* Hide Chromium/Android WebView default overlay controls & play button on live WebRTC feeds */
+.video-call-surface::-webkit-media-controls,
+.video-call-surface::-webkit-media-controls-enclosure,
+.video-call-surface::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+}
