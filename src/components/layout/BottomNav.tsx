@@ -32,7 +32,8 @@ const MORE_TABS = [
 
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const { incomingRequests } = useDatabase();
+  const { incomingRequests, totalUnreadFamilyMessages } = useDatabase();
+  const familyBadgeCount = incomingRequests.length + totalUnreadFamilyMessages;
 
   return (
     <>
@@ -72,9 +73,13 @@ export const BottomNav: React.FC = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <p className="font-semibold text-sm">{item.label}</p>
-                        {item.to === '/family' && incomingRequests.length > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums">
-                            {incomingRequests.length}
+                        {item.to === '/family' && familyBadgeCount > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-white text-[10px] font-bold tabular-nums ${
+                              totalUnreadFamilyMessages > 0 ? 'bg-emerald-600' : 'bg-amber-500'
+                            }`}
+                          >
+                            {familyBadgeCount}
                           </span>
                         )}
                       </div>
@@ -118,8 +123,12 @@ export const BottomNav: React.FC = () => {
             className="relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
           >
             <MoreHorizontal className="w-5 h-5" />
-            {incomingRequests.length > 0 && (
-              <span className="absolute top-1 right-2.5 w-2 h-2 rounded-full bg-amber-500" />
+            {familyBadgeCount > 0 && (
+              <span
+                className={`absolute top-1 right-2.5 w-2 h-2 rounded-full ${
+                  totalUnreadFamilyMessages > 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
             )}
             <span className="text-[10px] mt-0.5">More</span>
           </button>

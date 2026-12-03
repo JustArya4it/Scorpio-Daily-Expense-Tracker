@@ -215,6 +215,17 @@ export interface FamilyConfig {
   updatedAt: string;
 }
 
+export interface FamilyMessage {
+  id: string;
+  senderEmail: string;
+  senderName: string;
+  recipientEmail: string;
+  recipientName?: string;
+  text: string;
+  sentAt: string; // ISO timestamp
+  source?: 'drive' | 'local';
+}
+
 export interface ExportDataPayload {
   version: string;
   exportedAt: string;
@@ -243,6 +254,6 @@ export interface SyncNotification {
   stats: ImportStats;
   recentExpenses?: ExpenseRecord[];
   timestamp: string;
-  kind?: 'sync' | 'permission_request' | 'lend_reminder';
+  kind?: 'sync' | 'permission_request' | 'lend_reminder' | 'family_message';
   actionRoute?: string;
 }

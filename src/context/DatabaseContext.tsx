@@ -2,8 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import {
+  fetchFamilyMessagesFromDrive,
   fetchIncomingPermissionRequestsFromDrive,
   fetchSharedFamilySummariesFromDrive,
+  publishFamilyMessagesToDrive,
   publishFamilySummaryToDrive,
   syncWithGoogleDrive
 } from '../services/googleDrive';
@@ -17,11 +19,23 @@ import {
   removeLocalPermissionRequest,
   saveFamilyConfig
 } from '../utils/familySharing';
+import {
+  computeUnreadByEmail,
+  loadFamilyMessages,
+  loadLocalIncomingFamilyMessages,
+  loadMessageReadMap,
+  mergeFamilyMessages,
+  normalizeEmail,
+  pushLocalFamilyMessage,
+  saveFamilyMessages,
+  saveMessageReadMap
+} from '../utils/familyMessages';
 import type {
   BillType,
   BudgetConfig,
   ExpenseCategory,
   FamilyConfig,
+  FamilyMessage,
   FamilyPermissionRequest,
   GrantedFamilyShare,
   HealthSubCategory,
@@ -78,6 +92,16 @@ interface DatabaseContextType {
   denyPermissionRequest: (req: FamilyPermissionRequest) => void;
   approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
   checkIncomingPermissionRequests: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyPermissionRequest[]>;
+  familyMessages: FamilyMessage[];
+  unreadFamilyMessagesByEmail: Record<string, number>;
+  totalUnreadFamilyMessages: number;
+  sendFamilyMessage: (
+    recipientEmail: string,
+    recipientName: string,
+    text: string
+  ) => Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }>;
+  refreshFamilyMessages: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyMessage[]>;
+  markFamilyThreadRead: (peerEmail: string) => void;
   pendingSharedChoice: SharedExpenseDraft | null;
   chooseSharedDestination: (dest: ShareDestination) => void;
   dismissSharedChoice: () => void;
@@ -114,6 +138,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [incomingRequests, setIncomingRequests] = useState<FamilyPermissionRequest[]>([]);
   const [isPopupHidden, setIsPopupHidden] = useState(false);
   const notifiedRequestIdsRef = useRef<Set<string>>(new Set());
+  const [familyMessages, setFamilyMessages] = useState<FamilyMessage[]>(() => loadFamilyMessages(user.email));
+  const [messageReadMap, setMessageReadMap] = useState<Record<string, string>>(() => loadMessageReadMap(user.email));
+  const notifiedMessageIdsRef = useRef<Set<string>>(new Set());
   const [pendingSharedChoice, setPendingSharedChoice] = useState<SharedExpenseDraft | null>(null);
   const [pendingSharedExpense, setPendingSharedExpense] = useState<SharedExpenseDraft | null>(null);
   const [processingSharedExpense, setProcessingSharedExpense] = useState(false);
@@ -450,20 +477,212 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const incomingPermissionRequest = !isPopupHidden && incomingRequests.length > 0 ? incomingRequests[0] : null;
 
+  const unreadFamilyMessagesByEmail = useMemo(
+    () => computeUnreadByEmail(familyMessages, user.email, messageReadMap),
+    [familyMessages, user.email, messageReadMap]
+  );
+
+  const totalUnreadFamilyMessages = useMemo(
+    () => Object.values(unreadFamilyMessagesByEmail).reduce((sum, n) => sum + n, 0),
+    [unreadFamilyMessagesByEmail]
+  );
+
+  const markFamilyThreadRead = useCallback(
+    (peerEmail: string) => {
+      const peer = normalizeEmail(peerEmail);
+      if (!peer) return;
+      const nowIso = new Date().toISOString();
+      setMessageReadMap(prev => {
+        const next = { ...prev, [peer]: nowIso };
+        saveMessageReadMap(user.email, next);
+        return next;
+      });
+    },
+    [user.email]
+  );
+
+  const refreshFamilyMessages = useCallback(
+    async (overrideToken?: string, throwOnAuthError: boolean = false): Promise<FamilyMessage[]> => {
+      const existing = loadFamilyMessages(user.email);
+      const localIncoming = !user.isGuest ? loadLocalIncomingFamilyMessages(user.email) : [];
+      let driveMsgs: FamilyMessage[] = [];
+      const tokenToUse = overrideToken || accessToken;
+      const normalizedMe = normalizeEmail(user.email);
+
+      if (!user.isGuest && tokenToUse && navigator.onLine) {
+        try {
+          driveMsgs = await fetchFamilyMessagesFromDrive(tokenToUse, user.email, { throwOnAuthError });
+        } catch (err) {
+          if (throwOnAuthError) throw err;
+        }
+      }
+
+      const { merged, newlyAddedIncoming } = mergeFamilyMessages(
+        existing,
+        [...localIncoming, ...driveMsgs],
+        user.email
+      );
+
+      // Flush any locally queued outgoing messages once Drive is online
+      let finalMessages = merged;
+      if (!user.isGuest && tokenToUse && navigator.onLine) {
+        const pendingOutbox = merged.filter(
+          m => normalizeEmail(m.senderEmail) === normalizedMe && m.source !== 'drive'
+        );
+        if (pendingOutbox.length > 0) {
+          try {
+            await publishFamilyMessagesToDrive(user.email, user.name, tokenToUse, merged);
+            finalMessages = merged.map(m =>
+              normalizeEmail(m.senderEmail) === normalizedMe ? { ...m, source: 'drive' as const } : m
+            );
+          } catch {}
+        }
+      }
+
+      if (finalMessages.length !== existing.length || finalMessages !== merged || newlyAddedIncoming.length > 0) {
+        saveFamilyMessages(user.email, finalMessages);
+      }
+      setFamilyMessages(finalMessages);
+
+      if (newlyAddedIncoming.length > 0) {
+        const currentReadMap = loadMessageReadMap(user.email);
+        const unnotified = newlyAddedIncoming.filter(m => {
+          if (notifiedMessageIdsRef.current.has(m.id)) return false;
+          const lastReadIso = currentReadMap[normalizeEmail(m.senderEmail)] || '';
+          return !lastReadIso || m.sentAt > lastReadIso;
+        });
+
+        if (unnotified.length > 0) {
+          unnotified.forEach(m => notifiedMessageIdsRef.current.add(m.id));
+          const latest = unnotified[unnotified.length - 1];
+          const senderLabel = latest.senderName || latest.senderEmail;
+          const msgBody = unnotified.length > 1
+            ? `${senderLabel}: "${latest.text}" (+${unnotified.length - 1} more)`
+            : `${senderLabel}: "${latest.text}"`;
+
+          setSyncNotification({
+            id: `fam-msg-${latest.id}`,
+            title: `Message from ${senderLabel}`,
+            message: latest.text,
+            kind: 'family_message',
+            actionRoute: '/family',
+            stats: {
+              newExpenses: 0,
+              newBills: 0,
+              newLoans: 0,
+              newDeposits: 0,
+              totalNew: unnotified.length
+            },
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+
+          showLocalNotification({
+            id: `fam_msg_${latest.id}`,
+            title: `Message from ${senderLabel}`,
+            body: msgBody
+          }).catch(() => {});
+        }
+      }
+
+      return finalMessages;
+    },
+    [user.email, user.name, user.isGuest, accessToken]
+  );
+
+  const sendFamilyMessage = useCallback(
+    async (
+      recipientEmail: string,
+      recipientName: string,
+      rawText: string
+    ): Promise<{ ok: boolean; syncedToDrive: boolean; error?: string }> => {
+      const text = rawText.trim();
+      const targetEmail = normalizeEmail(recipientEmail);
+      if (!text || !targetEmail || !targetEmail.includes('@')) {
+        return { ok: false, syncedToDrive: false, error: 'Valid recipient Gmail and message text required.' };
+      }
+
+      const newMsg: FamilyMessage = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        senderEmail: normalizeEmail(user.email),
+        senderName: user.name || user.email.split('@')[0],
+        recipientEmail: targetEmail,
+        recipientName: recipientName?.trim() || undefined,
+        text,
+        sentAt: new Date().toISOString(),
+        source: 'local'
+      };
+
+      const existing = loadFamilyMessages(user.email);
+      let nextMessages = [...existing, newMsg];
+      saveFamilyMessages(user.email, nextMessages);
+      pushLocalFamilyMessage(newMsg);
+      setFamilyMessages(nextMessages);
+      markFamilyThreadRead(targetEmail);
+
+      if (user.isGuest || !navigator.onLine) {
+        return {
+          ok: true,
+          syncedToDrive: false,
+          error: user.isGuest ? 'Guest mode: saved locally only.' : 'Offline: queued to send when online.'
+        };
+      }
+
+      let tokenToUse = accessToken;
+      if (!tokenToUse) {
+        tokenToUse = await refreshAccessToken(false);
+      }
+      if (!tokenToUse) {
+        return { ok: true, syncedToDrive: false, error: 'Google session expired; queued locally.' };
+      }
+
+      const publishWithToken = async (tok: string) => {
+        await publishFamilyMessagesToDrive(user.email, user.name, tok, nextMessages);
+      };
+
+      try {
+        await publishWithToken(tokenToUse);
+        nextMessages = nextMessages.map(m => (m.id === newMsg.id ? { ...m, source: 'drive' as const } : m));
+        saveFamilyMessages(user.email, nextMessages);
+        setFamilyMessages(nextMessages);
+        return { ok: true, syncedToDrive: true };
+      } catch (err: any) {
+        const msg = err?.message || '';
+        if (msg.includes('401') || msg.includes('UNAUTHENTICATED')) {
+          const freshToken = await refreshAccessToken(false);
+          if (freshToken) {
+            try {
+              await publishWithToken(freshToken);
+              nextMessages = nextMessages.map(m => (m.id === newMsg.id ? { ...m, source: 'drive' as const } : m));
+              saveFamilyMessages(user.email, nextMessages);
+              setFamilyMessages(nextMessages);
+              return { ok: true, syncedToDrive: true };
+            } catch {}
+          }
+        }
+        return { ok: true, syncedToDrive: false, error: err?.message || 'Drive upload delayed; saved locally.' };
+      }
+    },
+    [user.email, user.name, user.isGuest, accessToken, refreshAccessToken, markFamilyThreadRead]
+  );
+
   useEffect(() => {
     setBudgetConfig(loadBudgetConfig(user.email));
     setFamilyConfig(loadFamilyConfig(user.email));
+    setFamilyMessages(loadFamilyMessages(user.email));
+    setMessageReadMap(loadMessageReadMap(user.email));
     checkIncomingPermissionRequests();
+    refreshFamilyMessages();
 
     const onHashChange = () => {
       checkIncomingPermissionRequests();
     };
     window.addEventListener('hashchange', onHashChange);
 
-    // Periodically check Drive for incoming permission requests while app is active
+    // Periodically check Drive for incoming permission requests & family messages while app is active
     const pollInterval = window.setInterval(() => {
       if (!user.isGuest && accessToken && navigator.onLine && document.visibilityState === 'visible') {
         checkIncomingPermissionRequests();
+        refreshFamilyMessages();
       }
     }, 25000);
 
@@ -471,7 +690,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       window.removeEventListener('hashchange', onHashChange);
       window.clearInterval(pollInterval);
     };
-  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests]);
+  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests, refreshFamilyMessages]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
@@ -539,6 +758,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       setFamilyConfig(refreshedFamily);
       checkIncomingPermissionRequests(tokenToUse);
+      refreshFamilyMessages(tokenToUse);
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: res.syncedAt,
@@ -646,7 +866,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }, 1000);
       }
     }
-  }, [user.email, user.name, user.isGuest, accessToken, hasFamilyDriveReadScope, refreshAccessToken, checkIncomingPermissionRequests]);
+  }, [user.email, user.name, user.isGuest, accessToken, hasFamilyDriveReadScope, refreshAccessToken, checkIncomingPermissionRequests, refreshFamilyMessages]);
 
   // Debounced auto-sync scheduler for mutations
   const scheduleAutoSync = useCallback((delayMs: number = 2500) => {
@@ -859,6 +1079,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         denyPermissionRequest,
         approvePermissionRequest,
         checkIncomingPermissionRequests,
+        familyMessages,
+        unreadFamilyMessagesByEmail,
+        totalUnreadFamilyMessages,
+        sendFamilyMessage,
+        refreshFamilyMessages,
+        markFamilyThreadRead,
         pendingSharedChoice,
         chooseSharedDestination,
         dismissSharedChoice,

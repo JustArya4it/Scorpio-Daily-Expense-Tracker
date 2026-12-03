@@ -17,10 +17,13 @@ import {
   HeartPulse,
   AlertOctagon,
   Upload,
-  FileCheck2
+  FileCheck2,
+  MessageCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
+import { FamilyChatModal } from '../components/common/FamilyChatModal';
+import { getThreadMessages, normalizeEmail } from '../utils/familyMessages';
 import type {
   FamilyMemberConnection,
   FamilyPermissionRequest,
@@ -56,8 +59,18 @@ export const FamilySharing: React.FC = () => {
     incomingRequests,
     approvePermissionRequest,
     denyPermissionRequest,
-    checkIncomingPermissionRequests
+    checkIncomingPermissionRequests,
+    familyMessages,
+    unreadFamilyMessagesByEmail,
+    totalUnreadFamilyMessages,
+    refreshFamilyMessages
   } = useDatabase();
+
+  const [chatPeer, setChatPeer] = useState<{
+    email: string;
+    name: string;
+    relationship?: FamilyRelationship;
+  } | null>(null);
 
   const [reqIncludeBudgetMap, setReqIncludeBudgetMap] = useState<Record<string, boolean>>({});
   const [processingReqId, setProcessingReqId] = useState<string | null>(null);
@@ -102,6 +115,23 @@ export const FamilySharing: React.FC = () => {
       familyConfig.grantedShares
     );
   }, [user.email, user.name, expenses, budgetConfig, familyConfig.grantedShares]);
+
+  const unreadSenders = useMemo(() => {
+    const entries = Object.entries(unreadFamilyMessagesByEmail).filter(([, count]) => count > 0);
+    return entries.map(([email, count]) => {
+      const conn = familyConfig.connections.find(c => normalizeEmail(c.email) === email);
+      const share = familyConfig.grantedShares.find(s => normalizeEmail(s.viewerEmail) === email);
+      const thread = getThreadMessages(familyMessages, user.email, email);
+      const latest = thread[thread.length - 1];
+      return {
+        email,
+        count,
+        name: conn?.name || share?.viewerName || latest?.senderName || email.split('@')[0],
+        relationship: conn?.relationship || share?.relationship,
+        latestText: latest?.text || ''
+      };
+    });
+  }, [unreadFamilyMessagesByEmail, familyConfig.connections, familyConfig.grantedShares, familyMessages, user.email]);
 
   const handleCopyText = async (text: string, id: string) => {
     try {
@@ -347,9 +377,10 @@ export const FamilySharing: React.FC = () => {
     setIsRefreshing(true);
     setStatusBanner(null);
     try {
-      const { result: found } = await runWithDriveReadToken(token =>
+      const { token: readToken, result: found } = await runWithDriveReadToken(token =>
         checkIncomingPermissionRequests(token, true)
       );
+      await refreshFamilyMessages(readToken);
       if (found.length > 0) {
         setStatusBanner({
           text: `Found ${found.length} pending permission ${found.length === 1 ? 'request' : 'requests'} below.`,
@@ -450,6 +481,7 @@ export const FamilySharing: React.FC = () => {
         fetchSharedFamilySummariesFromDrive(token, user.email, familyConfig.connections)
       );
       await checkIncomingPermissionRequests(readToken);
+      await refreshFamilyMessages(readToken);
 
       updateFamilyConfig({
         ...familyConfig,
@@ -794,6 +826,61 @@ export const FamilySharing: React.FC = () => {
         </div>
       )}
 
+      {/* INCOMING UNREAD MESSAGES BANNER */}
+      {totalUnreadFamilyMessages > 0 && unreadSenders.length > 0 && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-800 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Unread Family & Friends {totalUnreadFamilyMessages === 1 ? 'Message' : `Messages (${totalUnreadFamilyMessages})`}
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white tabular-nums">
+              {totalUnreadFamilyMessages} New
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {unreadSenders.map(sender => (
+              <div
+                key={sender.email}
+                className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                      {sender.name}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold tabular-nums">
+                      {sender.count}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                    {sender.latestText}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setChatPeer({
+                      email: sender.email,
+                      name: sender.name,
+                      relationship: sender.relationship
+                    })
+                  }
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Reply
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* INCOMING PERMISSION REQUESTS FORM (Always visible when requests exist) */}
       {incomingRequests.length > 0 && (
         <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 shadow-sm space-y-3">
@@ -1001,6 +1088,9 @@ export const FamilySharing: React.FC = () => {
                 }
 
                 const sortedCategories = Object.entries(categoryBreakdown).sort((a, b) => b[1] - a[1]);
+                const threadMsgs = getThreadMessages(familyMessages, user.email, conn.email);
+                const latestMsg = threadMsgs[threadMsgs.length - 1];
+                const unreadCount = unreadFamilyMessagesByEmail[normalizeEmail(conn.email)] || 0;
                 const budgetLimit =
                   summary?.includeBudgetStatus
                     ? activeView === 'year'
@@ -1048,17 +1138,64 @@ export const FamilySharing: React.FC = () => {
                             )}
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">{conn.email}</p>
+                          {latestMsg && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setChatPeer({
+                                  email: conn.email,
+                                  name: conn.name,
+                                  relationship: conn.relationship
+                                })
+                              }
+                              className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline text-left max-w-full"
+                            >
+                              <MessageCircle className="w-3 h-3 shrink-0" />
+                              <span className="truncate max-w-[220px] sm:max-w-xs">
+                                {normalizeEmail(latestMsg.senderEmail) === normalizeEmail(user.email)
+                                  ? `You: ${latestMsg.text}`
+                                  : `${conn.name}: ${latestMsg.text}`}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveConnection(conn.id)}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                        title="Remove connection"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChatPeer({
+                              email: conn.email,
+                              name: conn.name,
+                              relationship: conn.relationship
+                            })
+                          }
+                          className={`relative min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${
+                            unreadCount > 0
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/70'
+                          }`}
+                          title={`Message ${conn.name}`}
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span className="hidden sm:inline">Message</span>
+                          {unreadCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-white text-emerald-700 text-[10px] font-black tabular-nums leading-none">
+                              {unreadCount}
+                            </span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveConnection(conn.id)}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                          title="Remove connection"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Pending, Revoked, or Active Summary */}
@@ -1379,12 +1516,18 @@ export const FamilySharing: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-3">
-              {familyConfig.grantedShares.map(share => (
+              {familyConfig.grantedShares.map(share => {
+                const shareUnread = unreadFamilyMessagesByEmail[normalizeEmail(share.viewerEmail)] || 0;
+                const shareThread = getThreadMessages(familyMessages, user.email, share.viewerEmail);
+                const shareLatest = shareThread[shareThread.length - 1];
+                const shareDisplayName = share.viewerName || share.viewerEmail.split('@')[0];
+
+                return (
                 <div
                   key={share.id}
                   className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
                         {share.viewerName || share.viewerEmail}
@@ -1402,17 +1545,54 @@ export const FamilySharing: React.FC = () => {
                       Agreed on {formatDate(share.agreedAt)} •{' '}
                       {share.includeBudgetStatus ? 'Includes budget status' : 'Totals only'}
                     </p>
+                    {shareLatest && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 truncate max-w-md flex items-center gap-1 pt-0.5">
+                        <MessageCircle className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          {normalizeEmail(shareLatest.senderEmail) === normalizeEmail(user.email)
+                            ? `You: ${shareLatest.text}`
+                            : `${shareDisplayName}: ${shareLatest.text}`}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleRevokeShare(share)}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-bold transition"
-                  >
-                    Revoke Permission
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChatPeer({
+                          email: share.viewerEmail,
+                          name: shareDisplayName,
+                          relationship: share.relationship
+                        })
+                      }
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                        shareUnread > 0
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      }`}
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      Message
+                      {shareUnread > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-white text-emerald-700 text-[10px] font-black tabular-nums leading-none">
+                          {shareUnread}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeShare(share)}
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-bold transition"
+                    >
+                      Revoke Permission
+                    </button>
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1725,6 +1905,14 @@ export const FamilySharing: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {chatPeer && (
+        <FamilyChatModal
+          peerEmail={chatPeer.email}
+          peerName={chatPeer.name}
+          relationship={chatPeer.relationship}
+          onClose={() => setChatPeer(null)}
+        />
       )}
     </div>
   );

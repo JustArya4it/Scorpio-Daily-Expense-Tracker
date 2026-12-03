@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CloudDownload, X, ArrowRight, Sparkles, User, BellRing } from 'lucide-react';
+import { CloudDownload, X, ArrowRight, Sparkles, User, BellRing, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDatabase } from '../../context/DatabaseContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -39,6 +39,7 @@ export const SyncToastNotification: React.FC = () => {
 
   const isPermissionRequest = syncNotification.kind === 'permission_request';
   const isLendReminder = syncNotification.kind === 'lend_reminder';
+  const isFamilyMessage = syncNotification.kind === 'family_message';
   const hasExpenses = syncNotification.stats.newExpenses > 0;
   const hasBills = syncNotification.stats.newBills > 0;
   const hasDeposits = syncNotification.stats.newDeposits > 0;
@@ -58,6 +59,8 @@ export const SyncToastNotification: React.FC = () => {
           >
             {isLendReminder ? (
               <BellRing className="w-5 h-5 animate-pulse" />
+            ) : isFamilyMessage ? (
+              <MessageCircle className="w-5 h-5 animate-pulse" />
             ) : (
               <CloudDownload className="w-5 h-5 animate-bounce" />
             )}
@@ -70,7 +73,7 @@ export const SyncToastNotification: React.FC = () => {
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                 {syncNotification.title}
               </h4>
-              {!isPermissionRequest && !isLendReminder && (
+              {!isPermissionRequest && !isLendReminder && !isFamilyMessage && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
                   +{syncNotification.stats.totalNew} New
                 </span>
@@ -140,6 +143,8 @@ export const SyncToastNotification: React.FC = () => {
                   <span>
                     {isPermissionRequest
                       ? 'Review & Approve / Deny'
+                      : isFamilyMessage
+                      ? 'Open Family Chat'
                       : isLendReminder
                       ? 'Open Daily Expenses'
                       : 'View in Expenses'}

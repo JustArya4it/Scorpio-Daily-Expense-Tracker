@@ -26,7 +26,8 @@ const NAV_ITEMS = [
 ];
 
 export const Sidebar: React.FC = () => {
-  const { incomingRequests } = useDatabase();
+  const { incomingRequests, totalUnreadFamilyMessages } = useDatabase();
+  const familyBadgeCount = incomingRequests.length + totalUnreadFamilyMessages;
 
   return (
     <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-[calc(100vh-4rem)] p-4 space-y-1">
@@ -53,9 +54,13 @@ export const Sidebar: React.FC = () => {
           >
             <Icon className="w-5 h-5" />
             <span className="flex-1">{item.label}</span>
-            {item.to === '/family' && incomingRequests.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums">
-                {incomingRequests.length}
+            {item.to === '/family' && familyBadgeCount > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-white text-[10px] font-bold tabular-nums ${
+                  totalUnreadFamilyMessages > 0 ? 'bg-emerald-600' : 'bg-amber-500'
+                }`}
+              >
+                {familyBadgeCount}
               </span>
             )}
           </NavLink>

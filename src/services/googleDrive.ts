@@ -10,6 +10,7 @@ import type {
   ExpenseRecord,
   ExportDataPayload,
   FamilyMemberConnection,
+  FamilyMessage,
   FamilyPermissionRequest,
   FamilySummaryData,
   GrantedFamilyShare,
@@ -20,6 +21,7 @@ const DRIVE_FOLDER_NAME = 'ScorpioExpenseTracker_Data';
 const DATA_FILE_NAME = 'finance_data.json';
 const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
 const FAMILY_REQUEST_FILE_NAME = 'scorpio_permission_requests.json';
+const FAMILY_MESSAGES_FILE_NAME = 'scorpio_family_messages.json';
 
 interface DriveFile {
   id: string;
@@ -686,4 +688,199 @@ export async function fetchIncomingPermissionRequestsFromDrive(
   }
 
   return incoming;
+}
+
+/**
+ * Publishes all outgoing messages sent by the current user to their Google Drive
+ * and grants read-only access to each recipient's Gmail so their app receives them.
+ */
+export async function publishFamilyMessagesToDrive(
+  senderEmail: string,
+  senderName: string,
+  accessToken: string,
+  sentMessages: FamilyMessage[]
+): Promise<string> {
+  const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+  const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_MESSAGES_FILE_NAME);
+
+  const normalizedSender = senderEmail.toLowerCase().trim();
+  const outbound = sentMessages
+    .filter(m => m.senderEmail?.toLowerCase().trim() === normalizedSender)
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+  const compactOutbound = outbound.length > 250 ? outbound.slice(outbound.length - 250) : outbound;
+
+  const payload = {
+    version: '1.0',
+    senderEmail: normalizedSender,
+    senderName: senderName || normalizedSender,
+    updatedAt: new Date().toISOString(),
+    messages: compactOutbound
+  };
+
+  const fileId = await uploadFileContent(
+    accessToken,
+    folderId,
+    FAMILY_MESSAGES_FILE_NAME,
+    JSON.stringify(payload, null, 2),
+    existingFile?.id
+  );
+
+  const existingPermEmails = new Set<string>();
+  try {
+    const permsRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?fields=permissions(id,emailAddress)`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (permsRes.ok) {
+      const permsData = await permsRes.json();
+      for (const p of permsData.permissions || []) {
+        if (p.emailAddress) existingPermEmails.add(p.emailAddress.toLowerCase().trim());
+      }
+    }
+  } catch {}
+
+  const uniqueRecipients = Array.from(
+    new Set(
+      compactOutbound
+        .map(m => m.recipientEmail?.toLowerCase().trim())
+        .filter((e): e is string => Boolean(e && e.includes('@') && e !== normalizedSender))
+    )
+  );
+
+  for (const recipientEmail of uniqueRecipients) {
+    if (existingPermEmails.has(recipientEmail)) continue;
+    try {
+      let permRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'user',
+            emailAddress: recipientEmail
+          })
+        }
+      );
+
+      if (!permRes.ok && permRes.status === 400) {
+        permRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${fileId}/permissions`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              role: 'reader',
+              type: 'user',
+              emailAddress: recipientEmail
+            })
+          }
+        );
+      }
+
+      if (!permRes.ok) {
+        console.warn('Could not share family message file with', recipientEmail, await permRes.text());
+      }
+    } catch (err) {
+      console.warn('Family message Drive share error for', recipientEmail, err);
+    }
+  }
+
+  return fileId;
+}
+
+/**
+ * Fetches incoming family/friend messages addressed to myEmail from Drive shared files
+ * as well as the signed-in user's own sent message backup in ScorpioExpenseTracker_Data.
+ */
+export async function fetchFamilyMessagesFromDrive(
+  accessToken: string,
+  myEmail: string,
+  options?: { throwOnAuthError?: boolean }
+): Promise<FamilyMessage[]> {
+  const query = encodeURIComponent(`sharedWithMe = true and name = '${FAMILY_MESSAGES_FILE_NAME}' and trashed = false`);
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  let listRes: Response;
+  try {
+    listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  if (listRes.status === 401 || listRes.status === 403) {
+    if (options?.throwOnAuthError) {
+      throw new Error(`DRIVE_AUTH_${listRes.status}: Re-authorization needed to read family messages.`);
+    }
+    return [];
+  }
+  if (!listRes.ok) {
+    if (options?.throwOnAuthError) {
+      throw new Error(`Google Drive message check failed (${listRes.status}).`);
+    }
+    return [];
+  }
+
+  const listData = await listRes.json();
+  const files: { id: string }[] = listData.files || [];
+  const normalizedMe = myEmail.toLowerCase().trim();
+  const collected: FamilyMessage[] = [];
+
+  for (const file of files) {
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const msgs: FamilyMessage[] = Array.isArray(data?.messages) ? data.messages : [];
+      for (const m of msgs) {
+        if (
+          m &&
+          m.id &&
+          m.senderEmail &&
+          typeof m.text === 'string' &&
+          m.sentAt &&
+          m.recipientEmail?.toLowerCase().trim() === normalizedMe
+        ) {
+          collected.push({ ...m, source: 'drive' });
+        }
+      }
+    } catch {}
+  }
+
+  // Also restore own sent messages backup from user's Drive folder if available
+  try {
+    const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+    const ownFile = await findFileInFolder(accessToken, folderId, FAMILY_MESSAGES_FILE_NAME);
+    if (ownFile?.id) {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${ownFile.id}?alt=media`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const ownMsgs: FamilyMessage[] = Array.isArray(data?.messages) ? data.messages : [];
+        for (const m of ownMsgs) {
+          if (m && m.id && m.senderEmail && m.recipientEmail && typeof m.text === 'string' && m.sentAt) {
+            collected.push({ ...m, source: 'drive' });
+          }
+        }
+      }
+    }
+  } catch {}
+
+  return collected;
 }
