@@ -7,6 +7,7 @@ import { BottomNav } from './BottomNav';
 import { MigrationModal } from '../common/MigrationModal';
 import { SyncToastNotification } from '../common/SyncToastNotification';
 import { FamilyPermissionRequestModal } from '../common/FamilyPermissionRequestModal';
+import { SharedUpiDestinationModal } from '../common/SharedUpiDestinationModal';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAppLock } from '../../context/AppLockContext';
 
@@ -17,8 +18,11 @@ export const Layout: React.FC = () => {
   const location = useLocation();
 
   useEffect(() => {
-    if (pendingSharedExpense && !isLocked && location.pathname !== '/expenses') {
-      navigate('/expenses');
+    if (!pendingSharedExpense || isLocked) return;
+    const dest = pendingSharedExpense.targetDestination || 'expenses';
+    const targetPath = dest === 'health' ? '/health' : dest === 'bills' ? '/bills' : '/expenses';
+    if (location.pathname !== targetPath) {
+      navigate(targetPath);
     }
   }, [pendingSharedExpense, isLocked, location.pathname, navigate]);
 
@@ -45,6 +49,7 @@ export const Layout: React.FC = () => {
       <BottomNav />
       <MigrationModal />
       <FamilyPermissionRequestModal />
+      <SharedUpiDestinationModal />
     </div>
   );
 };

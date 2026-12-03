@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   HeartPulse,
@@ -42,7 +42,7 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const HealthTracker: React.FC = () => {
-  const { db, scheduleAutoSync } = useDatabase();
+  const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const allExpenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
   // Filter only health expenses
@@ -64,6 +64,30 @@ export const HealthTracker: React.FC = () => {
   const [payeeName, setPayeeName] = useState('');
   const [modalNotice, setModalNotice] = useState<UpiNotice | null>(null);
   const [pageBanner, setPageBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingSharedExpense || pendingSharedExpense.targetDestination !== 'health') return;
+
+    setAmount(pendingSharedExpense.amount ? String(pendingSharedExpense.amount) : '');
+    setDate(pendingSharedExpense.date || getTodayDateString());
+    setHealthSubCategory(pendingSharedExpense.suggestedHealthSubCategory || 'Pharmacy & Medicines');
+    setTag('');
+    setPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
+    setNotes(pendingSharedExpense.notes || '');
+    setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);
+    setUpiId(pendingSharedExpense.upiId || '');
+    setPayeeName(pendingSharedExpense.payeeName || pendingSharedExpense.payee || '');
+    setModalNotice({
+      text: pendingSharedExpense.receipt
+        ? 'Auto-filled Health record from shared UPI screenshot! Review and tap Save Medical Expense.'
+        : pendingSharedExpense.upiId
+        ? 'Loaded shared UPI payment link — tap Pay via UPI App or adjust details.'
+        : 'Auto-filled Health record from shared payment text! Review and save.',
+      type: 'success'
+    });
+    setIsModalOpen(true);
+    clearPendingSharedExpense();
+  }, [pendingSharedExpense, clearPendingSharedExpense]);
 
   // Search & Filter
   const [searchQuery, setSearchQuery] = useState('');

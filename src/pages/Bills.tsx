@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CreditCard,
@@ -40,7 +40,7 @@ const BILL_TYPES: BillType[] = [
 ];
 
 export const Bills: React.FC = () => {
-  const { db, scheduleAutoSync } = useDatabase();
+  const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const bills = useLiveQuery(() => db.bills.reverse().sortBy('dueDate'), [db]);
 
   const today = getTodayDateString();
@@ -67,9 +67,41 @@ export const Bills: React.FC = () => {
   // UPI / Notification UI State
   const [billUpiId, setBillUpiId] = useState('');
   const [billPayeeName, setBillPayeeName] = useState('');
+  const [markAsAlreadyPaid, setMarkAsAlreadyPaid] = useState(false);
+  const [newBillPaymentMode, setNewBillPaymentMode] = useState<PaymentMode>('UPI');
   const [modalNotice, setModalNotice] = useState<UpiNotice | null>(null);
   const [payModalNotice, setPayModalNotice] = useState<UpiNotice | null>(null);
   const [pageBanner, setPageBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingSharedExpense || pendingSharedExpense.targetDestination !== 'bills') return;
+
+    setBillerName(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
+    setBillType(pendingSharedExpense.suggestedBillType || 'Credit Card');
+    setTag('');
+    setStatementDate('');
+    setDueDate(pendingSharedExpense.date || today);
+    setTotalDue(pendingSharedExpense.amount ? String(pendingSharedExpense.amount) : '');
+    setMinDue('');
+    setNotes(pendingSharedExpense.notes || '');
+    setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);
+    setBillUpiId(pendingSharedExpense.upiId || '');
+    setBillPayeeName(pendingSharedExpense.payeeName || pendingSharedExpense.payee || '');
+    // A shared UPI screenshot is usually a completed payment receipt; pre-select Paid when receipt/text isn't a pending UPI pay link
+    const isPaymentLinkOnly = Boolean(pendingSharedExpense.upiId && !pendingSharedExpense.receipt);
+    setMarkAsAlreadyPaid(!isPaymentLinkOnly);
+    setNewBillPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
+    setModalNotice({
+      text: pendingSharedExpense.receipt
+        ? 'Auto-filled Bill from shared UPI receipt! Verify biller details & "Already Paid" status, then save.'
+        : pendingSharedExpense.upiId
+        ? 'Loaded shared UPI payment link — tap Pay via UPI & Mark Paid or adjust details.'
+        : 'Auto-filled Bill from shared payment text! Review details and save.',
+      type: 'success'
+    });
+    setIsModalOpen(true);
+    clearPendingSharedExpense();
+  }, [pendingSharedExpense, clearPendingSharedExpense, today]);
 
   // Filter & Search
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'PAID' | 'OVERDUE'>('ALL');
@@ -100,6 +132,8 @@ export const Bills: React.FC = () => {
     setReceipts([]);
     setBillUpiId('');
     setBillPayeeName('');
+    setMarkAsAlreadyPaid(false);
+    setNewBillPaymentMode('UPI');
     setModalNotice(null);
     setIsModalOpen(true);
   };
@@ -125,6 +159,7 @@ export const Bills: React.FC = () => {
 
     const now = new Date().toISOString();
     const isOverdue = dueDate < today;
+    const isPaid = Boolean(paidViaUpi || markAsAlreadyPaid);
     const baseNotes = notes.trim();
     const finalNotes = paidViaUpi
       ? `${baseNotes ? `${baseNotes} • ` : ''}${paidViaUpi.txnRef ? `UPI Txn: ${paidViaUpi.txnRef}` : `Paid via UPI (${paidViaUpi.upiId})`}`
@@ -138,8 +173,13 @@ export const Bills: React.FC = () => {
       dueDate,
       totalDue: parsedTotal,
       minDue: minDue ? parseFloat(minDue) : undefined,
-      status: paidViaUpi ? 'Paid' : isOverdue ? 'Overdue' : 'Pending',
-      ...(paidViaUpi ? { paymentDate: today, paymentMode: 'UPI' as PaymentMode } : {}),
+      status: isPaid ? 'Paid' : isOverdue ? 'Overdue' : 'Pending',
+      ...(isPaid
+        ? {
+            paymentDate: paidViaUpi ? today : dueDate || today,
+            paymentMode: paidViaUpi ? ('UPI' as PaymentMode) : newBillPaymentMode
+          }
+        : {}),
       notes: finalNotes,
       receipts,
       createdAt: now,
@@ -704,6 +744,49 @@ export const Bills: React.FC = () => {
                 />
               </div>
 
+              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 space-y-2.5">
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                      Already Paid?
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Save directly as Paid (ideal for completed UPI receipts)
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={markAsAlreadyPaid}
+                    onChange={e => setMarkAsAlreadyPaid(e.target.checked)}
+                    className="w-4 h-4 rounded accent-amber-600 shrink-0"
+                  />
+                </label>
+
+                {markAsAlreadyPaid && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+                      Paid via:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['UPI', 'Card', 'NetBanking', 'Cash'] as PaymentMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setNewBillPaymentMode(mode)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                            newBillPaymentMode === mode
+                              ? 'bg-amber-600 text-white'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <ReceiptUploader
                 receipts={receipts}
                 onChange={setReceipts}
@@ -752,7 +835,7 @@ export const Bills: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md shadow-amber-600/20"
                 >
-                  Save Bill
+                  {markAsAlreadyPaid ? 'Save Paid Bill' : 'Save Bill'}
                 </button>
               </div>
             </form>

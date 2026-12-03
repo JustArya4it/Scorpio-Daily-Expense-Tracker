@@ -149,7 +149,12 @@ export const Expenses: React.FC = () => {
 
   // Consume Android Share Sheet payload (e.g. screenshot or link shared from ICICI iMobile)
   useEffect(() => {
-    if (!pendingSharedExpense) return;
+    if (
+      !pendingSharedExpense ||
+      (pendingSharedExpense.targetDestination && pendingSharedExpense.targetDestination !== 'expenses')
+    ) {
+      return;
+    }
 
     setAmount(pendingSharedExpense.amount ? String(pendingSharedExpense.amount) : '');
     setDate(pendingSharedExpense.date || getTodayDateString());

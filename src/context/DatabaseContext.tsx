@@ -18,11 +18,13 @@ import {
   saveFamilyConfig
 } from '../utils/familySharing';
 import type {
+  BillType,
   BudgetConfig,
   ExpenseCategory,
   FamilyConfig,
   FamilyPermissionRequest,
   GrantedFamilyShare,
+  HealthSubCategory,
   PaymentMode,
   ReceiptAttachment,
   SyncStatus,
@@ -31,7 +33,7 @@ import type {
 import { addSharedContentListener, consumePendingShare } from '../services/upiService';
 import { performOCR } from '../utils/ocr';
 import { compressImage } from '../utils/imageCompression';
-import { parseBankOrUpiText, parseUpiUri } from '../utils/upiParser';
+import { guessShareDestination, parseBankOrUpiText, parseUpiUri, type ShareDestination } from '../utils/upiParser';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import {
   getLendReminderKey,
@@ -47,8 +49,15 @@ export interface SharedExpenseDraft {
   notes?: string;
   upiId?: string;
   payeeName?: string;
+  payee?: string;
   receipt?: ReceiptAttachment;
   rawSharedText?: string;
+  rawOcrText?: string;
+  targetDestination?: ShareDestination;
+  suggestedDestination?: ShareDestination;
+  suggestedHealthSubCategory?: HealthSubCategory;
+  suggestedBillType?: BillType;
+  suggestionReason?: string;
 }
 
 interface DatabaseContextType {
@@ -69,6 +78,9 @@ interface DatabaseContextType {
   denyPermissionRequest: (req: FamilyPermissionRequest) => void;
   approvePermissionRequest: (req: FamilyPermissionRequest, includeBudget?: boolean) => Promise<void>;
   checkIncomingPermissionRequests: (overrideToken?: string, throwOnAuthError?: boolean) => Promise<FamilyPermissionRequest[]>;
+  pendingSharedChoice: SharedExpenseDraft | null;
+  chooseSharedDestination: (dest: ShareDestination) => void;
+  dismissSharedChoice: () => void;
   pendingSharedExpense: SharedExpenseDraft | null;
   processingSharedExpense: boolean;
   clearPendingSharedExpense: () => void;
@@ -102,8 +114,22 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [incomingRequests, setIncomingRequests] = useState<FamilyPermissionRequest[]>([]);
   const [isPopupHidden, setIsPopupHidden] = useState(false);
   const notifiedRequestIdsRef = useRef<Set<string>>(new Set());
+  const [pendingSharedChoice, setPendingSharedChoice] = useState<SharedExpenseDraft | null>(null);
   const [pendingSharedExpense, setPendingSharedExpense] = useState<SharedExpenseDraft | null>(null);
   const [processingSharedExpense, setProcessingSharedExpense] = useState(false);
+
+  const chooseSharedDestination = useCallback((dest: ShareDestination) => {
+    if (!pendingSharedChoice) return;
+    setPendingSharedExpense({
+      ...pendingSharedChoice,
+      targetDestination: dest
+    });
+    setPendingSharedChoice(null);
+  }, [pendingSharedChoice]);
+
+  const dismissSharedChoice = useCallback(() => {
+    setPendingSharedChoice(null);
+  }, []);
 
   const clearPendingSharedExpense = useCallback(() => {
     setPendingSharedExpense(null);
@@ -157,33 +183,52 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
         const combined = `${ocrText}\n${share.text || ''}`.trim();
         const parsed = parseBankOrUpiText(combined);
-        setPendingSharedExpense({
+        const guess = guessShareDestination(combined);
+        setPendingSharedChoice({
           amount: parsed.amount,
           date: parsed.date,
           category: parsed.suggestedCategory,
           paymentMode: parsed.paymentMode || 'UPI',
           notes: parsed.notes,
-          receipt: attachment
+          payee: parsed.payee,
+          receipt: attachment,
+          rawOcrText: ocrText,
+          suggestedDestination: guess.destination,
+          suggestedHealthSubCategory: guess.healthSubCategory,
+          suggestedBillType: guess.billType,
+          suggestionReason: guess.reason
         });
       } else if (share.type === 'text' && share.text) {
         const uri = parseUpiUri(share.text);
         if (uri) {
-          setPendingSharedExpense({
+          const guess = guessShareDestination(`${uri.payeeName || ''} ${uri.note || ''} ${uri.payeeAddress || ''}`);
+          setPendingSharedChoice({
             amount: uri.amount,
             upiId: uri.payeeAddress,
             payeeName: uri.payeeName,
+            payee: uri.payeeName || uri.payeeAddress,
             notes: uri.note,
-            paymentMode: 'UPI'
+            paymentMode: 'UPI',
+            suggestedDestination: guess.destination,
+            suggestedHealthSubCategory: guess.healthSubCategory,
+            suggestedBillType: guess.billType,
+            suggestionReason: guess.reason
           });
         } else {
           const parsed = parseBankOrUpiText(share.text);
-          setPendingSharedExpense({
+          const guess = guessShareDestination(share.text);
+          setPendingSharedChoice({
             amount: parsed.amount,
             date: parsed.date,
             category: parsed.suggestedCategory,
             paymentMode: parsed.paymentMode || 'UPI',
             notes: parsed.notes,
-            rawSharedText: share.text
+            payee: parsed.payee,
+            rawSharedText: share.text,
+            suggestedDestination: guess.destination,
+            suggestedHealthSubCategory: guess.healthSubCategory,
+            suggestedBillType: guess.billType,
+            suggestionReason: guess.reason
           });
         }
       }
@@ -814,6 +859,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         denyPermissionRequest,
         approvePermissionRequest,
         checkIncomingPermissionRequests,
+        pendingSharedChoice,
+        chooseSharedDestination,
+        dismissSharedChoice,
         pendingSharedExpense,
         processingSharedExpense,
         clearPendingSharedExpense

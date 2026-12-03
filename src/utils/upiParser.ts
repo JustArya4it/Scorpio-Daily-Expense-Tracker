@@ -1,5 +1,14 @@
-import type { ExpenseCategory, PaymentMode } from '../types';
+import type { BillType, ExpenseCategory, HealthSubCategory, PaymentMode } from '../types';
 import { extractAmountsFromText, extractDatesFromText, normalizeOcrCurrencyText } from './ocr';
+
+export type ShareDestination = 'expenses' | 'health' | 'bills';
+
+export interface ShareDestinationGuess {
+  destination: ShareDestination;
+  healthSubCategory?: HealthSubCategory;
+  billType?: BillType;
+  reason: string;
+}
 
 export interface ParsedUpiUri {
   payeeAddress: string;
@@ -269,6 +278,61 @@ export function parseBankOrUpiText(rawText: string): ParsedBankOrUpiDetails {
     paymentMode,
     suggestedCategory,
     notes
+  };
+}
+
+export function guessShareDestination(text: string): ShareDestinationGuess {
+  const lower = (text || '').toLowerCase();
+
+  // Check Health & Medical keywords first
+  if (/(pharmacy|chemist|medplus|apollo|1mg|pharmeasy|netmeds|hospital|clinic|doctor|dr\.?\s|lab|diagnostic|pathology|thyrocare|lal\s*path|medical|dental|health)/.test(lower)) {
+    let healthSubCategory: HealthSubCategory = 'Other';
+    if (/(pharmacy|chemist|medplus|apollo|1mg|pharmeasy|netmeds|medicine|tablet)/.test(lower)) {
+      healthSubCategory = 'Pharmacy & Medicines';
+    } else if (/(lab|diagnostic|pathology|thyrocare|lal\s*path|blood\s*test|x-ray|scan|mri)/.test(lower)) {
+      healthSubCategory = 'Lab Tests';
+    } else if (/(hospital|admission|ward|surgery|icu)/.test(lower)) {
+      healthSubCategory = 'Hospitalization';
+    } else if (/(doctor|dr\.?\s|clinic|consult|opd|dental)/.test(lower)) {
+      healthSubCategory = 'Doctor Consultation';
+    }
+    return {
+      destination: 'health',
+      healthSubCategory,
+      reason: 'Matched medical / pharmacy keywords'
+    };
+  }
+
+  // Check Bills & Credit Cards / Utilities keywords
+  if (/(credit\s*card|card\s*bill|hdfc\s*card|icici\s*card|sbi\s*card|axis\s*card|amex|electricity|bescom|msedcl|tata\s*power|adani\s*power|power\s*bill|water\s*bill|mahanagar\s*gas|indane|bharatgas|hp\s*gas|piped\s*gas|broadband|act\s*fibernet|airtel|jio|vi\s|vodafone|bsnl|wifi|dth|tata\s*play|fastag|insurance|lic|policy|house\s*rent|rent\b|maintenance|billdesk|bbps|bharat\s*bill)/.test(lower)) {
+    let billType: BillType = 'Other';
+    if (/(credit\s*card|card\s*bill|amex|hdfc\s*card|icici\s*card|sbi\s*card|axis\s*card)/.test(lower)) {
+      billType = 'Credit Card';
+    } else if (/(electricity|bescom|msedcl|tata\s*power|adani\s*power|power\s*bill)/.test(lower)) {
+      billType = 'Electricity';
+    } else if (/(water\s*bill|jal\s*board)/.test(lower)) {
+      billType = 'Water';
+    } else if (/(gas|indane|bharatgas|mahanagar)/.test(lower)) {
+      billType = 'Gas';
+    } else if (/(broadband|fibernet|wifi|internet)/.test(lower)) {
+      billType = 'Internet/Broadband';
+    } else if (/(airtel|jio|vodafone|bsnl|mobile|recharge)/.test(lower)) {
+      billType = 'Mobile';
+    } else if (/(insurance|lic|policy)/.test(lower)) {
+      billType = 'Insurance';
+    } else if (/\brent\b/.test(lower)) {
+      billType = 'Rent';
+    }
+    return {
+      destination: 'bills',
+      billType,
+      reason: `Matched ${billType} / bill payment keywords`
+    };
+  }
+
+  return {
+    destination: 'expenses',
+    reason: 'General UPI / retail payment'
   };
 }
 
