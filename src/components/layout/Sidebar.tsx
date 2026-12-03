@@ -63,7 +63,9 @@ export const Sidebar: React.FC = () => {
       })}
 
       <div className="pt-6 mt-auto px-3 py-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 space-y-1">
-        <p className="font-semibold text-slate-600 dark:text-slate-300">Scorpio Tracker v1.0</p>
+        <p className="font-semibold text-slate-600 dark:text-slate-300">
+          Scorpio Tracker v{__APP_VERSION__} (Build {__APP_BUILD_NUMBER__})
+        </p>
         <p>100% Offline-First IndexedDB</p>
       </div>
     </aside>

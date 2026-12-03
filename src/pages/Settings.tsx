@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Capacitor } from '@capacitor/core';
 import {
   Settings as SettingsIcon,
   Cloud,
@@ -576,17 +577,49 @@ export const Settings: React.FC = () => {
         </div>
       </div>
 
-      {/* Android & Cloud Build Info */}
-      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
+      {/* About Product */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 text-xs">
         <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
-          <Smartphone className="w-4 h-4 text-emerald-500" /> Android App & Cloud Builds
+          <Info className="w-4 h-4 text-emerald-500" /> About Product
         </h3>
-        <p className="text-slate-600 dark:text-slate-400">
-          Package ID: <code className="font-mono text-emerald-600 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">com.justarya4it.scorpiodailyexpensetracker</code>
-        </p>
-        <p className="text-slate-600 dark:text-slate-400">
-          GitHub Actions automatically builds the ready-to-install Android APK on every push. You can download the artifact <strong>Scorpio-Daily-Expense-Tracker.apk</strong> directly from your GitHub Actions workflow page.
-        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1">
+            <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Product</p>
+            <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+              Scorpio Daily Expense Tracker
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Platform: {Capacitor.isNativePlatform() ? 'Android App' : 'Web App'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 space-y-1">
+            <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
+              Version & Build
+            </p>
+            <p className="font-bold text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
+              v{__APP_VERSION__} (Build {__APP_BUILD_NUMBER__})
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Commit <code className="font-mono">{__APP_COMMIT_HASH__}</code> • {formatDateTime(__APP_BUILD_DATE__)}
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-1 space-y-1.5 text-slate-600 dark:text-slate-400">
+          <p className="flex items-center gap-1.5 flex-wrap">
+            <Smartphone className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>Package ID:</span>
+            <code className="font-mono text-emerald-600 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+              com.justarya4it.scorpiodailyexpensetracker
+            </code>
+          </p>
+          <p>
+            GitHub Actions automatically builds the ready-to-install Android APK on every push. You can download the artifact{' '}
+            <strong>Scorpio-Daily-Expense-Tracker.apk</strong> directly from your GitHub Actions workflow page.
+          </p>
+        </div>
       </div>
 
       {/* Danger Zone */}
