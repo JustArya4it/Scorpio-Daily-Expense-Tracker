@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useLocation } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -131,9 +132,20 @@ export const Expenses: React.FC = () => {
   const [pageBanner, setPageBanner] = useState<string | null>(null);
 
   // Search & Filters
+  const location = useLocation();
+  const initialNavPeriod = (location.state as { period?: PeriodFilterState } | null)?.period;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
-  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(() => createInitialPeriod('ALL'));
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(
+    () => initialNavPeriod || createInitialPeriod('ALL')
+  );
+
+  useEffect(() => {
+    const passed = (location.state as { period?: PeriodFilterState } | null)?.period;
+    if (passed) {
+      setPeriodFilter(passed);
+    }
+  }, [location.state]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
 

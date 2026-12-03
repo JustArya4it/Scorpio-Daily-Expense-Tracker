@@ -177,9 +177,13 @@ export const Dashboard: React.FC = () => {
       {/* Top 4 Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* Selected Period Expense */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+        <Link
+          to="/expenses"
+          state={{ period }}
+          className="block p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-400 dark:hover:border-emerald-700 hover:shadow-md active:scale-[0.99] transition space-y-2 group"
+        >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider truncate">
+            <span className="text-xs font-semibold uppercase tracking-wider truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
               {getPeriodDisplayTitle(period)}
             </span>
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -190,16 +194,25 @@ export const Dashboard: React.FC = () => {
             <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums">
               {formatCurrency(periodTotalExpenses)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-              Health: {formatCurrency(periodHealthExpenses)} • {periodExpenses.length} {periodExpenses.length === 1 ? 'entry' : 'entries'}
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums flex items-center justify-between gap-1">
+              <span>
+                Health: {formatCurrency(periodHealthExpenses)} • {periodExpenses.length}{' '}
+                {periodExpenses.length === 1 ? 'entry' : 'entries'}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-emerald-500 shrink-0 transition" />
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Pending Bills */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+        <Link
+          to="/bills"
+          className="block p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-amber-400 dark:hover:border-amber-700 hover:shadow-md active:scale-[0.99] transition space-y-2 group"
+        >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Unpaid Bills</span>
+            <span className="text-xs font-semibold uppercase tracking-wider group-hover:text-amber-600 dark:group-hover:text-amber-400 transition">
+              Unpaid Bills
+            </span>
             <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
               <CreditCard className="w-4 h-4" />
             </div>
@@ -208,16 +221,22 @@ export const Dashboard: React.FC = () => {
             <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
               {upcomingBills.length}
             </p>
-            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">
-              Total Due: {formatCurrency(upcomingBills.reduce((s, b) => s + b.totalDue, 0))}
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium flex items-center justify-between gap-1">
+              <span>Total Due: {formatCurrency(upcomingBills.reduce((s, b) => s + b.totalDue, 0))}</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-amber-500 shrink-0 transition" />
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Total Loan Balance */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+        <Link
+          to="/loans"
+          className="block p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-blue-400 dark:hover:border-blue-700 hover:shadow-md active:scale-[0.99] transition space-y-2 group"
+        >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">Active Loans</span>
+            <span className="text-xs font-semibold uppercase tracking-wider group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
+              Active Loans
+            </span>
             <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
               <Landmark className="w-4 h-4" />
             </div>
@@ -226,16 +245,22 @@ export const Dashboard: React.FC = () => {
             <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
               {formatCurrency(totalLoanBalance)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {loans?.filter(l => l.status === 'Active').length || 0} active loans
+            <p className="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
+              <span>{loans?.filter(l => l.status === 'Active').length || 0} active loans</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-500 shrink-0 transition" />
             </p>
           </div>
-        </div>
+        </Link>
 
         {/* Total Deposits */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+        <Link
+          to="/deposits"
+          className="block p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-purple-400 dark:hover:border-purple-700 hover:shadow-md active:scale-[0.99] transition space-y-2 group"
+        >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold uppercase tracking-wider">FD & RD Vault</span>
+            <span className="text-xs font-semibold uppercase tracking-wider group-hover:text-purple-600 dark:group-hover:text-purple-400 transition">
+              FD & RD Vault
+            </span>
             <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
               <PiggyBank className="w-4 h-4" />
             </div>
@@ -244,11 +269,12 @@ export const Dashboard: React.FC = () => {
             <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
               {formatCurrency(totalDepositsValue)}
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {deposits?.filter(d => d.status === 'Active').length || 0} active deposits
+            <p className="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between gap-1">
+              <span>{deposits?.filter(d => d.status === 'Active').length || 0} active deposits</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-purple-500 shrink-0 transition" />
             </p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Optional Monthly / Yearly Budget Status */}
