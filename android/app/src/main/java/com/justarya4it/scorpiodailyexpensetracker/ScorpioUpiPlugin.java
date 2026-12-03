@@ -1,6 +1,7 @@
 package com.justarya4it.scorpiodailyexpensetracker;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -33,6 +34,7 @@ import java.util.Map;
 @CapacitorPlugin(name = "ScorpioUpi")
 public class ScorpioUpiPlugin extends Plugin {
 
+    private static final int MAX_SHARED_IMAGE_BYTES = 20 * 1024 * 1024; // 20 MB guard
     private JSObject pendingSharePayload = null;
 
     @Override
@@ -53,30 +55,45 @@ public class ScorpioUpiPlugin extends Plugin {
 
     private synchronized void extractShareFromIntent(Intent intent, boolean notifyJs) {
         String action = intent.getAction();
-        String type = intent.getType();
-        if (!Intent.ACTION_SEND.equals(action) || type == null) {
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             return;
         }
 
         JSObject payload = new JSObject();
         String extraText = intent.getStringExtra(Intent.EXTRA_TEXT);
         String extraSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
-        String combinedText = buildCombinedShareText(extraSubject, extraText);
+        String clipText = extractClipText(intent.getClipData());
+        String combinedText = buildCombinedShareText(extraSubject, extraText != null ? extraText : clipText);
 
-        if (type.startsWith("image/")) {
-            Uri streamUri = getStreamUriExtra(intent);
-            if (streamUri == null) return;
-            String dataUrl = readAndCompressUriAsDataUrl(streamUri);
-            if (dataUrl == null) return;
-            payload.put("type", "image");
-            payload.put("dataUrl", dataUrl);
-            payload.put("mimeType", "image/jpeg");
-            if (!combinedText.isEmpty()) {
+        Uri imageUri = extractFirstSharedUri(intent);
+        String type = intent.getType();
+        String resolvedMime = imageUri != null ? getContext().getContentResolver().getType(imageUri) : null;
+
+        boolean looksLikeImage =
+            imageUri != null &&
+            (
+                (type != null && (type.startsWith("image/") || "*/*".equals(type) || "application/octet-stream".equals(type))) ||
+                (resolvedMime != null && resolvedMime.startsWith("image/"))
+            );
+
+        if (looksLikeImage && imageUri != null) {
+            String dataUrl = readAndCompressUriAsDataUrl(imageUri);
+            if (dataUrl != null) {
+                payload.put("type", "image");
+                payload.put("dataUrl", dataUrl);
+                payload.put("mimeType", "image/jpeg");
+                if (!combinedText.isEmpty()) {
+                    payload.put("text", combinedText);
+                }
+                payload.put("receivedAt", System.currentTimeMillis());
+            } else if (!combinedText.isEmpty()) {
+                payload.put("type", "text");
                 payload.put("text", combinedText);
+                payload.put("receivedAt", System.currentTimeMillis());
+            } else {
+                return;
             }
-            payload.put("receivedAt", System.currentTimeMillis());
-        } else if (type.startsWith("text/")) {
-            if (combinedText.isEmpty()) return;
+        } else if (!combinedText.isEmpty()) {
             payload.put("type", "text");
             payload.put("text", combinedText);
             payload.put("receivedAt", System.currentTimeMillis());
@@ -85,7 +102,7 @@ public class ScorpioUpiPlugin extends Plugin {
         }
 
         pendingSharePayload = payload;
-        // Prevent re-reading same intent on configuration change
+        // Prevent re-reading the exact same intent on configuration changes
         intent.setAction(Intent.ACTION_MAIN);
 
         if (notifyJs) {
@@ -96,11 +113,43 @@ public class ScorpioUpiPlugin extends Plugin {
     }
 
     @SuppressWarnings("deprecation")
-    private Uri getStreamUriExtra(Intent intent) {
+    private Uri extractFirstSharedUri(Intent intent) {
+        Uri single = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            single = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+        } else {
+            single = intent.getParcelableExtra(Intent.EXTRA_STREAM);
         }
-        return intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (single != null) return single;
+
+        if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+            ArrayList<Uri> multi;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                multi = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class);
+            } else {
+                multi = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            }
+            if (multi != null && !multi.isEmpty() && multi.get(0) != null) {
+                return multi.get(0);
+            }
+        }
+
+        ClipData clip = intent.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri clipUri = clip.getItemAt(i).getUri();
+                if (clipUri != null) {
+                    return clipUri;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String extractClipText(ClipData clip) {
+        if (clip == null || clip.getItemCount() == 0) return "";
+        CharSequence cs = clip.getItemAt(0).getText();
+        return cs != null ? cs.toString().trim() : "";
     }
 
     private String buildCombinedShareText(String subject, String text) {
@@ -112,16 +161,39 @@ public class ScorpioUpiPlugin extends Plugin {
         return !t.isEmpty() ? t : s;
     }
 
+    /**
+     * Reads the shared ContentProvider URI in a single pass (one-shot pipe URIs fail if opened twice)
+     * and downscales/compresses it to a lightweight JPEG data URL.
+     */
     private String readAndCompressUriAsDataUrl(Uri uri) {
         try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
+            byte[] rawBytes;
             try (InputStream is = getContext().getContentResolver().openInputStream(uri)) {
                 if (is == null) return null;
-                BitmapFactory.decodeStream(is, null, bounds);
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                byte[] chunk = new byte[16384];
+                int total = 0;
+                int read;
+                while ((read = is.read(chunk)) != -1) {
+                    total += read;
+                    if (total > MAX_SHARED_IMAGE_BYTES) {
+                        return null;
+                    }
+                    buffer.write(chunk, 0, read);
+                }
+                rawBytes = buffer.toByteArray();
             }
 
-            int maxDim = 1600;
+            if (rawBytes.length == 0) return null;
+
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return null;
+            }
+
+            int maxDim = 1400;
             int sampleSize = 1;
             while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
                 sampleSize *= 2;
@@ -129,15 +201,11 @@ public class ScorpioUpiPlugin extends Plugin {
 
             BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
             decodeOpts.inSampleSize = sampleSize;
-            Bitmap bitmap;
-            try (InputStream is = getContext().getContentResolver().openInputStream(uri)) {
-                if (is == null) return null;
-                bitmap = BitmapFactory.decodeStream(is, null, decodeOpts);
-            }
+            Bitmap bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, decodeOpts);
             if (bitmap == null) return null;
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos);
             bitmap.recycle();
             String base64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
             return "data:image/jpeg;base64," + base64;
@@ -183,7 +251,6 @@ public class ScorpioUpiPlugin extends Plugin {
                 entries.add(item);
             }
 
-            // Place ICICI iMobile first if present, then alphabetical
             Collections.sort(entries, (a, b) -> {
                 boolean aIcici = a.optBoolean("isIcici", false);
                 boolean bIcici = b.optBoolean("isIcici", false);
@@ -232,7 +299,6 @@ public class ScorpioUpiPlugin extends Plugin {
 
             PackageManager pm = getContext().getPackageManager();
             if (intent.resolveActivity(pm) == null) {
-                // Fallback to chooser if preferred package didn't match
                 intent.setPackage(null);
                 if (intent.resolveActivity(pm) == null) {
                     JSObject res = new JSObject();
@@ -282,9 +348,6 @@ public class ScorpioUpiPlugin extends Plugin {
             normalizedStatus = "PENDING";
         } else if ("FAILURE".equalsIgnoreCase(rawStatus) || "FAILED".equalsIgnoreCase(rawStatus)) {
             normalizedStatus = "FAILURE";
-        } else if (result.getResultCode() == Activity.RESULT_CANCELED && (rawResponse == null || rawResponse.trim().isEmpty())) {
-            // Many bank/UPI apps (including iMobile P2P) return RESULT_CANCELED without response extras
-            normalizedStatus = "UNKNOWN";
         } else {
             normalizedStatus = "UNKNOWN";
         }

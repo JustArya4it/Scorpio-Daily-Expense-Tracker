@@ -119,7 +119,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (share.type === 'image' && share.dataUrl) {
         let ocrText = '';
         try {
-          const ocr = await performOCR(share.dataUrl);
+          const ocr = await Promise.race([
+            performOCR(share.dataUrl),
+            new Promise<{ rawText: string }>((resolve) =>
+              window.setTimeout(() => resolve({ rawText: '' }), 8000)
+            )
+          ]);
           ocrText = ocr.rawText || '';
         } catch (err) {
           console.warn('Shared receipt OCR warning:', err);
