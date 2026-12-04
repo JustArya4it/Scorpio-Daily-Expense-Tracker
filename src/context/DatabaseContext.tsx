@@ -65,6 +65,7 @@ import type {
   BillType,
   BudgetConfig,
   ExpenseCategory,
+  ExpenseRecord,
   FamilyConfig,
   FamilyMessage,
   FamilyPermissionRequest,
@@ -112,6 +113,7 @@ export interface SharedExpenseDraft {
 
 interface DatabaseContextType {
   db: ScorpioDatabase;
+  updateExpense: (id: number | string, patch: Partial<ExpenseRecord>) => Promise<void>;
   syncStatus: SyncStatus;
   syncNotification: SyncNotification | null;
   dismissSyncNotification: () => void;
@@ -1612,10 +1614,24 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [checkLendReturnReminders]);
 
+  const updateExpense = useCallback(
+    async (id: number | string, patch: Partial<ExpenseRecord>) => {
+      const numericId = typeof id === 'string' ? Number(id) : id;
+      if (!numericId || Number.isNaN(numericId)) return;
+      await db.expenses.update(numericId, {
+        ...patch,
+        updatedAt: new Date().toISOString()
+      });
+      scheduleAutoSync();
+    },
+    [db, scheduleAutoSync]
+  );
+
   return (
     <DatabaseContext.Provider
       value={{
         db,
+        updateExpense,
         syncStatus,
         syncNotification,
         dismissSyncNotification,

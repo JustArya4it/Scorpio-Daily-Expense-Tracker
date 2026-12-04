@@ -17,7 +17,8 @@ import {
   HandCoins,
   Bell,
   Clock,
-  Send
+  Send,
+  Pencil
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
@@ -28,6 +29,7 @@ import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
+import { registerBackHandler } from '../utils/backNavigation';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
@@ -64,11 +66,12 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const Expenses: React.FC = () => {
-  const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
+  const { db, scheduleAutoSync, updateExpense, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [category, setCategory] = useState<ExpenseCategory>('Food & Dining');
@@ -108,6 +111,19 @@ export const Expenses: React.FC = () => {
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    return registerBackHandler('expenses-add-edit-modal', () => {
+      setIsModalOpen(false);
+      setEditingExpense(null);
+    });
+  }, [isModalOpen]);
+
+  useEffect(() => {
+    if (!isBudgetOpen) return;
+    return registerBackHandler('expenses-budget-modal', () => setIsBudgetOpen(false));
+  }, [isBudgetOpen]);
+
   const handleOpenBudget = (target?: BudgetEditTarget) => {
     setBudgetTarget(target || null);
     setIsBudgetOpen(true);
@@ -125,6 +141,11 @@ export const Expenses: React.FC = () => {
 
   // Receipt Viewer
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptAttachment | null>(null);
+
+  useEffect(() => {
+    if (!viewingReceipt) return;
+    return registerBackHandler('expenses-receipt-modal', () => setViewingReceipt(null));
+  }, [viewingReceipt]);
 
   const applyParsedBankDetails = useCallback((details: ParsedBankOrUpiDetails) => {
     if (details.amount && !amount) {
@@ -268,6 +289,27 @@ export const Expenses: React.FC = () => {
       updatedAt: now
     };
 
+    if (editingExpense?.id) {
+      await updateExpense(editingExpense.id, {
+        amount: parsedAmount,
+        date,
+        category,
+        tag: tag.trim() || undefined,
+        isHealth: category === 'Health & Medical' || isHealth,
+        healthSubCategory: (category === 'Health & Medical' || isHealth) ? healthSubCategory : undefined,
+        paymentMode,
+        notes: (overrideNotes !== undefined ? overrideNotes : notes).trim(),
+        lentTo: category === 'Lend Money' ? lentTo.trim() : undefined,
+        returnDate: category === 'Lend Money' ? returnDate : undefined,
+        notifyOnReturn: category === 'Lend Money' ? notifyOnReturn : undefined,
+        sentTo: category === 'Send Money' ? sentTo.trim() : undefined,
+        receipts
+      });
+      setEditingExpense(null);
+      setIsModalOpen(false);
+      return true;
+    }
+
     const addedId = await db.expenses.add(record);
     if (category === 'Lend Money' && notifyOnReturn && returnDate) {
       const notifRes = await scheduleLendReturnNotification({ ...record, id: addedId });
@@ -300,6 +342,28 @@ export const Expenses: React.FC = () => {
       setUpiId(parsedUri.payeeAddress);
       if (parsedUri.payeeName) setPayeeName(parsedUri.payeeName);
     }
+  };
+
+  const openEditModal = (item: ExpenseRecord) => {
+    setEditingExpense(item);
+    setAmount(item.amount.toString());
+    setDate(item.date);
+    setCategory(item.category);
+    setTag(item.tag || '');
+    setIsHealth(Boolean(item.isHealth));
+    setHealthSubCategory(item.healthSubCategory || 'Doctor Consultation');
+    setPaymentMode(item.paymentMode);
+    setNotes(item.notes || '');
+    setReceipts(item.receipts || []);
+    setLentTo(item.lentTo || '');
+    setSentTo(item.sentTo || '');
+    setReturnDate(item.returnDate || '');
+    setNotifyOnReturn(item.notifyOnReturn ?? true);
+    setSharedSmsText('');
+    setUpiId('');
+    setPayeeName('');
+    setModalNotice(null);
+    setIsModalOpen(true);
   };
 
   const handleDelete = async (id?: number) => {
@@ -642,6 +706,15 @@ export const Expenses: React.FC = () => {
                   )}
 
                   <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
+                    title="Edit entry"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+
+                  <button
                     onClick={() => handleDelete(item.id)}
                     className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
                     title="Delete entry"
@@ -685,7 +758,9 @@ export const Expenses: React.FC = () => {
             
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-base text-slate-900 dark:text-white">Add Daily Expense</h3>
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                {editingExpense ? 'Edit Expense' : 'Add Daily Expense'}
+              </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"

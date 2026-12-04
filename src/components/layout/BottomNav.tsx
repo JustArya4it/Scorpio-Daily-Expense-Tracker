@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { registerBackHandler } from '../../utils/backNavigation';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -34,6 +35,11 @@ const MORE_TABS = [
 
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    return registerBackHandler('bottom-nav-more-menu', () => setShowMoreMenu(false));
+  }, [showMoreMenu]);
   const { incomingRequests, totalUnreadFamilyMessages, pendingGameInvitesCount } = useDatabase();
   const familyBadgeCount = incomingRequests.length + totalUnreadFamilyMessages;
   const moreBadgeCount = familyBadgeCount + pendingGameInvitesCount;

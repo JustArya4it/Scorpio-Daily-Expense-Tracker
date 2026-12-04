@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { registerBackHandler } from '../utils/backNavigation';
 import {
   Gamepad2,
   Play,
@@ -218,6 +219,11 @@ export const RetroGames: React.FC = () => {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [fallbackSession, setFallbackSession] = useState<RemoteGameSession | null>(null);
   const [inviteTargetGame, setInviteTargetGame] = useState<RetroGameMeta | null>(null);
+
+  useEffect(() => {
+    if (!inviteTargetGame) return;
+    return registerBackHandler('retro-games-invite-modal', () => setInviteTargetGame(null));
+  }, [inviteTargetGame]);
   const [customEmail, setCustomEmail] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSendingInvite, setIsSendingInvite] = useState(false);

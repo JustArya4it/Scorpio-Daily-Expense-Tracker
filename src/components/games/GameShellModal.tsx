@@ -3,6 +3,7 @@ import { RefreshCw, Volume2, VolumeX, X } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
 import type { RemoteGameSession } from '../../types';
 import { isGameSoundEnabled, setGameSoundMuted } from '../../utils/soundEffects';
+import { registerBackHandler } from '../../utils/backNavigation';
 
 interface GameShellModalProps {
   title: string;
@@ -22,6 +23,10 @@ export const GameShellModal: React.FC<GameShellModalProps> = ({
   const { refreshGameSessions } = useDatabase();
   const [muted, setMuted] = useState(!isGameSoundEnabled());
   const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    return registerBackHandler('game-shell-modal', onClose);
+  }, [onClose]);
 
   // Poll every 2.5 seconds while inside an active or pending remote match
   useEffect(() => {
