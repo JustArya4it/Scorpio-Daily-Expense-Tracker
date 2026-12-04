@@ -278,6 +278,43 @@ export interface ImportStats {
   recentExpenses?: ExpenseRecord[];
 }
 
+export type RetroGameId =
+  | 'go'
+  | 'connect4'
+  | 'dotsboxes'
+  | 'memory'
+  | 'snakesladders'
+  | 'ludo'
+  | 'pong'
+  | 'snake'
+  | 'breakout'
+  | '2048'
+  | 'tetris'
+  | 'mazemuncher'
+  | 'spaceblaster';
+
+export type GameSessionStatus = 'pending' | 'active' | 'finished' | 'declined';
+
+export interface RemoteGameSession {
+  sessionId: string;
+  gameId: RetroGameId;
+  hostEmail: string;
+  hostName: string;
+  hostPicture?: string;
+  guestEmail: string;
+  guestName?: string;
+  turnEmail: string;
+  status: GameSessionStatus;
+  stateJson: string;
+  moveCount: number;
+  winnerEmail?: string;
+  createdAt: string;
+  updatedAt: string;
+  source?: 'drive' | 'local';
+}
+
+export type GameHighScores = Partial<Record<RetroGameId, number>>;
+
 export interface SyncNotification {
   id: string;
   title: string;
@@ -285,6 +322,6 @@ export interface SyncNotification {
   stats: ImportStats;
   recentExpenses?: ExpenseRecord[];
   timestamp: string;
-  kind?: 'sync' | 'permission_request' | 'lend_reminder' | 'family_message';
+  kind?: 'sync' | 'permission_request' | 'lend_reminder' | 'family_message' | 'game_invite';
   actionRoute?: string;
 }

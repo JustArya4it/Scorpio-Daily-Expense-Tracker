@@ -3,11 +3,13 @@ import { getDatabaseForUser, ScorpioDatabase } from '../db';
 import { useAuth } from './AuthContext';
 import {
   fetchFamilyMessagesFromDrive,
+  fetchGameSessionsFromDrive,
   fetchIncomingPermissionRequestsFromDrive,
   fetchSharedFamilySummariesFromDrive,
   fetchVideoCallSignalsFromDrive,
   publishFamilyMessagesToDrive,
   publishFamilySummaryToDrive,
+  publishGameSessionsToDrive,
   publishVideoCallSignalToDrive,
   syncWithGoogleDrive
 } from '../services/googleDrive';
@@ -19,10 +21,21 @@ import {
 import {
   installAudioUnlockListeners,
   playCallEndedSound,
+  playGameInviteSound,
   playMessageReceivedSound,
   playMessageSentSound,
   primeSoundAudio
 } from '../utils/soundEffects';
+import {
+  loadGameHighScores,
+  loadGameSessions,
+  loadLocalIncomingGameSessions,
+  mergeGameSessions,
+  pushLocalGameSession,
+  RETRO_GAMES_CATALOG,
+  saveGameHighScores,
+  saveGameSessions
+} from '../utils/retroGames';
 import { loadBudgetConfig, saveBudgetConfig } from '../utils/budget';
 import {
   buildPrivacySafeFamilySummary,
@@ -55,10 +68,14 @@ import type {
   FamilyConfig,
   FamilyMessage,
   FamilyPermissionRequest,
+  GameHighScores,
+  GameSessionStatus,
   GrantedFamilyShare,
   HealthSubCategory,
   PaymentMode,
   ReceiptAttachment,
+  RemoteGameSession,
+  RetroGameId,
   SyncStatus,
   SyncNotification,
   VideoCallSignal
@@ -131,6 +148,26 @@ interface DatabaseContextType {
   publishCallSignal: (signal: VideoCallSignal, peerEmail: string) => Promise<void>;
   fetchPeerCallSignal: (callId: string) => Promise<VideoCallSignal | null>;
   endActiveVideoCall: (peerEmail?: string) => Promise<void>;
+  gameHighScores: GameHighScores;
+  recordGameHighScore: (gameId: RetroGameId, value: number, mode?: 'max' | 'min' | 'increment') => void;
+  gameSessions: RemoteGameSession[];
+  pendingGameInvitesCount: number;
+  sendGameInvite: (
+    gameId: RetroGameId,
+    guestEmail: string,
+    guestName: string,
+    initialStateJson: string,
+    starterTurnEmail?: string
+  ) => Promise<RemoteGameSession | null>;
+  submitGameMove: (
+    sessionId: string,
+    stateJson: string,
+    nextTurnEmail: string,
+    status?: GameSessionStatus,
+    winnerEmail?: string
+  ) => Promise<RemoteGameSession | null>;
+  declineGameInvite: (sessionId: string) => Promise<void>;
+  refreshGameSessions: (overrideToken?: string) => Promise<RemoteGameSession[]>;
   pendingSharedChoice: SharedExpenseDraft | null;
   chooseSharedDestination: (dest: ShareDestination) => void;
   dismissSharedChoice: () => void;
@@ -174,6 +211,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeVideoCall, setActiveVideoCall] = useState<ActiveVideoCallState | null>(null);
   const [incomingVideoCall, setIncomingVideoCall] = useState<VideoCallSignal | null>(null);
   const handledCallIdsRef = useRef<Set<string>>(new Set());
+  const [gameHighScores, setGameHighScores] = useState<GameHighScores>(() => loadGameHighScores(user.email));
+  const [gameSessions, setGameSessions] = useState<RemoteGameSession[]>(() => loadGameSessions(user.email));
+  const notifiedGameIdsRef = useRef<Set<string>>(new Set());
   const [pendingSharedChoice, setPendingSharedChoice] = useState<SharedExpenseDraft | null>(null);
   const [pendingSharedExpense, setPendingSharedExpense] = useState<SharedExpenseDraft | null>(null);
   const [processingSharedExpense, setProcessingSharedExpense] = useState(false);
@@ -931,6 +971,237 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [activeVideoCall, user.email, user.name, publishCallSignal]
   );
 
+  const recordGameHighScore = useCallback(
+    (gameId: RetroGameId, value: number, mode: 'max' | 'min' | 'increment' = 'max') => {
+      setGameHighScores((prev) => {
+        const current = prev[gameId] || 0;
+        let nextVal = current;
+        if (mode === 'increment') {
+          nextVal = current + value;
+        } else if (mode === 'min') {
+          nextVal = current === 0 ? value : Math.min(current, value);
+        } else {
+          nextVal = Math.max(current, value);
+        }
+        if (nextVal === current) return prev;
+        const updated = { ...prev, [gameId]: nextVal };
+        saveGameHighScores(user.email, updated);
+        return updated;
+      });
+    },
+    [user.email]
+  );
+
+  const pendingGameInvitesCount = useMemo(() => {
+    const me = normalizeEmail(user.email);
+    return gameSessions.filter(
+      (s) => s.status === 'pending' && normalizeEmail(s.guestEmail) === me
+    ).length;
+  }, [gameSessions, user.email]);
+
+  const publishGameListToDrive = useCallback(
+    async (nextSessions: RemoteGameSession[]) => {
+      if (user.isGuest || !navigator.onLine) return;
+      let tok = accessToken;
+      if (!tok) tok = await refreshAccessToken(false);
+      if (!tok) return;
+      try {
+        await publishGameSessionsToDrive(user.email, tok, nextSessions);
+      } catch (err: any) {
+        const msg = err?.message || '';
+        if (msg.includes('401') || msg.includes('UNAUTHENTICATED')) {
+          const fresh = await refreshAccessToken(false);
+          if (fresh) {
+            await publishGameSessionsToDrive(user.email, fresh, nextSessions).catch(() => {});
+          }
+        }
+      }
+    },
+    [user.email, user.isGuest, accessToken, refreshAccessToken]
+  );
+
+  const refreshGameSessions = useCallback(
+    async (overrideToken?: string): Promise<RemoteGameSession[]> => {
+      const existing = loadGameSessions(user.email);
+      const localIncoming = !user.isGuest ? loadLocalIncomingGameSessions(user.email) : [];
+      let driveSessions: RemoteGameSession[] = [];
+      const tok = overrideToken || accessToken;
+      if (!user.isGuest && tok && navigator.onLine) {
+        try {
+          driveSessions = await fetchGameSessionsFromDrive(tok, user.email);
+        } catch {}
+      }
+
+      const { merged, newlyInvited } = mergeGameSessions(
+        existing,
+        [...localIncoming, ...driveSessions],
+        user.email
+      );
+
+      saveGameSessions(user.email, merged);
+      setGameSessions(merged);
+
+      const gameAvatars: Record<string, string> = {};
+      for (const s of merged) {
+        const hEmail = normalizeEmail(s.hostEmail);
+        if (hEmail && isValidPhotoUrl(s.hostPicture)) {
+          gameAvatars[hEmail] = s.hostPicture.trim();
+        }
+      }
+      if (Object.keys(gameAvatars).length > 0) {
+        setFamilyAvatars((prev) => {
+          const next = { ...prev, ...gameAvatars };
+          saveFamilyAvatars(user.email, next);
+          return next;
+        });
+      }
+
+      if (newlyInvited.length > 0) {
+        const unnotified = newlyInvited.filter((s) => !notifiedGameIdsRef.current.has(s.sessionId));
+        if (unnotified.length > 0) {
+          unnotified.forEach((s) => notifiedGameIdsRef.current.add(s.sessionId));
+          const latest = unnotified[0];
+          const meta = RETRO_GAMES_CATALOG.find((g) => g.id === latest.gameId);
+          const gameTitle = meta?.title || 'Retro Game';
+          const hostLabel = latest.hostName || latest.hostEmail;
+
+          setSyncNotification({
+            id: `game-inv-${latest.sessionId}`,
+            title: `Game Invite: ${gameTitle}`,
+            message: `${hostLabel} invited you to play ${gameTitle}!`,
+            kind: 'game_invite',
+            actionRoute: '/games',
+            stats: {
+              newExpenses: 0,
+              newBills: 0,
+              newLoans: 0,
+              newDeposits: 0,
+              totalNew: unnotified.length
+            },
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+
+          showLocalNotification({
+            id: `game_${latest.sessionId}`,
+            title: `Game Invite: ${gameTitle}`,
+            body: `${hostLabel} challenged you to ${gameTitle}!`
+          }).catch(() => {});
+          playGameInviteSound();
+        }
+      }
+
+      return merged;
+    },
+    [user.email, user.isGuest, accessToken]
+  );
+
+  const sendGameInvite = useCallback(
+    async (
+      gameId: RetroGameId,
+      guestEmail: string,
+      guestName: string,
+      initialStateJson: string,
+      starterTurnEmail?: string
+    ): Promise<RemoteGameSession | null> => {
+      const target = normalizeEmail(guestEmail);
+      const me = normalizeEmail(user.email);
+      if (!target || !target.includes('@') || target === me) return null;
+
+      const now = new Date().toISOString();
+      const session: RemoteGameSession = {
+        sessionId: `game_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        gameId,
+        hostEmail: me,
+        hostName: user.name || me.split('@')[0],
+        ...(isValidPhotoUrl(user.picture) && !user.picture.startsWith('data:')
+          ? { hostPicture: user.picture }
+          : {}),
+        guestEmail: target,
+        guestName: guestName?.trim() || target.split('@')[0],
+        turnEmail: normalizeEmail(starterTurnEmail || me),
+        status: 'pending',
+        stateJson: initialStateJson,
+        moveCount: 0,
+        createdAt: now,
+        updatedAt: now,
+        source: user.isGuest || !navigator.onLine ? 'local' : 'drive'
+      };
+
+      const existing = loadGameSessions(user.email);
+      const next = [session, ...existing];
+      saveGameSessions(user.email, next);
+      pushLocalGameSession(target, {
+        ...session,
+        ...(isValidPhotoUrl(user.picture) ? { hostPicture: user.picture } : {})
+      });
+      setGameSessions(next);
+      await publishGameListToDrive(next);
+      return session;
+    },
+    [user.email, user.name, user.picture, user.isGuest, publishGameListToDrive]
+  );
+
+  const submitGameMove = useCallback(
+    async (
+      sessionId: string,
+      stateJson: string,
+      nextTurnEmail: string,
+      status: GameSessionStatus = 'active',
+      winnerEmail?: string
+    ): Promise<RemoteGameSession | null> => {
+      const existing = loadGameSessions(user.email);
+      const found = existing.find((s) => s.sessionId === sessionId);
+      if (!found) return null;
+
+      const me = normalizeEmail(user.email);
+      const opponent =
+        normalizeEmail(found.hostEmail) === me ? found.guestEmail : found.hostEmail;
+
+      const updated: RemoteGameSession = {
+        ...found,
+        stateJson,
+        turnEmail: normalizeEmail(nextTurnEmail),
+        status,
+        moveCount: (found.moveCount || 0) + 1,
+        winnerEmail: winnerEmail ? normalizeEmail(winnerEmail) : found.winnerEmail,
+        updatedAt: new Date().toISOString()
+      };
+
+      const next = existing.map((s) => (s.sessionId === sessionId ? updated : s));
+      saveGameSessions(user.email, next);
+      pushLocalGameSession(opponent, updated);
+      setGameSessions(next);
+      await publishGameListToDrive(next);
+      return updated;
+    },
+    [user.email, publishGameListToDrive]
+  );
+
+  const declineGameInvite = useCallback(
+    async (sessionId: string) => {
+      const existing = loadGameSessions(user.email);
+      const found = existing.find((s) => s.sessionId === sessionId);
+      if (!found) return;
+
+      const me = normalizeEmail(user.email);
+      const opponent =
+        normalizeEmail(found.hostEmail) === me ? found.guestEmail : found.hostEmail;
+
+      const updated: RemoteGameSession = {
+        ...found,
+        status: 'declined',
+        moveCount: (found.moveCount || 0) + 1,
+        updatedAt: new Date().toISOString()
+      };
+      const next = existing.map((s) => (s.sessionId === sessionId ? updated : s));
+      saveGameSessions(user.email, next);
+      pushLocalGameSession(opponent, updated);
+      setGameSessions(next);
+      await publishGameListToDrive(next);
+    },
+    [user.email, publishGameListToDrive]
+  );
+
   useEffect(() => {
     const cleanupAudio = installAudioUnlockListeners();
     setBudgetConfig(loadBudgetConfig(user.email));
@@ -938,8 +1209,11 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setFamilyMessages(loadFamilyMessages(user.email));
     setFamilyAvatars(loadFamilyAvatars(user.email));
     setMessageReadMap(loadMessageReadMap(user.email));
+    setGameHighScores(loadGameHighScores(user.email));
+    setGameSessions(loadGameSessions(user.email));
     checkIncomingPermissionRequests();
     refreshFamilyMessages();
+    refreshGameSessions();
     checkIncomingVideoCalls();
 
     const onHashChange = () => {
@@ -947,11 +1221,12 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     window.addEventListener('hashchange', onHashChange);
 
-    // Periodically check Drive for incoming permission requests & family messages while app is active
+    // Periodically check Drive for incoming permission requests, family messages & game invites while app is active
     const pollInterval = window.setInterval(() => {
       if (!user.isGuest && accessToken && navigator.onLine && document.visibilityState === 'visible') {
         checkIncomingPermissionRequests();
         refreshFamilyMessages();
+        refreshGameSessions();
       }
     }, 25000);
 
@@ -968,7 +1243,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       window.clearInterval(pollInterval);
       window.clearInterval(callPollInterval);
     };
-  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests, refreshFamilyMessages, checkIncomingVideoCalls]);
+  }, [user.email, user.isGuest, accessToken, checkIncomingPermissionRequests, refreshFamilyMessages, refreshGameSessions, checkIncomingVideoCalls]);
 
   // Auto-dismiss sync notification after 7 seconds
   useEffect(() => {
@@ -1373,6 +1648,14 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         publishCallSignal,
         fetchPeerCallSignal,
         endActiveVideoCall,
+        gameHighScores,
+        recordGameHighScore,
+        gameSessions,
+        pendingGameInvitesCount,
+        sendGameInvite,
+        submitGameMove,
+        declineGameInvite,
+        refreshGameSessions,
         pendingSharedChoice,
         chooseSharedDestination,
         dismissSharedChoice,

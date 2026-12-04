@@ -144,3 +144,74 @@ export function playCallEndedSound(): void {
     { freq: 440.0, startOffsetSec: 0.1, attackSec: 0.03, durationSec: 0.32, peakGain: 0.045 }
   ]);
 }
+
+export function isGameSoundEnabled(): boolean {
+  try {
+    return isSoundEnabled() && localStorage.getItem('scorpio_game_muted') !== 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function setGameSoundMuted(muted: boolean): void {
+  try {
+    localStorage.setItem('scorpio_game_muted', String(muted));
+  } catch {}
+}
+
+/** Gentle stone placement / move tap */
+export function playGameMoveSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 440, startOffsetSec: 0, attackSec: 0.01, durationSec: 0.09, peakGain: 0.04 }
+  ]);
+}
+
+/** Crisp soft bounce / pellet / capture blip */
+export function playGameScoreSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 587.33, startOffsetSec: 0, attackSec: 0.012, durationSec: 0.11, peakGain: 0.045 },
+    { freq: 880, startOffsetSec: 0.045, attackSec: 0.012, durationSec: 0.14, peakGain: 0.04 }
+  ]);
+}
+
+/** Soft dice rattle tick */
+export function playGameDiceSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 392, startOffsetSec: 0, attackSec: 0.01, durationSec: 0.07, peakGain: 0.035 },
+    { freq: 523.25, startOffsetSec: 0.06, attackSec: 0.01, durationSec: 0.07, peakGain: 0.035 },
+    { freq: 659.25, startOffsetSec: 0.12, attackSec: 0.01, durationSec: 0.12, peakGain: 0.045 }
+  ]);
+}
+
+/** Melodic win / level clear arpeggio */
+export function playGameWinSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 523.25, startOffsetSec: 0, attackSec: 0.02, durationSec: 0.2, peakGain: 0.055 },
+    { freq: 659.25, startOffsetSec: 0.08, attackSec: 0.02, durationSec: 0.22, peakGain: 0.06 },
+    { freq: 783.99, startOffsetSec: 0.16, attackSec: 0.02, durationSec: 0.28, peakGain: 0.065 },
+    { freq: 1046.5, startOffsetSec: 0.24, attackSec: 0.02, durationSec: 0.42, peakGain: 0.06 }
+  ]);
+}
+
+/** Gentle downward game-over tone */
+export function playGameOverSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 440, startOffsetSec: 0, attackSec: 0.02, durationSec: 0.18, peakGain: 0.05 },
+    { freq: 349.23, startOffsetSec: 0.11, attackSec: 0.02, durationSec: 0.24, peakGain: 0.045 },
+    { freq: 293.66, startOffsetSec: 0.22, attackSec: 0.025, durationSec: 0.34, peakGain: 0.04 }
+  ]);
+}
+
+/** Soft invite chime when a Family friend challenges you */
+export function playGameInviteSound(): void {
+  if (!isSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 587.33, startOffsetSec: 0, attackSec: 0.025, durationSec: 0.24, peakGain: 0.06 },
+    { freq: 783.99, startOffsetSec: 0.11, attackSec: 0.025, durationSec: 0.35, peakGain: 0.065 }
+  ]);
+}

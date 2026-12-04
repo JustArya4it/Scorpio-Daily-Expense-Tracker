@@ -10,6 +10,7 @@ import {
   PiggyBank,
   FolderArchive,
   Users,
+  Gamepad2,
   Settings,
   X
 } from 'lucide-react';
@@ -27,13 +28,15 @@ const MORE_TABS = [
   { to: '/deposits', label: 'FD & RD Tracker', icon: PiggyBank, desc: 'Fixed & recurring deposit maturities' },
   { to: '/vault', label: 'Receipt Vault', icon: FolderArchive, desc: 'Search all receipts with OCR' },
   { to: '/family', label: 'Family & Friends', icon: Users, desc: 'Shared expense summaries with consent' },
+  { to: '/games', label: 'Retro Arcade', icon: Gamepad2, desc: '13 classic solo & family games' },
   { to: '/settings', label: 'Settings & Cloud', icon: Settings, desc: 'Drive backup & accounts' }
 ];
 
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const { incomingRequests, totalUnreadFamilyMessages } = useDatabase();
+  const { incomingRequests, totalUnreadFamilyMessages, pendingGameInvitesCount } = useDatabase();
   const familyBadgeCount = incomingRequests.length + totalUnreadFamilyMessages;
+  const moreBadgeCount = familyBadgeCount + pendingGameInvitesCount;
 
   return (
     <>
@@ -82,6 +85,11 @@ export const BottomNav: React.FC = () => {
                             {familyBadgeCount}
                           </span>
                         )}
+                        {item.to === '/games' && pendingGameInvitesCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums">
+                            {pendingGameInvitesCount}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.desc}</p>
                     </div>
@@ -123,10 +131,10 @@ export const BottomNav: React.FC = () => {
             className="relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
           >
             <MoreHorizontal className="w-5 h-5" />
-            {familyBadgeCount > 0 && (
+            {moreBadgeCount > 0 && (
               <span
                 className={`absolute top-1 right-2.5 w-2 h-2 rounded-full ${
-                  totalUnreadFamilyMessages > 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                  totalUnreadFamilyMessages > 0 || pendingGameInvitesCount > 0 ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
             )}

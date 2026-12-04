@@ -15,6 +15,7 @@ import type {
   FamilySummaryData,
   GrantedFamilyShare,
   ImportStats,
+  RemoteGameSession,
   VideoCallSignal
 } from '../types';
 
@@ -24,6 +25,7 @@ const FAMILY_SUMMARY_FILE_NAME = 'scorpio_family_summary.json';
 const FAMILY_REQUEST_FILE_NAME = 'scorpio_permission_requests.json';
 const FAMILY_MESSAGES_FILE_NAME = 'scorpio_family_messages.json';
 const FAMILY_CALL_SIGNAL_FILE_NAME = 'scorpio_video_call.json';
+const FAMILY_GAMES_FILE_NAME = 'scorpio_game_sessions.json';
 
 interface DriveOwner {
   emailAddress?: string;
@@ -1085,4 +1087,185 @@ export async function fetchVideoCallSignalsFromDrive(
   }
 
   return signals;
+}
+
+/**
+ * Publishes active/pending Retro Arcade multiplayer game sessions to Drive
+ * and shares reader permission with participating Family/Friend opponent emails.
+ */
+export async function publishGameSessionsToDrive(
+  myEmail: string,
+  accessToken: string,
+  sessions: RemoteGameSession[]
+): Promise<string> {
+  const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+  const existingFile = await findFileInFolder(accessToken, folderId, FAMILY_GAMES_FILE_NAME);
+  const normalizedMe = myEmail.toLowerCase().trim();
+
+  const compactSessions = sessions
+    .filter(
+      s =>
+        s.hostEmail?.toLowerCase().trim() === normalizedMe ||
+        s.guestEmail?.toLowerCase().trim() === normalizedMe
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 40)
+    .map(({ hostPicture: _hp, ...rest }) => rest);
+
+  const payload = {
+    version: '1.0',
+    ownerEmail: normalizedMe,
+    updatedAt: new Date().toISOString(),
+    sessions: compactSessions
+  };
+
+  const fileId = await uploadFileContent(
+    accessToken,
+    folderId,
+    FAMILY_GAMES_FILE_NAME,
+    JSON.stringify(payload),
+    existingFile?.id
+  );
+
+  const existingPermEmails = new Set<string>();
+  try {
+    const permsRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?fields=permissions(id,emailAddress)`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (permsRes.ok) {
+      const permsData = await permsRes.json();
+      for (const p of permsData.permissions || []) {
+        if (p.emailAddress) existingPermEmails.add(p.emailAddress.toLowerCase().trim());
+      }
+    }
+  } catch {}
+
+  const opponents = Array.from(
+    new Set(
+      compactSessions
+        .flatMap(s => [s.hostEmail?.toLowerCase().trim(), s.guestEmail?.toLowerCase().trim()])
+        .filter((e): e is string => Boolean(e && e.includes('@') && e !== normalizedMe))
+    )
+  );
+
+  for (const oppEmail of opponents) {
+    if (existingPermEmails.has(oppEmail)) continue;
+    try {
+      let permRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'user',
+            emailAddress: oppEmail
+          })
+        }
+      );
+      if (!permRes.ok && permRes.status === 400) {
+        await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'user',
+            emailAddress: oppEmail
+          })
+        });
+      }
+    } catch {}
+  }
+
+  return fileId;
+}
+
+/**
+ * Fetches Retro Arcade multiplayer sessions involving myEmail from Drive shared files
+ * as well as the user's own Drive folder backup.
+ */
+export async function fetchGameSessionsFromDrive(
+  accessToken: string,
+  myEmail: string
+): Promise<RemoteGameSession[]> {
+  const query = encodeURIComponent(
+    `sharedWithMe = true and name = '${FAMILY_GAMES_FILE_NAME}' and trashed = false`
+  );
+  const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,owners(emailAddress,photoLink,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  let listRes: Response;
+  try {
+    listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  const normalizedMe = myEmail.toLowerCase().trim();
+  const collected: RemoteGameSession[] = [];
+
+  if (listRes.ok) {
+    const listData = await listRes.json();
+    const files: { id: string; owners?: DriveOwner[] }[] = listData.files || [];
+    for (const file of files) {
+      try {
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media&supportsAllDrives=true`,
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (!res.ok) continue;
+        const data = await res.json();
+        const ownerPhoto = normalizeDrivePhotoLink(file.owners?.[0]?.photoLink);
+        const list: RemoteGameSession[] = Array.isArray(data?.sessions) ? data.sessions : [];
+        for (const s of list) {
+          if (
+            s &&
+            s.sessionId &&
+            s.gameId &&
+            (s.hostEmail?.toLowerCase().trim() === normalizedMe ||
+              s.guestEmail?.toLowerCase().trim() === normalizedMe)
+          ) {
+            collected.push({
+              ...s,
+              hostPicture: normalizeDrivePhotoLink(s.hostPicture) || ownerPhoto,
+              source: 'drive'
+            });
+          }
+        }
+      } catch {}
+    }
+  }
+
+  try {
+    const folderId = await getOrCreateFolder(accessToken, DRIVE_FOLDER_NAME);
+    const ownFile = await findFileInFolder(accessToken, folderId, FAMILY_GAMES_FILE_NAME);
+    if (ownFile?.id) {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${ownFile.id}?alt=media`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const list: RemoteGameSession[] = Array.isArray(data?.sessions) ? data.sessions : [];
+        for (const s of list) {
+          if (s && s.sessionId && s.gameId) {
+            collected.push({ ...s, source: 'drive' });
+          }
+        }
+      }
+    }
+  } catch {}
+
+  return collected;
 }

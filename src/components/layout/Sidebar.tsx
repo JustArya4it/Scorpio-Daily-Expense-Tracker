@@ -9,6 +9,7 @@ import {
   PiggyBank,
   FolderArchive,
   Users,
+  Gamepad2,
   Settings
 } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
@@ -22,11 +23,12 @@ const NAV_ITEMS = [
   { to: '/deposits', label: 'FD & RD Tracker', icon: PiggyBank },
   { to: '/vault', label: 'Receipt Vault', icon: FolderArchive },
   { to: '/family', label: 'Family & Friends', icon: Users },
+  { to: '/games', label: 'Retro Arcade', icon: Gamepad2 },
   { to: '/settings', label: 'Settings & Cloud', icon: Settings }
 ];
 
 export const Sidebar: React.FC = () => {
-  const { incomingRequests, totalUnreadFamilyMessages } = useDatabase();
+  const { incomingRequests, totalUnreadFamilyMessages, pendingGameInvitesCount } = useDatabase();
   const familyBadgeCount = incomingRequests.length + totalUnreadFamilyMessages;
 
   return (
@@ -61,6 +63,11 @@ export const Sidebar: React.FC = () => {
                 }`}
               >
                 {familyBadgeCount}
+              </span>
+            )}
+            {item.to === '/games' && pendingGameInvitesCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums">
+                {pendingGameInvitesCount}
               </span>
             )}
           </NavLink>
