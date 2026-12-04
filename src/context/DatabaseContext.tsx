@@ -1027,11 +1027,22 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const existing = loadGameSessions(user.email);
       const localIncoming = !user.isGuest ? loadLocalIncomingGameSessions(user.email) : [];
       let driveSessions: RemoteGameSession[] = [];
-      const tok = overrideToken || accessToken;
+      let tok = overrideToken || accessToken;
+      if (!user.isGuest && !tok && navigator.onLine) {
+        tok = await refreshAccessToken(false);
+      }
       if (!user.isGuest && tok && navigator.onLine) {
         try {
           driveSessions = await fetchGameSessionsFromDrive(tok, user.email);
-        } catch {}
+        } catch (err: any) {
+          const msg = err?.message || '';
+          if (msg.includes('401') || msg.includes('UNAUTHENTICATED')) {
+            const fresh = await refreshAccessToken(false);
+            if (fresh) {
+              driveSessions = await fetchGameSessionsFromDrive(fresh, user.email).catch(() => []);
+            }
+          }
+        }
       }
 
       const { merged, newlyInvited } = mergeGameSessions(
@@ -1138,6 +1149,27 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setGameSessions(next);
       await publishGameListToDrive(next);
+
+      const meta = RETRO_GAMES_CATALOG.find((g) => g.id === gameId);
+      const gameTitle = meta?.title || 'Retro Game';
+      const guestLabel = session.guestName || target;
+      setSyncNotification({
+        id: `game-sent-${session.sessionId}`,
+        title: `Game Invite Sent`,
+        message: `Invited ${guestLabel} to play ${gameTitle}!`,
+        kind: 'game_invite',
+        actionRoute: '/games',
+        stats: {
+          newExpenses: 0,
+          newBills: 0,
+          newLoans: 0,
+          newDeposits: 0,
+          totalNew: 1
+        },
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      playGameInviteSound();
+
       return session;
     },
     [user.email, user.name, user.picture, user.isGuest, publishGameListToDrive]
