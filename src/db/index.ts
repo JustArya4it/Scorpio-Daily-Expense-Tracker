@@ -172,7 +172,11 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
           ? await db.expenses.where('createdAt').equals(rest.createdAt).first()
           : null;
         if (existing && existing.id) {
-          await db.expenses.update(existing.id, rest);
+          const cloudUpdated = rest.updatedAt ? new Date(rest.updatedAt).getTime() : 0;
+          const localUpdated = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+          if (cloudUpdated > localUpdated) {
+            await db.expenses.update(existing.id, rest);
+          }
         } else {
           await db.expenses.add(rest as ExpenseRecord);
           stats.newExpenses++;
