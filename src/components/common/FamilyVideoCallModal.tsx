@@ -387,30 +387,44 @@ export const FamilyVideoCallModal: React.FC = () => {
     const pc = pcRef.current;
     if (!stream || !pc) return;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    const oldTrack = stream.getVideoTracks()[0];
     try {
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: nextFacing } },
-        audio: false
-      });
-      const newVideoTrack = nextStream.getVideoTracks()[0];
-      if (!newVideoTrack) return;
-
-      const oldTrack = stream.getVideoTracks()[0];
-      const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-      if (sender) {
-        await sender.replaceTrack(newVideoTrack);
-      }
+      // Stop existing video track first so Android WebView releases the camera hardware
       if (oldTrack) {
         stream.removeTrack(oldTrack);
         oldTrack.stop();
+      }
+
+      let nextStream: MediaStream;
+      try {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing } },
+          audio: false
+        });
+      } catch {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: nextFacing } },
+          audio: false
+        });
+      }
+
+      const newVideoTrack = nextStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      const sender = pc.getSenders().find((s) => s.track?.kind === 'video' || s.track === null);
+      if (sender) {
+        await sender.replaceTrack(newVideoTrack);
       }
       stream.addTrack(newVideoTrack);
       newVideoTrack.enabled = !isCameraOff;
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
+        localVideoRef.current.play().catch(() => {});
       }
       setFacingMode(nextFacing);
-    } catch {}
+    } catch (err) {
+      console.warn('Switch camera failed:', err);
+    }
   };
 
   // 1. Incoming Call Ring Overlay (inside the app itself)

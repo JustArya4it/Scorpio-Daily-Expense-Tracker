@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles } from 'lucide-react';
-import type { ReceiptAttachment } from '../../types';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus } from 'lucide-react';
+import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { OCRModal } from './OCRModal';
 
 interface ReceiptViewerModalProps {
@@ -11,6 +11,9 @@ interface ReceiptViewerModalProps {
 export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
+  const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
+  const [newItemLabel, setNewItemLabel] = useState('');
+  const [newItemQty, setNewItemQty] = useState('');
 
   if (!receipt) return null;
 
@@ -71,6 +74,76 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             alt={receipt.name}
             className="max-h-[60vh] max-w-full object-contain rounded-lg"
           />
+        </div>
+
+        {/* Detected Items & Quantity Tagging */}
+        <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-indigo-400" /> Identified Items &amp; Quantities
+            </span>
+          </div>
+          {items.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {items.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs"
+                >
+                  <input
+                    type="text"
+                    value={item.quantity || ''}
+                    placeholder="Qty (e.g. 500g)"
+                    onChange={e => {
+                      const next = [...items];
+                      next[idx] = { ...item, quantity: e.target.value };
+                      setItems(next);
+                      if (receipt) receipt.detectedItems = next;
+                    }}
+                    className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-amber-300 placeholder:text-slate-500"
+                  />
+                  <span className="font-semibold text-white">{item.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newItemQty}
+              onChange={e => setNewItemQty(e.target.value)}
+              placeholder="Qty (e.g. 500 Grams)"
+              className="w-32 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+            <input
+              type="text"
+              value={newItemLabel}
+              onChange={e => setNewItemLabel(e.target.value)}
+              placeholder="Item name (e.g. Tomato)"
+              className="flex-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newItemLabel.trim()) return;
+                const next = [
+                  ...items,
+                  {
+                    id: `item-${Date.now()}`,
+                    label: newItemLabel.trim(),
+                    quantity: newItemQty.trim() || undefined
+                  }
+                ];
+                setItems(next);
+                if (receipt) receipt.detectedItems = next;
+                setNewItemLabel('');
+                setNewItemQty('');
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white"
+            >
+              <Plus className="w-3 h-3" /> Add
+            </button>
+          </div>
         </div>
 
         {/* OCR Text Drawer if available */}

@@ -1,0 +1,31 @@
+Need a feature to add Category for the groups (Expences, Bills and Health) and option to make mark a Category as Default selection (that should work when adding expase manually i.e. not adding by shared receipt)
+
+I have option to edit "Expances", add the edit feadure to other 2 as well
+
+While taking a picture for an expence there should be an option to crop it if needed (so that if m purchasing a bunch of items and want to take the picture of those -> after cropping -> system can identify what item i bought and list<<TAG>> that in the notes/description and when i get to check the image the system can show me what item in the picture is what (like image recognition) and from there probabliy i can add how much i bought (e.g. 500 Grams Tomato)
+add a summarize section for Expences to see the expences by category or days or any other available fields
+
+In Video call - Switch Camara is not wornking
+
+
+===============================
+all games should use most of the screen
+
+add arcade like buttons wherever it is applicable
+
+all games should have some sound so that is is enjoyable
+
+each games should have its own themes and sounds
+
+introduce player's games scorecard - Keep the player history for solo or with player
+If a player walks out from the game ask for exiting or keep hold so that user can start from the same point
+
+
+In ludo:
+Player peice should be more responsive (at current user have to click multiple times to respond)
+player's starting point make it more attractive
+add dice animation with sound and the dice should show the number (as it is on real dice i.e. dots)
+when player moved its piece it should move block by block(with sound) not all at once
+when dice gets 6, sound should be chearfull
+when player reached home there should be a celibration animation with sound
+

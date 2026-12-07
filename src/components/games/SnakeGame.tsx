@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw, Trophy } from 'lucide-react';
+import { Pause, Play, RotateCcw, Trophy } from 'lucide-react';
+import { ArcadeActionButton, ArcadeDPad } from './ArcadeControls';
 import { useDatabase } from '../../context/DatabaseContext';
 import { playGameMoveSound, playGameOverSound, playGameScoreSound } from '../../utils/soundEffects';
 
@@ -308,62 +309,32 @@ export const SnakeGame: React.FC = () => {
         )}
       </div>
 
-      {/* Tactile Mobile D-Pad + Actions */}
+      {/* Tactile Arcade D-Pad + Actions */}
       <div className="flex items-center justify-between gap-3 pt-1">
-        <div className="grid grid-cols-3 gap-1.5 w-[156px]">
-          <div />
-          <button
-            type="button"
-            aria-label="Move Up"
-            onClick={() => queueDirection('UP')}
-            className="h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-700 flex items-center justify-center text-slate-100"
-          >
-            <ArrowUp className="w-5 h-5" />
-          </button>
-          <div />
-          <button
-            type="button"
-            aria-label="Move Left"
-            onClick={() => queueDirection('LEFT')}
-            className="h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-700 flex items-center justify-center text-slate-100"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Move Down"
-            onClick={() => queueDirection('DOWN')}
-            className="h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-700 flex items-center justify-center text-slate-100"
-          >
-            <ArrowDown className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Move Right"
-            onClick={() => queueDirection('RIGHT')}
-            className="h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-700 flex items-center justify-center text-slate-100"
-          >
-            <ArrowRight className="w-5 h-5" />
-          </button>
-        </div>
+        <ArcadeDPad
+          size="sm"
+          onDirection={(dir) => {
+            if (dir === 'up') queueDirection('UP');
+            else if (dir === 'down') queueDirection('DOWN');
+            else if (dir === 'left') queueDirection('LEFT');
+            else queueDirection('RIGHT');
+          }}
+        />
 
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setRunning((r) => !r)}
+        <div className="flex items-center gap-2.5">
+          <ArcadeActionButton
+            label={running ? 'Pause' : 'Play'}
+            color={running ? 'amber' : 'emerald'}
             disabled={gameOver}
-            className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5"
-          >
-            {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            {running ? 'Pause' : 'Play'}
-          </button>
-          <button
-            type="button"
-            onClick={() => resetGame(false)}
-            className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5"
-          >
-            <RotateCcw className="w-4 h-4" /> Reset
-          </button>
+            onPress={() => setRunning((r) => !r)}
+            icon={running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          />
+          <ArcadeActionButton
+            label="Reset"
+            color="rose"
+            onPress={() => resetGame(false)}
+            icon={<RotateCcw className="w-4 h-4" />}
+          />
         </div>
       </div>
     </div>

@@ -64,6 +64,7 @@ import type {
   ActiveVideoCallState,
   BillType,
   BudgetConfig,
+  BillRecord,
   ExpenseCategory,
   ExpenseRecord,
   FamilyConfig,
@@ -114,6 +115,7 @@ export interface SharedExpenseDraft {
 interface DatabaseContextType {
   db: ScorpioDatabase;
   updateExpense: (id: number | string, patch: Partial<ExpenseRecord>) => Promise<void>;
+  updateBill: (id: number | string, patch: Partial<BillRecord>) => Promise<void>;
   syncStatus: SyncStatus;
   syncNotification: SyncNotification | null;
   dismissSyncNotification: () => void;
@@ -1659,11 +1661,25 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [db, scheduleAutoSync]
   );
 
+  const updateBill = useCallback(
+    async (id: number | string, patch: Partial<BillRecord>) => {
+      const numericId = typeof id === 'string' ? Number(id) : id;
+      if (!numericId || Number.isNaN(numericId)) return;
+      await db.bills.update(numericId, {
+        ...patch,
+        updatedAt: new Date().toISOString()
+      });
+      scheduleAutoSync();
+    },
+    [db, scheduleAutoSync]
+  );
+
   return (
     <DatabaseContext.Provider
       value={{
         db,
         updateExpense,
+        updateBill,
         syncStatus,
         syncNotification,
         dismissSyncNotification,

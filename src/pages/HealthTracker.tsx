@@ -16,8 +16,12 @@ import {
   User,
   Tag,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Pencil
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
+import { getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -42,7 +46,8 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const HealthTracker: React.FC = () => {
-  const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
+  const { user } = useAuth();
+  const { db, scheduleAutoSync, updateExpense, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const allExpenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
   // Filter only health expenses
@@ -53,6 +58,7 @@ export const HealthTracker: React.FC = () => {
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingHealth, setEditingHealth] = useState<ExpenseRecord | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
@@ -106,9 +112,10 @@ export const HealthTracker: React.FC = () => {
   }, [healthExpenses]);
 
   const handleOpenAdd = () => {
+    setEditingHealth(null);
     setAmount('');
     setDate(getTodayDateString());
-    setHealthSubCategory('Doctor Consultation');
+    setHealthSubCategory(getDefaultCategory(user?.email || 'guest', 'health', 'Doctor Consultation'));
     setTag('');
     setPaymentMode('UPI');
     setNotes('');
@@ -153,6 +160,21 @@ export const HealthTracker: React.FC = () => {
       updatedAt: now
     };
 
+    if (editingHealth?.id) {
+      await updateExpense(editingHealth.id, {
+        amount: parsedAmount,
+        date,
+        healthSubCategory,
+        tag: tag.trim() || undefined,
+        paymentMode,
+        notes: notes.trim(),
+        receipts
+      });
+      setEditingHealth(null);
+      setIsModalOpen(false);
+      return;
+    }
+
     await db.expenses.add(record);
     scheduleAutoSync();
     setIsModalOpen(false);
@@ -162,6 +184,21 @@ export const HealthTracker: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await saveMedicalRecord();
+  };
+
+  const openEditModal = (item: ExpenseRecord) => {
+    setEditingHealth(item);
+    setAmount(item.amount.toString());
+    setDate(item.date);
+    setHealthSubCategory(item.healthSubCategory || 'Doctor Consultation');
+    setTag(item.tag || '');
+    setPaymentMode(item.paymentMode);
+    setNotes(item.notes || '');
+    setReceipts(item.receipts || []);
+    setUpiId('');
+    setPayeeName('');
+    setModalNotice(null);
+    setIsModalOpen(true);
   };
 
   const handleDelete = async (id?: number) => {
@@ -374,12 +411,22 @@ export const HealthTracker: React.FC = () => {
                   </div>
                 </div>
 
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
+                    title="Edit health entry"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(item.id)}
+                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {item.notes && (
@@ -483,20 +530,14 @@ export const HealthTracker: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Medical Subcategory
-                  </label>
-                  <select
-                    value={healthSubCategory}
-                    onChange={e => setHealthSubCategory(e.target.value as HealthSubCategory)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
-                  >
-                    {HEALTH_SUBCATS.map(sc => (
-                      <option key={sc} value={sc}>{sc}</option>
-                    ))}
-                  </select>
-                </div>
+                <CategorySelectorWithCustom
+                  group="health"
+                  builtInCategories={HEALTH_SUBCATS}
+                  value={healthSubCategory}
+                  onChange={val => setHealthSubCategory(val as HealthSubCategory)}
+                  fallbackDefault="Doctor Consultation"
+                  label="Medical Subcategory"
+                />
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">

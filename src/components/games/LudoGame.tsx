@@ -4,7 +4,15 @@ import { useAuth } from '../../context/AuthContext';
 import { useDatabase } from '../../context/DatabaseContext';
 import type { RemoteGameSession } from '../../types';
 import { normalizeEmail } from '../../utils/familyMessages';
-import { playGameDiceSound, playGameMoveSound, playGameScoreSound, playGameWinSound } from '../../utils/soundEffects';
+import {
+  playGameMoveSound,
+  playGameScoreSound,
+  playGameWinSound,
+  playLudoDiceRollSound,
+  playLudoHomeCelebrationSound,
+  playLudoSixSound,
+  playLudoStepSound
+} from '../../utils/soundEffects';
 
 // Classic 52-step shared ring coordinates on a 15x15 Ludo grid (row, col)
 const TRACK_COORDS: [number, number][] = [
@@ -221,7 +229,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({ remoteSession }) => {
     const t = window.setTimeout(() => {
       if (state.phase === 'roll') {
         const dice = Math.floor(Math.random() * 6) + 1;
-        playGameDiceSound();
+        playLudoDiceRollSound();
+        if (dice === 6) {
+          window.setTimeout(() => playLudoSixSound(), 180);
+        }
         const rolled = applyLudoRoll(state, dice);
         setLocalState(rolled);
       } else {
@@ -278,8 +289,11 @@ export const LudoGame: React.FC<LudoGameProps> = ({ remoteSession }) => {
 
   const handleRollClick = () => {
     if (!isMyTurn || isBusy || state.phase !== 'roll' || state.winner !== null) return;
-    playGameDiceSound();
     const dice = Math.floor(Math.random() * 6) + 1;
+    playLudoDiceRollSound();
+    if (dice === 6) {
+      window.setTimeout(() => playLudoSixSound(), 180);
+    }
     const next = applyLudoRoll(state, dice);
     syncRemoteIfNeeded(next);
   };

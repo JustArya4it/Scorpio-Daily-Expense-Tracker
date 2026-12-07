@@ -215,3 +215,90 @@ export function playGameInviteSound(): void {
     { freq: 783.99, startOffsetSec: 0.11, attackSec: 0.025, durationSec: 0.35, peakGain: 0.065 }
   ]);
 }
+
+/** Crisp tumbling dice rattle for Ludo & Snakes/Ladders */
+export function playLudoDiceRollSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 330, startOffsetSec: 0, attackSec: 0.008, durationSec: 0.06, peakGain: 0.04 },
+    { freq: 440, startOffsetSec: 0.05, attackSec: 0.008, durationSec: 0.06, peakGain: 0.045 },
+    { freq: 370, startOffsetSec: 0.10, attackSec: 0.008, durationSec: 0.06, peakGain: 0.04 },
+    { freq: 523.25, startOffsetSec: 0.15, attackSec: 0.008, durationSec: 0.08, peakGain: 0.05 }
+  ]);
+}
+
+/** Cheerful bright major-triad fanfare when rolling a 6 in Ludo */
+export function playLudoSixSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 523.25, startOffsetSec: 0, attackSec: 0.015, durationSec: 0.14, peakGain: 0.065 },
+    { freq: 659.25, startOffsetSec: 0.07, attackSec: 0.015, durationSec: 0.16, peakGain: 0.07 },
+    { freq: 783.99, startOffsetSec: 0.14, attackSec: 0.015, durationSec: 0.2, peakGain: 0.075 },
+    { freq: 1046.5, startOffsetSec: 0.21, attackSec: 0.015, durationSec: 0.32, peakGain: 0.08 }
+  ]);
+}
+
+/** Soft pitched tile-step sound for Ludo token block-by-block movement */
+export function playLudoStepSound(stepIndex = 0): void {
+  if (!isGameSoundEnabled()) return;
+  const scale = [392, 440, 493.88, 523.25, 587.33, 659.25];
+  const freq = scale[stepIndex % scale.length];
+  playSmoothNotes([
+    { freq, startOffsetSec: 0, attackSec: 0.008, durationSec: 0.075, peakGain: 0.045 }
+  ]);
+}
+
+/** Joyful celebration chime when a Ludo token reaches home */
+export function playLudoHomeCelebrationSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 523.25, startOffsetSec: 0, attackSec: 0.015, durationSec: 0.16, peakGain: 0.06 },
+    { freq: 659.25, startOffsetSec: 0.08, attackSec: 0.015, durationSec: 0.18, peakGain: 0.065 },
+    { freq: 783.99, startOffsetSec: 0.16, attackSec: 0.015, durationSec: 0.22, peakGain: 0.07 },
+    { freq: 1046.5, startOffsetSec: 0.24, attackSec: 0.015, durationSec: 0.35, peakGain: 0.075 },
+    { freq: 1318.5, startOffsetSec: 0.34, attackSec: 0.015, durationSec: 0.45, peakGain: 0.065 }
+  ]);
+}
+
+/** Arcade laser / blaster shoot sound */
+export function playArcadeShootSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 880, startOffsetSec: 0, attackSec: 0.005, durationSec: 0.06, peakGain: 0.035 },
+    { freq: 440, startOffsetSec: 0.03, attackSec: 0.005, durationSec: 0.07, peakGain: 0.025 }
+  ]);
+}
+
+/** Arcade paddle / brick hit sound */
+export function playArcadeHitSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 660, startOffsetSec: 0, attackSec: 0.006, durationSec: 0.07, peakGain: 0.04 }
+  ]);
+}
+
+/** Card flip / tile slide sound */
+export function playCardFlipSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 493.88, startOffsetSec: 0, attackSec: 0.008, durationSec: 0.08, peakGain: 0.035 }
+  ]);
+}
+
+/** Tetris line clear / 2048 merge chime */
+export function playLineClearSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 587.33, startOffsetSec: 0, attackSec: 0.012, durationSec: 0.14, peakGain: 0.05 },
+    { freq: 880, startOffsetSec: 0.06, attackSec: 0.012, durationSec: 0.22, peakGain: 0.055 }
+  ]);
+}
+
+/** Connect 4 / Go / Dots drop chip sound */
+export function playDropChipSound(): void {
+  if (!isGameSoundEnabled()) return;
+  playSmoothNotes([
+    { freq: 349.23, startOffsetSec: 0, attackSec: 0.008, durationSec: 0.08, peakGain: 0.045 },
+    { freq: 293.66, startOffsetSec: 0.04, attackSec: 0.008, durationSec: 0.09, peakGain: 0.035 }
+  ]);
+}

@@ -9,6 +9,8 @@ import { parseBankOrUpiText, type ParsedBankOrUpiDetails } from '../../utils/upi
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
+import { ImageCropModal } from './ImageCropModal';
+import { extractItemTagsFromText, formatItemTagsForNotes } from '../../utils/itemRecognition';
 import { suppressAppLockFor, clearAppLockSuppression } from '../../services/biometricAuth';
 
 interface ReceiptUploaderProps {
@@ -32,6 +34,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const [activeOcrReceipt, setActiveOcrReceipt] = useState<ReceiptAttachment | null>(null);
   const [viewerReceipt, setViewerReceipt] = useState<ReceiptAttachment | null>(null);
   const [isWebcamOpen, setIsWebcamOpen] = useState(false);
+  const [pendingCrop, setPendingCrop] = useState<{ dataUrl: string; name: string } | null>(null);
 
   const handleFiles = async (files: FileList | File[] | null) => {
     setTimeout(clearAppLockSuppression, 600);
@@ -40,6 +43,20 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
 
     const newAttachments: ReceiptAttachment[] = [];
     const fileArray = Array.from(files);
+
+    // If a single image is selected, offer cropping first
+    if (fileArray.length === 1 && fileArray[0].type.startsWith('image/')) {
+      const file = fileArray[0];
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPendingCrop({ dataUrl: reader.result, name: file.name });
+        }
+        setCompressing(false);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
 
     for (let i = 0; i < fileArray.length; i++) {
       const file = fileArray[i];
@@ -66,11 +83,13 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
 
         // Compress image for lightweight storage
         const compressed = await compressImage(file);
+        const detectedItems = extractItemTagsFromText(extractedText);
         newAttachments.push({
           id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           name: file.name,
           dataUrl: compressed.dataUrl,
           ocrText: extractedText,
+          detectedItems,
           sizeBytes: compressed.sizeBytes,
           uploadedAt: new Date().toISOString()
         });
@@ -288,6 +307,91 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
           onClose={() => setViewerReceipt(null)}
           src={viewerReceipt.dataUrl}
           title={viewerReceipt.name || 'Receipt Image'}
+        />
+      )}
+
+      {/* Image Crop Modal */}
+      {pendingCrop && (
+        <ImageCropModal
+          imageUrl={pendingCrop.dataUrl}
+          fileName={pendingCrop.name}
+          onCancel={() => setPendingCrop(null)}
+          onSkip={async dataUrl => {
+            const name = pendingCrop.name;
+            setPendingCrop(null);
+            setCompressing(true);
+            try {
+              const blob = await (await fetch(dataUrl)).blob();
+              const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+              let extractedText = '';
+              try {
+                const ocr = await performOCR(file);
+                extractedText = ocr.rawText;
+                if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) onAutoFillAmount(ocr.detectedAmounts[0]);
+                if (ocr.detectedDates.length > 0 && onAutoFillDate) onAutoFillDate(ocr.detectedDates[0]);
+                if (extractedText.trim() && onAutoFillDetails) onAutoFillDetails(parseBankOrUpiText(extractedText));
+              } catch {
+                // ignore OCR failure
+              }
+              const compressed = await compressImage(file);
+              const detectedItems = extractItemTagsFromText(extractedText);
+              if (detectedItems.length > 0 && onAutoFillDetails) {
+                onAutoFillDetails({ paymentMode: 'UPI', notes: formatItemTagsForNotes(detectedItems) });
+              }
+              onChange([
+                ...receipts,
+                {
+                  id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                  name,
+                  dataUrl: compressed.dataUrl,
+                  ocrText: extractedText,
+                  detectedItems,
+                  sizeBytes: compressed.sizeBytes,
+                  uploadedAt: new Date().toISOString()
+                }
+              ]);
+            } finally {
+              setCompressing(false);
+            }
+          }}
+          onCropComplete={async croppedDataUrl => {
+            const name = pendingCrop.name;
+            setPendingCrop(null);
+            setCompressing(true);
+            try {
+              const blob = await (await fetch(croppedDataUrl)).blob();
+              const file = new File([blob], name, { type: 'image/jpeg' });
+              let extractedText = '';
+              try {
+                const ocr = await performOCR(file);
+                extractedText = ocr.rawText;
+                if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) onAutoFillAmount(ocr.detectedAmounts[0]);
+                if (ocr.detectedDates.length > 0 && onAutoFillDate) onAutoFillDate(ocr.detectedDates[0]);
+                if (extractedText.trim() && onAutoFillDetails) onAutoFillDetails(parseBankOrUpiText(extractedText));
+              } catch {
+                // ignore OCR failure
+              }
+              const compressed = await compressImage(file);
+              const detectedItems = extractItemTagsFromText(extractedText);
+              if (detectedItems.length > 0 && onAutoFillDetails) {
+                onAutoFillDetails({ paymentMode: 'UPI', notes: formatItemTagsForNotes(detectedItems) });
+              }
+              onChange([
+                ...receipts,
+                {
+                  id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                  name,
+                  dataUrl: compressed.dataUrl,
+                  ocrText: extractedText,
+                  detectedItems,
+                  sizeBytes: compressed.sizeBytes,
+                  uploadedAt: new Date().toISOString()
+                }
+              ]);
+            } finally {
+              setCompressing(false);
+            }
+          }}
         />
       )}
     </div>

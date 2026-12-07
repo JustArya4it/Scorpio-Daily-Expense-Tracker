@@ -16,6 +16,13 @@ import { useAuth } from '../context/AuthContext';
 import { useDatabase } from '../context/DatabaseContext';
 import type { RemoteGameSession, RetroGameId } from '../types';
 import { RETRO_GAMES_CATALOG, type RetroGameMeta } from '../utils/retroGames';
+import {
+  clearHeldGame,
+  clearScorecard,
+  getHeldGamesMap,
+  getScorecardEntries,
+  saveHeldGame
+} from '../utils/gameStorage';
 import { normalizeEmail } from '../utils/familyMessages';
 import { GameShellModal } from '../components/games/GameShellModal';
 import { GoGame, createInitialGoState } from '../components/games/GoGame';
@@ -216,6 +223,8 @@ export const RetroGames: React.FC = () => {
 
   const [tab, setTab] = useState<'all' | 'together' | 'solo'>('all');
   const [activeGameId, setActiveGameId] = useState<RetroGameId | null>(null);
+  const [showScorecard, setShowScorecard] = useState(false);
+  const [heldMap, setHeldMap] = useState(() => getHeldGamesMap());
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [fallbackSession, setFallbackSession] = useState<RemoteGameSession | null>(null);
   const [inviteTargetGame, setInviteTargetGame] = useState<RetroGameMeta | null>(null);
@@ -695,8 +704,19 @@ export const RetroGames: React.FC = () => {
         <GameShellModal
           title={activeMeta.title}
           subtitle={modalSubtitle}
+          gameId={activeMeta.id}
           remoteSession={liveActiveSession}
+          canHold={!liveActiveSession}
+          onHoldAndExit={() => {
+            saveHeldGame(activeMeta.id, JSON.stringify({ pausedAt: Date.now(), mode: 'local' }), activeMeta.title);
+            setHeldMap(getHeldGamesMap());
+            setActiveGameId(null);
+            setActiveSessionId(null);
+            setFallbackSession(null);
+          }}
           onClose={() => {
+            clearHeldGame(activeMeta.id);
+            setHeldMap(getHeldGamesMap());
             setActiveGameId(null);
             setActiveSessionId(null);
             setFallbackSession(null);
@@ -704,6 +724,105 @@ export const RetroGames: React.FC = () => {
         >
           {renderGameBody()}
         </GameShellModal>
+      )}
+
+      {/* Floating Scorecard Button */}
+      <button
+        type="button"
+        onClick={() => setShowScorecard(true)}
+        className="fixed bottom-20 right-4 z-30 flex items-center gap-2 px-4 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-xl border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 transition-all"
+      >
+        <Trophy className="w-4 h-4" />
+        Scorecard
+        {Object.keys(heldMap).length > 0 && (
+          <span className="px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-400 text-[10px]">
+            {Object.keys(heldMap).length} Held
+          </span>
+        )}
+      </button>
+
+      {/* Player Scorecard Modal */}
+      {showScorecard && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-sm"
+          onClick={() => setShowScorecard(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[85vh] rounded-3xl bg-slate-900 border border-slate-700 text-slate-100 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-950/60">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-amber-400" />
+                <h3 className="font-black text-base text-white">Player Scorecard</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearScorecard();
+                    setShowScorecard(false);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/80 text-[11px] font-bold text-slate-300 hover:text-white transition"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowScorecard(false)}
+                  className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {getScorecardEntries().length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-xs">
+                  No matches recorded yet. Finish a solo or multiplayer game to see your scorecard!
+                </div>
+              ) : (
+                getScorecardEntries().map((entry) => {
+                  const meta = RETRO_GAMES_CATALOG.find((g) => g.id === entry.gameId);
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-800/70 border border-slate-700/60"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs text-white truncate">{meta?.title ?? entry.gameId}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {entry.mode === 'solo' ? 'Solo' : entry.mode === 'passplay' ? 'Pass & Play' : 'Online'}
+                          {entry.opponent ? ` vs ${entry.opponent}` : ''}
+                          {' • '}
+                          {new Date(entry.timestamp).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {typeof entry.score === 'number' && (
+                          <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-amber-300 font-black text-xs">
+                            {entry.score}
+                          </span>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase ${
+                            entry.result === 'win'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : entry.result === 'loss'
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-slate-600/30 text-slate-300'
+                          }`}
+                        >
+                          {entry.result}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

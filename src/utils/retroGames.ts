@@ -14,6 +14,131 @@ export interface RetroGameMeta {
   scoreLabel: string;
 }
 
+export interface GameShellTheme {
+  cabinetBg: string;
+  headerBg: string;
+  borderClass: string;
+  subtitleClass: string;
+  accentHex: string;
+}
+
+export function getGameTheme(gameId: RetroGameId): GameShellTheme {
+  switch (gameId) {
+    case 'go':
+      return {
+        cabinetBg: 'bg-emerald-950/95',
+        headerBg: 'bg-emerald-900/60',
+        borderClass: 'border-emerald-700/60',
+        subtitleClass: 'text-emerald-300',
+        accentHex: '#10b981'
+      };
+    case 'connect4':
+      return {
+        cabinetBg: 'bg-blue-950/95',
+        headerBg: 'bg-blue-900/60',
+        borderClass: 'border-blue-700/60',
+        subtitleClass: 'text-cyan-300',
+        accentHex: '#3b82f6'
+      };
+    case 'dotsboxes':
+      return {
+        cabinetBg: 'bg-violet-950/95',
+        headerBg: 'bg-violet-900/60',
+        borderClass: 'border-violet-700/60',
+        subtitleClass: 'text-fuchsia-300',
+        accentHex: '#a855f7'
+      };
+    case 'memory':
+      return {
+        cabinetBg: 'bg-amber-950/95',
+        headerBg: 'bg-amber-900/60',
+        borderClass: 'border-amber-700/60',
+        subtitleClass: 'text-amber-300',
+        accentHex: '#f59e0b'
+      };
+    case 'snakesladders':
+      return {
+        cabinetBg: 'bg-lime-950/95',
+        headerBg: 'bg-lime-900/60',
+        borderClass: 'border-lime-700/60',
+        subtitleClass: 'text-lime-300',
+        accentHex: '#84cc16'
+      };
+    case 'ludo':
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-gradient-to-r from-rose-950/80 via-slate-900 to-amber-950/80',
+        borderClass: 'border-amber-500/40',
+        subtitleClass: 'text-amber-300',
+        accentHex: '#f59e0b'
+      };
+    case 'pong':
+      return {
+        cabinetBg: 'bg-zinc-950',
+        headerBg: 'bg-cyan-950/70',
+        borderClass: 'border-cyan-500/40',
+        subtitleClass: 'text-cyan-300',
+        accentHex: '#06b6d4'
+      };
+    case 'snake':
+      return {
+        cabinetBg: 'bg-neutral-950',
+        headerBg: 'bg-emerald-950/80',
+        borderClass: 'border-emerald-500/40',
+        subtitleClass: 'text-emerald-400',
+        accentHex: '#22c55e'
+      };
+    case 'breakout':
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-indigo-950/80',
+        borderClass: 'border-indigo-500/40',
+        subtitleClass: 'text-indigo-300',
+        accentHex: '#6366f1'
+      };
+    case '2048':
+      return {
+        cabinetBg: 'bg-stone-950',
+        headerBg: 'bg-orange-950/70',
+        borderClass: 'border-orange-500/40',
+        subtitleClass: 'text-orange-300',
+        accentHex: '#f97316'
+      };
+    case 'tetris':
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-purple-950/80',
+        borderClass: 'border-purple-500/40',
+        subtitleClass: 'text-purple-300',
+        accentHex: '#a855f7'
+      };
+    case 'mazemuncher':
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-yellow-950/70',
+        borderClass: 'border-yellow-500/40',
+        subtitleClass: 'text-yellow-300',
+        accentHex: '#eab308'
+      };
+    case 'spaceblaster':
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-fuchsia-950/70',
+        borderClass: 'border-fuchsia-500/40',
+        subtitleClass: 'text-fuchsia-300',
+        accentHex: '#d946ef'
+      };
+    default:
+      return {
+        cabinetBg: 'bg-slate-950',
+        headerBg: 'bg-slate-900/90',
+        borderClass: 'border-slate-800',
+        subtitleClass: 'text-emerald-400',
+        accentHex: '#10b981'
+      };
+  }
+}
+
 export const RETRO_GAMES_CATALOG: RetroGameMeta[] = [
   {
     id: 'go',

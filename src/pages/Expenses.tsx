@@ -21,6 +21,9 @@ import {
   Pencil
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
+import { useAuth } from '../context/AuthContext';
+import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
+import { getDefaultCategory } from '../utils/customCategories';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
@@ -66,6 +69,7 @@ const HEALTH_SUBCATS: HealthSubCategory[] = [
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'NetBanking'];
 
 export const Expenses: React.FC = () => {
+  const { user } = useAuth();
   const { db, scheduleAutoSync, updateExpense, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const expenses = useLiveQuery(() => db.expenses.reverse().sortBy('date'), [db]);
 
@@ -110,6 +114,8 @@ export const Expenses: React.FC = () => {
   }, [location.state]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [summaryGroupBy, setSummaryGroupBy] = useState<'category' | 'date' | 'paymentMode' | 'tag'>('category');
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -202,7 +208,8 @@ export const Expenses: React.FC = () => {
   const handleOpenAdd = () => {
     setAmount('');
     setDate(getTodayDateString());
-    setCategory('Food & Dining');
+    setEditingExpense(null);
+    setCategory(getDefaultCategory(user?.email || 'guest', 'expenses', 'Food & Dining'));
     setTag('');
     setIsHealth(false);
     setHealthSubCategory('Doctor Consultation');
@@ -546,10 +553,84 @@ export const Expenses: React.FC = () => {
         <span className="font-semibold text-emerald-900 dark:text-emerald-200 tabular-nums">
           Showing {filteredExpenses.length} entries
         </span>
-        <span className="font-extrabold text-emerald-800 dark:text-emerald-300 text-sm tabular-nums">
-          Total: {formatCurrency(totalFilteredAmount)}
-        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowSummary(prev => !prev)}
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold hover:bg-emerald-100/60 transition"
+          >
+            {showSummary ? 'Hide Summary' : 'Summarize'}
+          </button>
+          <span className="font-extrabold text-emerald-800 dark:text-emerald-300 text-sm tabular-nums">
+            Total: {formatCurrency(totalFilteredAmount)}
+          </span>
+        </div>
       </div>
+
+      {showSummary && filteredExpenses.length > 0 && (
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              Expense Summary
+            </h3>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              {(['category', 'date', 'paymentMode', 'tag'] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setSummaryGroupBy(mode)}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+                    summaryGroupBy === mode
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                  }`}
+                >
+                  {mode === 'category'
+                    ? 'By Category'
+                    : mode === 'date'
+                    ? 'By Day'
+                    : mode === 'paymentMode'
+                    ? 'By Payment'
+                    : 'By Tag'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+            {Object.entries(
+              filteredExpenses.reduce<Record<string, { count: number; total: number }>>((acc, item) => {
+                const key =
+                  summaryGroupBy === 'category'
+                    ? item.category
+                    : summaryGroupBy === 'date'
+                    ? formatDate(item.date)
+                    : summaryGroupBy === 'paymentMode'
+                    ? item.paymentMode
+                    : item.tag || 'Untagged';
+                if (!acc[key]) acc[key] = { count: 0, total: 0 };
+                acc[key].count += 1;
+                acc[key].total += item.amount;
+                return acc;
+              }, {})
+            )
+              .sort((a, b) => b[1].total - a[1].total)
+              .map(([label, stats]) => (
+                <div
+                  key={label}
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{label}</p>
+                    <p className="text-[10px] text-slate-400">{stats.count} {stats.count === 1 ? 'entry' : 'entries'}</p>
+                  </div>
+                  <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+                    {formatCurrency(stats.total)}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
 
       {/* Pending Lend Money Summary Strip */}
       {pendingLends.length > 0 && (
@@ -831,20 +912,14 @@ export const Expenses: React.FC = () => {
 
               {/* Category & Payment Mode */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Category
-                  </label>
-                  <select
-                    value={category}
-                    onChange={e => handleCategoryChange(e.target.value as ExpenseCategory)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
-                  >
-                    {CATEGORIES.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
+                <CategorySelectorWithCustom
+                  group="expenses"
+                  builtInCategories={CATEGORIES}
+                  value={category}
+                  onChange={val => handleCategoryChange(val as ExpenseCategory)}
+                  fallbackDefault="Food & Dining"
+                  label="Category"
+                />
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">

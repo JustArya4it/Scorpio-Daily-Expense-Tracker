@@ -14,8 +14,12 @@ import {
   User,
   Tag,
   Search,
-  AlertCircle
+  AlertCircle,
+  Pencil
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
+import { getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
 import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -40,13 +44,15 @@ const BILL_TYPES: BillType[] = [
 ];
 
 export const Bills: React.FC = () => {
-  const { db, scheduleAutoSync, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
+  const { user } = useAuth();
+  const { db, scheduleAutoSync, updateBill, pendingSharedExpense, clearPendingSharedExpense } = useDatabase();
   const bills = useLiveQuery(() => db.bills.reverse().sortBy('dueDate'), [db]);
 
   const today = getTodayDateString();
 
   // Add / Edit Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingBill, setEditingBill] = useState<BillRecord | null>(null);
   const [billerName, setBillerName] = useState('');
   const [billType, setBillType] = useState<BillType>('Credit Card');
   const [tag, setTag] = useState('');
@@ -121,8 +127,9 @@ export const Bills: React.FC = () => {
   }, [bills]);
 
   const handleOpenAdd = () => {
+    setEditingBill(null);
     setBillerName('');
-    setBillType('Credit Card');
+    setBillType(getDefaultCategory(user?.email || 'guest', 'bills', 'Credit Card'));
     setTag('');
     setStatementDate('');
     setDueDate(today);
@@ -186,6 +193,26 @@ export const Bills: React.FC = () => {
       updatedAt: now
     };
 
+    if (editingBill?.id) {
+      await updateBill(editingBill.id, {
+        billerName: billerName.trim(),
+        billType,
+        tag: tag.trim() || undefined,
+        statementDate: statementDate || undefined,
+        dueDate,
+        totalDue: parsedTotal,
+        minDue: minDue ? parseFloat(minDue) : undefined,
+        status: markAsAlreadyPaid ? 'Paid' : editingBill.status === 'Paid' ? 'Pending' : editingBill.status,
+        paymentDate: markAsAlreadyPaid ? (editingBill.paymentDate || today) : undefined,
+        paymentMode: markAsAlreadyPaid ? newBillPaymentMode : undefined,
+        notes: notes.trim() || undefined,
+        receipts
+      });
+      setEditingBill(null);
+      setIsModalOpen(false);
+      return;
+    }
+
     await db.bills.add(record);
     scheduleAutoSync();
     setIsModalOpen(false);
@@ -225,6 +252,25 @@ export const Bills: React.FC = () => {
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     await finalizeBillPayment();
+  };
+
+  const openEditModal = (bill: BillRecord) => {
+    setEditingBill(bill);
+    setBillerName(bill.billerName);
+    setBillType(bill.billType);
+    setTag(bill.tag || '');
+    setStatementDate(bill.statementDate || '');
+    setDueDate(bill.dueDate);
+    setTotalDue(bill.totalDue.toString());
+    setMinDue(bill.minDue !== undefined ? bill.minDue.toString() : '');
+    setNotes(bill.notes || '');
+    setReceipts(bill.receipts || []);
+    setBillUpiId('');
+    setBillPayeeName('');
+    setMarkAsAlreadyPaid(bill.status === 'Paid');
+    setNewBillPaymentMode(bill.paymentMode || 'UPI');
+    setModalNotice(null);
+    setIsModalOpen(true);
   };
 
   const handleDelete = async (id?: number) => {
@@ -582,6 +628,14 @@ export const Bills: React.FC = () => {
                   )}
 
                   <button
+                    type="button"
+                    onClick={() => openEditModal(bill)}
+                    className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
+                    title="Edit bill"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
                     onClick={() => handleDelete(bill.id)}
                     className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
                   >
@@ -649,20 +703,14 @@ export const Bills: React.FC = () => {
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Bill Type
-                  </label>
-                  <select
-                    value={billType}
-                    onChange={e => setBillType(e.target.value as BillType)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
-                  >
-                    {BILL_TYPES.map(bt => (
-                      <option key={bt} value={bt}>{bt}</option>
-                    ))}
-                  </select>
-                </div>
+                <CategorySelectorWithCustom
+                  group="bills"
+                  builtInCategories={BILL_TYPES}
+                  value={billType}
+                  onChange={setBillType}
+                  fallbackDefault="Credit Card"
+                  label="Bill Type"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">

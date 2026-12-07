@@ -12,17 +12,25 @@ export type ExpenseCategory =
   | 'Personal Care'
   | 'Lend Money'
   | 'Send Money'
-  | 'Other';
+  | 'Other'
+  | (string & {});
 
 export type LendStatus = 'Pending' | 'Returned';
 
-export type HealthSubCategory = 'Doctor Consultation' | 'Pharmacy & Medicines' | 'Lab Tests' | 'Hospitalization' | 'Equipment' | 'Other';
+export type HealthSubCategory = 'Doctor Consultation' | 'Pharmacy & Medicines' | 'Lab Tests' | 'Hospitalization' | 'Equipment' | 'Other' | (string & {});
+
+export interface ReceiptItemTag {
+  id: string;
+  label: string;
+  quantity?: string;
+}
 
 export interface ReceiptAttachment {
   id: string;
   name: string;
   dataUrl: string; // Base64 data URL
   ocrText?: string;
+  detectedItems?: ReceiptItemTag[];
   sizeBytes?: number;
   uploadedAt: string;
 }
@@ -49,7 +57,7 @@ export interface ExpenseRecord {
 }
 
 export type BillStatus = 'Pending' | 'Paid' | 'Overdue';
-export type BillType = 'Credit Card' | 'Electricity' | 'Water' | 'Gas' | 'Internet/Broadband' | 'Mobile' | 'Insurance' | 'Rent' | 'Other';
+export type BillType = 'Credit Card' | 'Electricity' | 'Water' | 'Gas' | 'Internet/Broadband' | 'Mobile' | 'Insurance' | 'Rent' | 'Other' | (string & {});
 
 export interface BillRecord {
   id?: number;
