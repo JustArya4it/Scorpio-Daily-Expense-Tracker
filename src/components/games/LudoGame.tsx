@@ -195,12 +195,51 @@ interface LudoGameProps {
   remoteSession?: RemoteGameSession | null;
 }
 
+const PIP_POSITIONS: Record<number, [number, number][]> = {
+  1: [[50, 50]],
+  2: [[28, 28], [72, 72]],
+  3: [[28, 28], [50, 50], [72, 72]],
+  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
+  6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]]
+};
+
+const DiceFace: React.FC<{ value: number | null; rolling?: boolean }> = ({ value, rolling }) => {
+  const pips = value ? PIP_POSITIONS[value] ?? [] : [];
+  return (
+    <div
+      className={`relative w-11 h-11 rounded-xl bg-gradient-to-br from-white via-slate-100 to-slate-300 border-2 border-slate-400 shadow-[0_3px_0_#64748b,0_6px_12px_rgba(0,0,0,0.4)] flex items-center justify-center transition-transform ${
+        rolling ? 'animate-spin scale-110' : ''
+      }`}
+    >
+      {value ? (
+        <svg viewBox="0 0 100 100" className="w-9 h-9">
+          {pips.map(([cx, cy], idx) => (
+            <circle
+              key={idx}
+              cx={cx}
+              cy={cy}
+              r="10"
+              fill={value === 6 ? '#e11d48' : '#0f172a'}
+            />
+          ))}
+        </svg>
+      ) : (
+        <Dices className="w-5 h-5 text-slate-600" />
+      )}
+    </div>
+  );
+};
+
 export const LudoGame: React.FC<LudoGameProps> = ({ remoteSession }) => {
   const { user } = useAuth();
   const { submitGameMove, recordGameHighScore } = useDatabase();
   const [mode, setMode] = useState<'bot' | 'pass2' | 'pass4'>('bot');
   const [localState, setLocalState] = useState<LudoState>(() => createInitialLudoState([0, 2]));
   const [isBusy, setIsBusy] = useState(false);
+  const [isRolling, setIsRolling] = useState(false);
+  const [isStepping, setIsStepping] = useState(false);
+  const [homeCelebration, setHomeCelebration] = useState<string | null>(null);
 
   const isRemote = Boolean(remoteSession);
   const me = normalizeEmail(user.email);
@@ -385,14 +424,25 @@ export const LudoGame: React.FC<LudoGameProps> = ({ remoteSession }) => {
 
         <button
           type="button"
-          onClick={handleRollClick}
-          disabled={!isMyTurn || isBusy || state.phase !== 'roll' || state.winner !== null}
-          className="min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs flex items-center gap-1.5 shrink-0"
+          onClick={() => {
+            if (!isMyTurn || isBusy || isStepping || state.phase !== 'roll' || state.winner !== null) return;
+            setIsRolling(true);
+            window.setTimeout(() => setIsRolling(false), 320);
+            handleRollClick();
+          }}
+          disabled={!isMyTurn || isBusy || isStepping || state.phase !== 'roll' || state.winner !== null}
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-2xl bg-emerald-600/90 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-xs shadow-lg active:scale-95 transition shrink-0"
         >
-          <Dices className="w-4 h-4" />
-          {state.phase === 'move' ? `Rolled ${state.dice}` : 'Roll'}
+          <DiceFace value={state.dice} rolling={isRolling} />
+          <span>{state.phase === 'move' ? 'Move' : 'Roll'}</span>
         </button>
       </div>
+
+      {homeCelebration && (
+        <div className="mx-auto px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-emerald-500 text-white font-black text-xs shadow-lg animate-bounce text-center">
+          🎉 {homeCelebration} 🎉
+        </div>
+      )}
 
       {/* 15x15 Retro Ludo Grid */}
       <div className="mx-auto w-full max-w-[345px] aspect-square rounded-2xl overflow-hidden border-2 border-slate-700 bg-slate-950 grid grid-cols-15 grid-rows-15"
@@ -422,12 +472,51 @@ export const LudoGame: React.FC<LudoGameProps> = ({ remoteSession }) => {
                       <button
                         key={`${tk.pid}-${tk.tokenIdx}`}
                         type="button"
-                        onClick={() => handleTokenTap(tk.tokenIdx)}
-                        disabled={!isSelectable}
-                        className={`w-[78%] h-[78%] rounded-full border shadow-md transition ${
+                        onPointerDown={(e) => {
+                          if (!isSelectable || isStepping) return;
+                          e.preventDefault();
+                          const curProg = state.tokens[tk.pid][tk.tokenIdx];
+                          const dice = state.dice ?? 0;
+                          if (!isRemote && curProg >= 0 && dice > 1) {
+                            setIsStepping(true);
+                            let step = 1;
+                            const stepTimer = window.setInterval(() => {
+                              playLudoStepSound(step);
+                              setLocalState((prev) => {
+                                const nextTokens = {
+                                  ...prev.tokens,
+                                  [tk.pid]: [...prev.tokens[tk.pid]]
+                                };
+                                nextTokens[tk.pid][tk.tokenIdx] = curProg + step;
+                                return { ...prev, tokens: nextTokens };
+                              });
+                              step += 1;
+                              if (step > dice) {
+                                window.clearInterval(stepTimer);
+                                setIsStepping(false);
+                                handleTokenTap(tk.tokenIdx);
+                                if (curProg + dice === 56) {
+                                  playLudoHomeCelebrationSound();
+                                  setHomeCelebration(`${PLAYER_META[tk.pid].name} reached Home!`);
+                                  window.setTimeout(() => setHomeCelebration(null), 1800);
+                                }
+                              }
+                            }, 125);
+                          } else {
+                            playLudoStepSound(0);
+                            handleTokenTap(tk.tokenIdx);
+                            if (curProg + dice === 56) {
+                              playLudoHomeCelebrationSound();
+                              setHomeCelebration(`${PLAYER_META[tk.pid].name} reached Home!`);
+                              window.setTimeout(() => setHomeCelebration(null), 1800);
+                            }
+                          }
+                        }}
+                        disabled={!isSelectable || isStepping}
+                        className={`w-[86%] h-[86%] rounded-full border-2 shadow-md transition touch-manipulation ${
                           PLAYER_META[tk.pid].dot
                         } ${k > 0 ? '-ml-1.5' : ''} ${
-                          isSelectable ? 'ring-2 ring-white scale-110 animate-pulse cursor-pointer z-20' : 'z-10'
+                          isSelectable ? 'ring-2 ring-white scale-115 animate-pulse cursor-pointer z-30' : 'z-10'
                         }`}
                         aria-label={`${PLAYER_META[tk.pid].name} token ${tk.tokenIdx + 1}`}
                       />

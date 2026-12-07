@@ -23,6 +23,7 @@ export interface ReceiptItemTag {
   id: string;
   label: string;
   quantity?: string;
+  amount?: string;
 }
 
 export interface ReceiptAttachment {
@@ -43,6 +44,7 @@ export interface ExpenseRecord {
   isHealth: boolean;
   healthSubCategory?: HealthSubCategory;
   paymentMode: PaymentMode;
+  paidTo?: string;
   tag?: string;
   notes?: string;
   lentTo?: string;
@@ -71,6 +73,7 @@ export interface BillRecord {
   status: BillStatus;
   paymentDate?: string;
   paymentMode?: PaymentMode;
+  paidTo?: string;
   notes?: string;
   receipts: ReceiptAttachment[];
   createdAt: string;

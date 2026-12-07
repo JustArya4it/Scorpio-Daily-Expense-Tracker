@@ -18,8 +18,7 @@ import {
   Pencil
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
-import { getDefaultCategory } from '../utils/customCategories';
+import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
 import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -56,6 +55,7 @@ export const Bills: React.FC = () => {
   const [billerName, setBillerName] = useState('');
   const [billType, setBillType] = useState<BillType>('Credit Card');
   const [tag, setTag] = useState('');
+  const [paidTo, setPaidTo] = useState('');
   const [statementDate, setStatementDate] = useState('');
   const [dueDate, setDueDate] = useState(today);
   const [totalDue, setTotalDue] = useState('');
@@ -85,6 +85,7 @@ export const Bills: React.FC = () => {
     setBillerName(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
     setBillType(pendingSharedExpense.suggestedBillType || 'Credit Card');
     setTag('');
+    setPaidTo('');
     setStatementDate('');
     setDueDate(pendingSharedExpense.date || today);
     setTotalDue(pendingSharedExpense.amount ? String(pendingSharedExpense.amount) : '');
@@ -131,6 +132,7 @@ export const Bills: React.FC = () => {
     setBillerName('');
     setBillType(getDefaultCategory(user?.email || 'guest', 'bills', 'Credit Card'));
     setTag('');
+    setPaidTo('');
     setStatementDate('');
     setDueDate(today);
     setTotalDue('');
@@ -176,6 +178,7 @@ export const Bills: React.FC = () => {
       billerName: billerName.trim() || paidViaUpi?.payeeLabel || 'Bill Payment',
       billType,
       tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
       statementDate: statementDate || undefined,
       dueDate,
       totalDue: parsedTotal,
@@ -198,6 +201,7 @@ export const Bills: React.FC = () => {
         billerName: billerName.trim(),
         billType,
         tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
         statementDate: statementDate || undefined,
         dueDate,
         totalDue: parsedTotal,
@@ -259,6 +263,7 @@ export const Bills: React.FC = () => {
     setBillerName(bill.billerName);
     setBillType(bill.billType);
     setTag(bill.tag || '');
+    setPaidTo(bill.paidTo || '');
     setStatementDate(bill.statementDate || '');
     setDueDate(bill.dueDate);
     setTotalDue(bill.totalDue.toString());
@@ -703,14 +708,20 @@ export const Bills: React.FC = () => {
                   />
                 </div>
 
-                <CategorySelectorWithCustom
-                  group="bills"
-                  builtInCategories={BILL_TYPES}
-                  value={billType}
-                  onChange={setBillType}
-                  fallbackDefault="Credit Card"
-                  label="Bill Type"
-                />
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Bill Type
+                  </label>
+                  <select
+                    value={billType}
+                    onChange={e => setBillType(e.target.value as BillType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {getCategoriesForGroup(user?.email || 'guest', 'bills', BILL_TYPES).map(bt => (
+                      <option key={bt} value={bt}>{bt}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -769,6 +780,19 @@ export const Bills: React.FC = () => {
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Paid to / Recipient (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={paidTo}
+                  onChange={e => setPaidTo(e.target.value)}
+                  placeholder="e.g. BESCOM, Airtel, HDFC"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
               </div>
 
               <TagInput
@@ -1030,6 +1054,18 @@ export const Bills: React.FC = () => {
         <ReceiptViewerModal
           receipt={viewingReceipt}
           onClose={() => setViewingReceipt(null)}
+          onUpdateItems={async items => {
+            if (!viewingReceipt) return;
+            const owner = bills?.find(b =>
+              (b.receipts || []).some(r => r.id === viewingReceipt.id)
+            );
+            if (owner?.id) {
+              const updatedReceipts = owner.receipts.map(r =>
+                r.id === viewingReceipt.id ? { ...r, detectedItems: items } : r
+              );
+              await updateBill(owner.id, { receipts: updatedReceipts });
+            }
+          }}
         />
       )}
     </div>

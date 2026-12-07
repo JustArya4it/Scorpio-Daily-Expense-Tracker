@@ -1,19 +1,51 @@
-import React, { useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2 } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
+import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
 
 interface ReceiptViewerModalProps {
   receipt: ReceiptAttachment | null;
   onClose: () => void;
+  onUpdateItems?: (items: ReceiptItemTag[]) => void;
 }
 
-export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose }) => {
+export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
+  const [newItemAmount, setNewItemAmount] = useState('');
+  const [suggestedTypes, setSuggestedTypes] = useState<string[]>([]);
+  const [recognizing, setRecognizing] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!receipt) return;
+    let active = true;
+    setRecognizing(true);
+    setAiError(null);
+    setItems(receipt.detectedItems || []);
+    recognizeProductTypesFromImage(receipt.dataUrl, receipt.ocrText)
+      .then(res => {
+        if (!active) return;
+        setSuggestedTypes(res.types);
+        if (res.error) setAiError(res.error);
+      })
+      .finally(() => {
+        if (active) setRecognizing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [receipt?.id, receipt?.dataUrl, receipt?.ocrText]);
+
+  const updateItemsState = (next: ReceiptItemTag[]) => {
+    setItems(next);
+    if (receipt) receipt.detectedItems = next;
+    if (onUpdateItems) onUpdateItems(next);
+  };
 
   if (!receipt) return null;
 
@@ -97,30 +129,96 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                     onChange={e => {
                       const next = [...items];
                       next[idx] = { ...item, quantity: e.target.value };
-                      setItems(next);
-                      if (receipt) receipt.detectedItems = next;
+                      updateItemsState(next);
                     }}
                     className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-amber-300 placeholder:text-slate-500"
                   />
-                  <span className="font-semibold text-white">{item.label}</span>
+                  <input
+                    type="text"
+                    value={item.label}
+                    onChange={e => {
+                      const next = [...items];
+                      next[idx] = { ...item, label: e.target.value };
+                      updateItemsState(next);
+                    }}
+                    className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    value={item.amount || ''}
+                    placeholder="₹ Amt"
+                    onChange={e => {
+                      const next = [...items];
+                      next[idx] = { ...item, amount: e.target.value };
+                      updateItemsState(next);
+                    }}
+                    className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-emerald-300 placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = items.filter((_, i) => i !== idx);
+                      updateItemsState(next);
+                    }}
+                    title="Delete item"
+                    className="p-0.5 text-slate-400 hover:text-red-400 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               ))}
             </div>
           )}
-          <div className="flex items-center gap-2">
+          {recognizing && (
+            <p className="text-[11px] text-indigo-400">Identifying product type from image...</p>
+          )}
+          {aiError && (
+            <p className="text-[11px] text-amber-400">{aiError}</p>
+          )}
+          {!recognizing && suggestedTypes.length === 0 && !getGeminiApiKey() && (
+            <p className="text-[11px] text-slate-400">
+              Tip: Add a Gemini API key in Settings to auto-identify products from photos.
+            </p>
+          )}
+          {suggestedTypes.length > 0 && (
+            <select
+              value=""
+              onChange={e => {
+                if (e.target.value) setNewItemLabel(e.target.value);
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
+            >
+              <option value="">Suggested Item Type from image...</option>
+              {suggestedTypes.map(t => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={newItemQty}
               onChange={e => setNewItemQty(e.target.value)}
-              placeholder="Qty (e.g. 500 Grams)"
-              className="w-32 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              placeholder="Qty"
+              className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
             />
             <input
               type="text"
               value={newItemLabel}
               onChange={e => setNewItemLabel(e.target.value)}
-              placeholder="Item name (e.g. Tomato)"
-              className="flex-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              placeholder="Item type (e.g. Tomato)"
+              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+            <input
+              type="number"
+              step="any"
+              value={newItemAmount}
+              onChange={e => setNewItemAmount(e.target.value)}
+              placeholder="₹ Amt"
+              className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
             />
             <button
               type="button"
@@ -131,17 +229,20 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                   {
                     id: `item-${Date.now()}`,
                     label: newItemLabel.trim(),
-                    quantity: newItemQty.trim() || undefined
+                    quantity: newItemQty.trim() || undefined,
+                    amount: newItemAmount.trim() || undefined
                   }
                 ];
-                setItems(next);
-                if (receipt) receipt.detectedItems = next;
+                updateItemsState(next);
                 setNewItemLabel('');
                 setNewItemQty('');
+                setNewItemAmount('');
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white"
+              title="Add item"
+              aria-label="Add item"
+              className="shrink-0 p-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
             >
-              <Plus className="w-3 h-3" /> Add
+              <Plus className="w-4 h-4" />
             </button>
           </div>
         </div>

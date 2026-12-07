@@ -1656,7 +1656,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...patch,
         updatedAt: new Date().toISOString()
       });
-      scheduleAutoSync();
+      scheduleAutoSync(400);
     },
     [db, scheduleAutoSync]
   );
@@ -1669,7 +1669,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...patch,
         updatedAt: new Date().toISOString()
       });
-      scheduleAutoSync();
+      scheduleAutoSync(400);
     },
     [db, scheduleAutoSync]
   );

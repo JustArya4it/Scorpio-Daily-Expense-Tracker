@@ -22,8 +22,7 @@ import {
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { useAuth } from '../context/AuthContext';
-import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
-import { getDefaultCategory } from '../utils/customCategories';
+import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
@@ -80,6 +79,7 @@ export const Expenses: React.FC = () => {
   const [date, setDate] = useState(getTodayDateString());
   const [category, setCategory] = useState<ExpenseCategory>('Food & Dining');
   const [tag, setTag] = useState('');
+  const [paidTo, setPaidTo] = useState('');
   const [isHealth, setIsHealth] = useState(false);
   const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
@@ -115,7 +115,7 @@ export const Expenses: React.FC = () => {
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
   const [showSummary, setShowSummary] = useState(false);
-  const [summaryGroupBy, setSummaryGroupBy] = useState<'category' | 'date' | 'paymentMode' | 'tag'>('category');
+  const [summaryGroupBy, setSummaryGroupBy] = useState<'category' | 'date' | 'paymentMode' | 'tag' | 'paidTo'>('category');
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -187,6 +187,7 @@ export const Expenses: React.FC = () => {
     setDate(pendingSharedExpense.date || getTodayDateString());
     handleCategoryChange(pendingSharedExpense.category || 'Food & Dining');
     setTag('');
+    setPaidTo('');
     setPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
     setNotes(pendingSharedExpense.notes || '');
     setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);
@@ -211,6 +212,7 @@ export const Expenses: React.FC = () => {
     setEditingExpense(null);
     setCategory(getDefaultCategory(user?.email || 'guest', 'expenses', 'Food & Dining'));
     setTag('');
+    setPaidTo('');
     setIsHealth(false);
     setHealthSubCategory('Doctor Consultation');
     setPaymentMode('UPI');
@@ -274,6 +276,7 @@ export const Expenses: React.FC = () => {
       date,
       category,
       tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
       isHealth: category === 'Health & Medical' || isHealth,
       healthSubCategory: (category === 'Health & Medical' || isHealth) ? healthSubCategory : undefined,
       paymentMode,
@@ -302,6 +305,7 @@ export const Expenses: React.FC = () => {
         date,
         category,
         tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
         isHealth: category === 'Health & Medical' || isHealth,
         healthSubCategory: (category === 'Health & Medical' || isHealth) ? healthSubCategory : undefined,
         paymentMode,
@@ -357,6 +361,7 @@ export const Expenses: React.FC = () => {
     setDate(item.date);
     setCategory(item.category);
     setTag(item.tag || '');
+    setPaidTo(item.paidTo || '');
     setIsHealth(Boolean(item.isHealth));
     setHealthSubCategory(item.healthSubCategory || 'Doctor Consultation');
     setPaymentMode(item.paymentMode);
@@ -574,7 +579,7 @@ export const Expenses: React.FC = () => {
               Expense Summary
             </h3>
             <div className="flex flex-wrap gap-1.5 text-[11px]">
-              {(['category', 'date', 'paymentMode', 'tag'] as const).map(mode => (
+              {(['category', 'date', 'paymentMode', 'tag', 'paidTo'] as const).map(mode => (
                 <button
                   key={mode}
                   type="button"
@@ -591,6 +596,8 @@ export const Expenses: React.FC = () => {
                     ? 'By Day'
                     : mode === 'paymentMode'
                     ? 'By Payment'
+                    : mode === 'paidTo'
+                    ? 'By Recipient'
                     : 'By Tag'}
                 </button>
               ))}
@@ -606,6 +613,8 @@ export const Expenses: React.FC = () => {
                     ? formatDate(item.date)
                     : summaryGroupBy === 'paymentMode'
                     ? item.paymentMode
+                    : summaryGroupBy === 'paidTo'
+                    ? item.paidTo || 'Unspecified'
                     : item.tag || 'Untagged';
                 if (!acc[key]) acc[key] = { count: 0, total: 0 };
                 acc[key].count += 1;
@@ -912,14 +921,20 @@ export const Expenses: React.FC = () => {
 
               {/* Category & Payment Mode */}
               <div className="grid grid-cols-2 gap-3">
-                <CategorySelectorWithCustom
-                  group="expenses"
-                  builtInCategories={CATEGORIES}
-                  value={category}
-                  onChange={val => handleCategoryChange(val as ExpenseCategory)}
-                  fallbackDefault="Food & Dining"
-                  label="Category"
-                />
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Category
+                  </label>
+                  <select
+                    value={category}
+                    onChange={e => handleCategoryChange(e.target.value as ExpenseCategory)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {getCategoriesForGroup(user?.email || 'guest', 'expenses', CATEGORIES).map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -1051,6 +1066,19 @@ export const Expenses: React.FC = () => {
                 />
               </div>
 
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Paid to / Recipient (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={paidTo}
+                  onChange={e => setPaidTo(e.target.value)}
+                  placeholder="e.g. Amazon, Swiggy, Local Grocer"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
               <TagInput
                 value={tag}
                 onChange={setTag}
@@ -1126,6 +1154,18 @@ export const Expenses: React.FC = () => {
         <ReceiptViewerModal
           receipt={viewingReceipt}
           onClose={() => setViewingReceipt(null)}
+          onUpdateItems={async items => {
+            if (!viewingReceipt) return;
+            const owner = expenses?.find(exp =>
+              (exp.receipts || []).some(r => r.id === viewingReceipt.id)
+            );
+            if (owner?.id) {
+              const updatedReceipts = owner.receipts.map(r =>
+                r.id === viewingReceipt.id ? { ...r, detectedItems: items } : r
+              );
+              await updateExpense(owner.id, { receipts: updatedReceipts });
+            }
+          }}
         />
       )}
 

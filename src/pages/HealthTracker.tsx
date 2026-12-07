@@ -20,8 +20,7 @@ import {
   Pencil
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { CategorySelectorWithCustom } from '../components/common/CategorySelectorWithCustom';
-import { getDefaultCategory } from '../utils/customCategories';
+import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
 import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
@@ -63,6 +62,7 @@ export const HealthTracker: React.FC = () => {
   const [date, setDate] = useState(getTodayDateString());
   const [healthSubCategory, setHealthSubCategory] = useState<HealthSubCategory>('Doctor Consultation');
   const [tag, setTag] = useState('');
+  const [paidTo, setPaidTo] = useState('');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [notes, setNotes] = useState('');
   const [receipts, setReceipts] = useState<ReceiptAttachment[]>([]);
@@ -78,6 +78,7 @@ export const HealthTracker: React.FC = () => {
     setDate(pendingSharedExpense.date || getTodayDateString());
     setHealthSubCategory(pendingSharedExpense.suggestedHealthSubCategory || 'Pharmacy & Medicines');
     setTag('');
+    setPaidTo('');
     setPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
     setNotes(pendingSharedExpense.notes || '');
     setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);
@@ -117,6 +118,7 @@ export const HealthTracker: React.FC = () => {
     setDate(getTodayDateString());
     setHealthSubCategory(getDefaultCategory(user?.email || 'guest', 'health', 'Doctor Consultation'));
     setTag('');
+    setPaidTo('');
     setPaymentMode('UPI');
     setNotes('');
     setReceipts([]);
@@ -151,6 +153,7 @@ export const HealthTracker: React.FC = () => {
       date,
       category: 'Health & Medical',
       tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
       isHealth: true,
       healthSubCategory,
       paymentMode,
@@ -166,6 +169,7 @@ export const HealthTracker: React.FC = () => {
         date,
         healthSubCategory,
         tag: tag.trim() || undefined,
+      paidTo: paidTo.trim() || undefined,
         paymentMode,
         notes: notes.trim(),
         receipts
@@ -192,6 +196,7 @@ export const HealthTracker: React.FC = () => {
     setDate(item.date);
     setHealthSubCategory(item.healthSubCategory || 'Doctor Consultation');
     setTag(item.tag || '');
+    setPaidTo(item.paidTo || '');
     setPaymentMode(item.paymentMode);
     setNotes(item.notes || '');
     setReceipts(item.receipts || []);
@@ -530,14 +535,20 @@ export const HealthTracker: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <CategorySelectorWithCustom
-                  group="health"
-                  builtInCategories={HEALTH_SUBCATS}
-                  value={healthSubCategory}
-                  onChange={val => setHealthSubCategory(val as HealthSubCategory)}
-                  fallbackDefault="Doctor Consultation"
-                  label="Medical Subcategory"
-                />
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                    Medical Subcategory
+                  </label>
+                  <select
+                    value={healthSubCategory}
+                    onChange={e => setHealthSubCategory(e.target.value as HealthSubCategory)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
+                  >
+                    {getCategoriesForGroup(user?.email || 'guest', 'health', HEALTH_SUBCATS).map(sc => (
+                      <option key={sc} value={sc}>{sc}</option>
+                    ))}
+                  </select>
+                </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -565,6 +576,19 @@ export const HealthTracker: React.FC = () => {
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Paid to / Recipient (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={paidTo}
+                  onChange={e => setPaidTo(e.target.value)}
+                  placeholder="e.g. Apollo Pharmacy, Dr. Sharma"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -638,6 +662,18 @@ export const HealthTracker: React.FC = () => {
         <ReceiptViewerModal
           receipt={viewingReceipt}
           onClose={() => setViewingReceipt(null)}
+          onUpdateItems={async items => {
+            if (!viewingReceipt) return;
+            const owner = healthExpenses.find(exp =>
+              (exp.receipts || []).some(r => r.id === viewingReceipt.id)
+            );
+            if (owner?.id) {
+              const updatedReceipts = owner.receipts.map(r =>
+                r.id === viewingReceipt.id ? { ...r, detectedItems: items } : r
+              );
+              await updateExpense(owner.id, { receipts: updatedReceipts });
+            }
+          }}
         />
       )}
     </div>

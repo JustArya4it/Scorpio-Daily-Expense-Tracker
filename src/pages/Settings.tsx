@@ -32,6 +32,8 @@ import { useTheme } from '../context/ThemeContext';
 import { exportUserPayload, importUserPayload } from '../db';
 import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
+import { CategorySettingsSection } from '../components/settings/CategorySettingsSection';
+import { getGeminiApiKey, setGeminiApiKey } from '../utils/itemRecognition';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
 import { UserAvatar } from '../components/common/UserAvatar';
@@ -53,6 +55,8 @@ export const Settings: React.FC = () => {
 
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+  const [geminiKey, setGeminiKey] = useState(() => getGeminiApiKey());
+  const [geminiSaved, setGeminiSaved] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
   const [appLockModal, setAppLockModal] = useState<{ open: boolean; mode: AppLockModalMode }>({
     open: false,
@@ -256,6 +260,39 @@ export const Settings: React.FC = () => {
       </div>
 
       {/* Optional Monthly / Yearly Budget Section */}
+      <CategorySettingsSection />
+
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+        <div>
+          <h2 className="font-bold text-sm text-slate-900 dark:text-white">
+            AI Product Recognition (Gemini Vision)
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Optional Google AI Studio API key to identify product types from expense photos.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="password"
+            value={geminiKey}
+            onChange={e => setGeminiKey(e.target.value)}
+            placeholder="Paste Gemini API key (AIza...)"
+            className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setGeminiApiKey(geminiKey);
+              setGeminiSaved(true);
+              setTimeout(() => setGeminiSaved(false), 2000);
+            }}
+            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+          >
+            {geminiSaved ? 'Saved' : 'Save'}
+          </button>
+        </div>
+      </div>
+
       <BudgetSummaryCard
         expenses={expenses || []}
         onEditBudget={handleOpenBudget}

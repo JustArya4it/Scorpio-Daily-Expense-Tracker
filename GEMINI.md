@@ -5,3 +5,16 @@
   `G:\My Drive\Radha Sharma\Scorpio-Daily-Expense-Tracker.apk`
 - Before copying, verify that `G:\My Drive\Radha Sharma` is accessible; if the Google Drive mount is unavailable, inform the user instead of failing silently.
 - Always include the build (`npm.cmd run build` / Android APK build) and post-build APK copy step (`G:\My Drive\Radha Sharma\Scorpio-Daily-Expense-Tracker.apk`) explicitly in any implementation plan.
+
+## Feature Parity & Planning
+- Whenever a feature or fix is requested for tracking entries, apply it consistently across all 3 groups: **Expenses**, **Bills**, and **Health**.
+- Always share an implementation plan before making changes, explicitly listing each feature and the exact files/locations where it will be updated.
+
+## Feature Delivery & Planning Workflow
+- **Always Share a Plan First**: Before implementing any new feature, share a concise plan that explicitly states:
+  1. The feature(s) being added or changed.
+  2. The exact files/components where each update will be made.
+- **Always Update Web App & Android APK for Any Changes**: Whenever any code change is made, always update both the Web App and Android APK (and Git):
+  1. **Web App**: Run `npm.cmd run build` to update `dist/`.
+  2. **Android APK**: Run `npx.cmd cap sync android`, `.\gradlew.bat assembleDebug`, and copy `android\app\build\outputs\apk\debug\app-debug.apk` to `G:\My Drive\Radha Sharma\Scorpio-Daily-Expense-Tracker.apk` (and install on connected emulator/device if available).
+  3. **Git**: Stage, commit, and push the changes to the remote repository (`git add -A`, `git commit`, `git push`).

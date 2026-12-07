@@ -3,6 +3,7 @@ export type CategoryGroup = 'expenses' | 'bills' | 'health';
 interface CustomCategoryStore {
   custom: Record<CategoryGroup, string[]>;
   defaults: Partial<Record<CategoryGroup, string>>;
+  order?: Partial<Record<CategoryGroup, string[]>>;
 }
 
 function getStorageKey(email: string): string {
@@ -20,7 +21,8 @@ function loadStore(email: string): CustomCategoryStore {
           bills: Array.isArray(parsed.custom?.bills) ? parsed.custom.bills : [],
           health: Array.isArray(parsed.custom?.health) ? parsed.custom.health : []
         },
-        defaults: parsed.defaults || {}
+        defaults: parsed.defaults || {},
+        order: parsed.order || {}
       };
     }
   } catch {
@@ -48,7 +50,41 @@ export function getCategoriesForGroup(email: string, group: CategoryGroup, built
       merged.push(item);
     }
   }
-  return merged;
+  const savedOrder = store.order?.[group];
+  if (!savedOrder || savedOrder.length === 0) {
+    return merged;
+  }
+  const ordered: string[] = [];
+  for (const item of savedOrder) {
+    if (merged.includes(item) && !ordered.includes(item)) {
+      ordered.push(item);
+    }
+  }
+  for (const item of merged) {
+    if (!ordered.includes(item)) {
+      ordered.push(item);
+    }
+  }
+  return ordered;
+}
+
+export function moveCategory(
+  email: string,
+  group: CategoryGroup,
+  builtIn: string[],
+  index: number,
+  direction: 'up' | 'down'
+): string[] {
+  const list = [...getCategoriesForGroup(email, group, builtIn)];
+  const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || index >= list.length || targetIndex < 0 || targetIndex >= list.length) {
+    return list;
+  }
+  [list[index], list[targetIndex]] = [list[targetIndex], list[index]];
+  const store = loadStore(email);
+  store.order = { ...(store.order || {}), [group]: list };
+  saveStore(email, store);
+  return list;
 }
 
 export function addCustomCategory(email: string, group: CategoryGroup, name: string): string[] {
