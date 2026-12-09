@@ -655,9 +655,9 @@ export const Bills: React.FC = () => {
 
       {/* Add Bill Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+          <div className="relative isolate w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">Add Bill / Credit Card</h3>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -667,7 +667,8 @@ export const Bills: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreateBill} className="p-6 overflow-y-auto space-y-4">
+            <form onSubmit={handleCreateBill} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
               {modalNotice && (
                 <div
                   className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${
@@ -895,7 +896,9 @@ export const Bills: React.FC = () => {
                 onNotify={setModalNotice}
               />
 
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+              </div>
+
+              <div className="shrink-0 px-6 py-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -917,9 +920,9 @@ export const Bills: React.FC = () => {
 
       {/* Mark As Paid Modal */}
       {payingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+          <div className="relative isolate w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 Record Payment for {payingBill.billerName}
               </h3>
@@ -931,7 +934,8 @@ export const Bills: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleConfirmPayment} className="space-y-4 max-h-[75vh] overflow-y-auto pr-0.5">
+            <form onSubmit={handleConfirmPayment} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
               {payModalNotice && (
                 <div
                   className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${
@@ -1030,7 +1034,9 @@ export const Bills: React.FC = () => {
                 />
               )}
 
-              <div className="pt-3 flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+              </div>
+
+              <div className="shrink-0 px-6 py-4 flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <button
                   type="button"
                   onClick={() => setPayingBill(null)}
