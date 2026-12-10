@@ -78,6 +78,9 @@ export const Bills: React.FC = () => {
   const [modalNotice, setModalNotice] = useState<UpiNotice | null>(null);
   const [payModalNotice, setPayModalNotice] = useState<UpiNotice | null>(null);
   const [pageBanner, setPageBanner] = useState<string | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [summaryGroupBy, setSummaryGroupBy] = useState<'category' | 'status' | 'paymentMode'>('category');
+  const [deselectedSummaryKeys, setDeselectedSummaryKeys] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (!pendingSharedExpense || pendingSharedExpense.targetDestination !== 'bills') return;
@@ -499,6 +502,149 @@ export const Bills: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Summary Banner */}
+      <div className="px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs">
+        <span className="font-semibold text-indigo-900 dark:text-indigo-200 tabular-nums">
+          Showing {filteredBills.length} bills
+        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowSummary(prev => !prev)}
+            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-300 font-bold hover:bg-indigo-100/60 transition"
+          >
+            {showSummary ? 'Hide Summary' : 'Summarize'}
+          </button>
+          <span className="font-extrabold text-indigo-800 dark:text-indigo-300 text-sm tabular-nums">
+            Total: {formatCurrency(filteredBills.reduce((sum, b) => sum + b.totalDue, 0))}
+          </span>
+        </div>
+      </div>
+
+      {showSummary && filteredBills.length > 0 && (() => {
+        const summaryEntries = Object.entries(
+          filteredBills.reduce<Record<string, { count: number; total: number }>>((acc, bill) => {
+            const key =
+              summaryGroupBy === 'category'
+                ? bill.billType
+                : summaryGroupBy === 'status'
+                ? bill.status
+                : bill.paymentMode || 'Unspecified';
+            if (!acc[key]) acc[key] = { count: 0, total: 0 };
+            acc[key].count += 1;
+            acc[key].total += bill.totalDue;
+            return acc;
+          }, {})
+        ).sort((a, b) => b[1].total - a[1].total);
+
+        const selectedSummaryStats = summaryEntries.reduce(
+          (acc, [label, stats]) => {
+            if (!deselectedSummaryKeys.has(label)) {
+              acc.total += stats.total;
+              acc.count += stats.count;
+              acc.selectedGroups += 1;
+            }
+            return acc;
+          },
+          { total: 0, count: 0, selectedGroups: 0 }
+        );
+
+        const toggleSummaryKey = (key: string) => {
+          setDeselectedSummaryKeys(prev => {
+            const next = new Set(prev);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+          });
+        };
+
+        return (
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Bills Summary
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 text-[11px] font-bold tabular-nums">
+                  Selected Total: {formatCurrency(selectedSummaryStats.total)} ({selectedSummaryStats.count})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {(['category', 'status', 'paymentMode'] as const).map(mode => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setSummaryGroupBy(mode);
+                      setDeselectedSummaryKeys(new Set());
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+                      summaryGroupBy === mode
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                    }`}
+                  >
+                    {mode === 'category' ? 'By Category' : mode === 'status' ? 'By Status' : 'By Payment'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setDeselectedSummaryKeys(new Set())}
+                  disabled={deselectedSummaryKeys.size === 0}
+                  className="px-2 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 disabled:opacity-40 transition"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeselectedSummaryKeys(new Set(summaryEntries.map(([label]) => label)))}
+                  disabled={selectedSummaryStats.selectedGroups === 0}
+                  className="px-2 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 disabled:opacity-40 transition"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
+              {summaryEntries.map(([label, stats]) => {
+                const isSelected = !deselectedSummaryKeys.has(label);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => toggleSummaryKey(label)}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs text-left transition ${
+                      isSelected
+                        ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800'
+                        : 'bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/70 dark:border-slate-800 opacity-55'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white'
+                            : 'border border-slate-300 dark:border-slate-600 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">{label}</p>
+                        <p className="text-[10px] text-slate-400">{stats.count} {stats.count === 1 ? 'bill' : 'bills'}</p>
+                      </div>
+                    </div>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums shrink-0 ml-2">
+                      {formatCurrency(stats.total)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Bills Cards List */}
       {filteredBills.length === 0 ? (
