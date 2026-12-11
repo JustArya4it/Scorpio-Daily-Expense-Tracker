@@ -195,3 +195,35 @@ export async function recognizeProductTypesFromImage(
     };
   }
 }
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function identifyNonReceiptItem(file: File, ocrText: string): Promise<string> {
+  const ocrFallback = extractItemTagsFromText(ocrText)
+    .slice(0, 3)
+    .map(i => i.label)
+    .join(', ');
+
+  const apiKey = getGeminiApiKey().trim();
+  if (!apiKey) {
+    return ocrFallback;
+  }
+
+  try {
+    const dataUrl = await fileToDataUrl(file);
+    const result = await recognizeProductTypesFromImage(dataUrl, ocrText);
+    if (result.types.length > 0) {
+      return result.types.slice(0, 3).join(', ');
+    }
+    return ocrFallback;
+  } catch {
+    return ocrFallback;
+  }
+}

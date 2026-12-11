@@ -1012,6 +1012,9 @@ export const Bills: React.FC = () => {
                 onAutoFillAmount={amt => setTotalDue(amt.toString())}
                 onAutoFillDate={dStr => setDueDate(dStr)}
                 onAutoFillDetails={details => applyParsedBillDetails(details)}
+                onAutoFillItemDescription={desc =>
+                  setNotes(prev => (prev ? `${prev}\n${desc}` : desc))
+                }
               />
 
               <UpiPaySection
@@ -1154,6 +1157,9 @@ export const Bills: React.FC = () => {
                   if (details.paymentMode) setPaymentMode(details.paymentMode);
                   if (details.notes) setPaymentNotesAppend(details.notes);
                 }}
+                onAutoFillItemDescription={desc =>
+                  setPaymentNotesAppend(prev => (prev ? `${prev}\n${desc}` : desc))
+                }
               />
 
               {paymentMode === 'UPI' && (

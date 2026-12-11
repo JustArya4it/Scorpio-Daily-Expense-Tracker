@@ -743,6 +743,9 @@ export const HealthTracker: React.FC = () => {
                 onAutoFillAmount={amt => setAmount(amt.toString())}
                 onAutoFillDate={dStr => setDate(dStr)}
                 onAutoFillDetails={details => applyParsedHealthUpi(details)}
+                onAutoFillItemDescription={desc =>
+                  setNotes(prev => (prev ? `${prev}\n${desc}` : desc))
+                }
               />
 
               {paymentMode === 'UPI' && (

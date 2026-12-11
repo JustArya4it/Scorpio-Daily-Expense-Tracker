@@ -359,3 +359,12 @@ export async function detectQrCodeText(
     return null;
   }
 }
+
+const PAYMENT_RECEIPT_KEYWORDS =
+  /\b(icici|hdfc|sbi|axis|kotak|yes\s*bank|idfc|indusind|upi|utr|rrn|txn|transaction|paid\s*to|payment\s*(successful|done|completed|received)|debited|credited|gpay|google\s*pay|phonepe|paytm|bhim|amazon\s*pay|neft|imps|rtgs|invoice|receipt|bill\s*(no|number|date|amount)|tax\s*invoice|subtotal|sub\s*total|cgst|sgst|igst|gstin|grand\s*total|total\s*amount|amount\s*paid|order\s*(id|no|total)|ref\s*no|reference\s*id)\b/i;
+
+export function isPaymentReceiptText(rawText: string): boolean {
+  const normalized = (rawText || '').trim();
+  if (!normalized) return false;
+  return PAYMENT_RECEIPT_KEYWORDS.test(normalized);
+}

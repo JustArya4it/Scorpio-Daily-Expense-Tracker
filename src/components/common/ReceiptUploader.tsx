@@ -5,7 +5,8 @@ import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/
 import type { ReceiptAttachment } from '../../types';
 import { compressImage } from '../../utils/imageCompression';
 import { performOCR } from '../../utils/ocr';
-import { parseBankOrUpiText, type ParsedBankOrUpiDetails } from '../../utils/upiParser';
+import { parseBankOrUpiText, isPaymentReceiptText, type ParsedBankOrUpiDetails } from '../../utils/upiParser';
+import { identifyNonReceiptItem } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
@@ -19,6 +20,7 @@ interface ReceiptUploaderProps {
   onAutoFillAmount?: (amount: number) => void;
   onAutoFillDate?: (dateStr: string) => void;
   onAutoFillDetails?: (details: ParsedBankOrUpiDetails) => void;
+  onAutoFillItemDescription?: (description: string) => void;
 }
 
 export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
@@ -26,8 +28,30 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   onChange,
   onAutoFillAmount,
   onAutoFillDate,
-  onAutoFillDetails
+  onAutoFillDetails,
+  onAutoFillItemDescription
 }) => {
+  const processImageOcr = async (file: File): Promise<string> => {
+    const ocr = await performOCR(file);
+    const extractedText = ocr.rawText || '';
+    if (isPaymentReceiptText(extractedText)) {
+      if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) {
+        onAutoFillAmount(ocr.detectedAmounts[0]);
+      }
+      if (ocr.detectedDates.length > 0 && onAutoFillDate) {
+        onAutoFillDate(ocr.detectedDates[0]);
+      }
+      if (extractedText.trim() && onAutoFillDetails) {
+        onAutoFillDetails(parseBankOrUpiText(extractedText));
+      }
+    } else if (onAutoFillItemDescription) {
+      const description = await identifyNonReceiptItem(file, extractedText);
+      if (description) {
+        onAutoFillItemDescription(description);
+      }
+    }
+    return extractedText;
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [compressing, setCompressing] = useState(false);
@@ -66,17 +90,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
         // Run OCR on the original sharp image first
         let extractedText = '';
         try {
-          const ocr = await performOCR(file);
-          extractedText = ocr.rawText;
-          if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) {
-            onAutoFillAmount(ocr.detectedAmounts[0]);
-          }
-          if (ocr.detectedDates.length > 0 && onAutoFillDate) {
-            onAutoFillDate(ocr.detectedDates[0]);
-          }
-          if (extractedText.trim() && onAutoFillDetails) {
-            onAutoFillDetails(parseBankOrUpiText(extractedText));
-          }
+          extractedText = await processImageOcr(file);
         } catch (e) {
           console.warn('Initial OCR notice:', e);
         }
@@ -325,11 +339,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
               const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
               let extractedText = '';
               try {
-                const ocr = await performOCR(file);
-                extractedText = ocr.rawText;
-                if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) onAutoFillAmount(ocr.detectedAmounts[0]);
-                if (ocr.detectedDates.length > 0 && onAutoFillDate) onAutoFillDate(ocr.detectedDates[0]);
-                if (extractedText.trim() && onAutoFillDetails) onAutoFillDetails(parseBankOrUpiText(extractedText));
+                extractedText = await processImageOcr(file);
               } catch {
                 // ignore OCR failure
               }
@@ -363,11 +373,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
               const file = new File([blob], name, { type: 'image/jpeg' });
               let extractedText = '';
               try {
-                const ocr = await performOCR(file);
-                extractedText = ocr.rawText;
-                if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) onAutoFillAmount(ocr.detectedAmounts[0]);
-                if (ocr.detectedDates.length > 0 && onAutoFillDate) onAutoFillDate(ocr.detectedDates[0]);
-                if (extractedText.trim() && onAutoFillDetails) onAutoFillDetails(parseBankOrUpiText(extractedText));
+                extractedText = await processImageOcr(file);
               } catch {
                 // ignore OCR failure
               }

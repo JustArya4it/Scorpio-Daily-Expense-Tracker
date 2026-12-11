@@ -1163,6 +1163,9 @@ export const Expenses: React.FC = () => {
                 onAutoFillAmount={amt => setAmount(amt.toString())}
                 onAutoFillDate={dStr => setDate(dStr)}
                 onAutoFillDetails={applyParsedBankDetails}
+                onAutoFillItemDescription={desc =>
+                  setNotes(prev => (prev ? `${prev}\n${desc}` : desc))
+                }
               />
 
               {/* Pay directly via ICICI iMobile / UPI App */}
