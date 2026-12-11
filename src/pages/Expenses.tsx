@@ -188,7 +188,7 @@ export const Expenses: React.FC = () => {
     setDate(pendingSharedExpense.date || getTodayDateString());
     handleCategoryChange(pendingSharedExpense.category || 'Food & Dining');
     setTag('');
-    setPaidTo('');
+    setPaidTo(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
     setPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
     setNotes(pendingSharedExpense.notes || '');
     setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);

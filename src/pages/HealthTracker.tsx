@@ -81,7 +81,7 @@ export const HealthTracker: React.FC = () => {
     setDate(pendingSharedExpense.date || getTodayDateString());
     setHealthSubCategory(pendingSharedExpense.suggestedHealthSubCategory || 'Pharmacy & Medicines');
     setTag('');
-    setPaidTo('');
+    setPaidTo(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
     setPaymentMode(pendingSharedExpense.paymentMode || 'UPI');
     setNotes(pendingSharedExpense.notes || '');
     setReceipts(pendingSharedExpense.receipt ? [pendingSharedExpense.receipt] : []);

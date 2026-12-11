@@ -88,7 +88,7 @@ export const Bills: React.FC = () => {
     setBillerName(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
     setBillType(pendingSharedExpense.suggestedBillType || 'Credit Card');
     setTag('');
-    setPaidTo('');
+    setPaidTo(pendingSharedExpense.payee || pendingSharedExpense.payeeName || '');
     setStatementDate('');
     setDueDate(pendingSharedExpense.date || today);
     setTotalDue(pendingSharedExpense.amount ? String(pendingSharedExpense.amount) : '');
