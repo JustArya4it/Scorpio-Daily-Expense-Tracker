@@ -13,9 +13,11 @@ import {
   Users,
   Gamepad2,
   Settings,
-  X
+  X,
+  Plus
 } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
+import { QuickAddModal } from '../common/QuickAddModal';
 
 const MAIN_TABS = [
   { to: '/', label: 'Home', icon: LayoutDashboard },
@@ -35,6 +37,7 @@ const MORE_TABS = [
 
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
   useEffect(() => {
     if (!showMoreMenu) return;
@@ -107,10 +110,10 @@ export const BottomNav: React.FC = () => {
         </div>
       )}
 
-      {/* Persistent Bottom Bar */}
+      {/* Persistent Bottom Bar with centered floating circle + Quick Add */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 safe-area-pb">
         <div className="flex items-center justify-around">
-          {MAIN_TABS.map(tab => {
+          {MAIN_TABS.slice(0, 2).map(tab => {
             const Icon = tab.icon;
             return (
               <NavLink
@@ -118,7 +121,39 @@ export const BottomNav: React.FC = () => {
                 to={tab.to}
                 end={tab.to === '/'}
                 className={({ isActive }) =>
-                  `flex flex-col items-center py-1 px-3 rounded-xl transition ${
+                  `flex flex-col items-center py-1 px-2.5 rounded-xl transition ${
+                    isActive
+                      ? 'text-emerald-600 dark:text-emerald-400 font-bold scale-105'
+                      : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium'
+                  }`
+                }
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] mt-0.5">{tab.label}</span>
+              </NavLink>
+            );
+          })}
+
+          {/* Centered Floating Circle + Quick Add */}
+          <button
+            type="button"
+            onClick={() => setIsQuickAddOpen(true)}
+            aria-label="Quick Add"
+            title="Quick Add"
+            className="-mt-6 w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center active:scale-95 transition border-2 border-white dark:border-slate-900"
+          >
+            <Plus className="w-6 h-6 stroke-[2.5]" />
+          </button>
+
+          {MAIN_TABS.slice(2).map(tab => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                end={tab.to === '/'}
+                className={({ isActive }) =>
+                  `flex flex-col items-center py-1 px-2.5 rounded-xl transition ${
                     isActive
                       ? 'text-emerald-600 dark:text-emerald-400 font-bold scale-105'
                       : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium'
@@ -134,12 +169,12 @@ export const BottomNav: React.FC = () => {
           {/* More trigger */}
           <button
             onClick={() => setShowMoreMenu(true)}
-            className="relative flex flex-col items-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
+            className="relative flex flex-col items-center py-1 px-2.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium transition"
           >
             <MoreHorizontal className="w-5 h-5" />
             {moreBadgeCount > 0 && (
               <span
-                className={`absolute top-1 right-2.5 w-2 h-2 rounded-full ${
+                className={`absolute top-1 right-2 w-2 h-2 rounded-full ${
                   totalUnreadFamilyMessages > 0 || pendingGameInvitesCount > 0 ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
@@ -148,6 +183,7 @@ export const BottomNav: React.FC = () => {
           </button>
         </div>
       </nav>
+      <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
     </>
   );
 };
