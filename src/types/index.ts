@@ -47,6 +47,8 @@ export interface ExpenseRecord {
   paidTo?: string;
   tag?: string;
   notes?: string;
+  isRecurring?: boolean;
+  recurringInterval?: 'monthly' | 'weekly';
   lentTo?: string;
   sentTo?: string;
   returnDate?: string; // YYYY-MM-DD
@@ -75,6 +77,8 @@ export interface BillRecord {
   paymentMode?: PaymentMode;
   paidTo?: string;
   notes?: string;
+  isRecurring?: boolean;
+  recurringInterval?: 'monthly' | 'weekly';
   receipts: ReceiptAttachment[];
   createdAt: string;
   updatedAt: string;

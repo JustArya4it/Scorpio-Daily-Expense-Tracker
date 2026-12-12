@@ -17,7 +17,8 @@ import {
   Tag,
   CheckCircle2,
   AlertCircle,
-  Pencil
+  Pencil,
+  RotateCcw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
@@ -553,6 +554,24 @@ export const HealthTracker: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const now = new Date().toISOString();
+                      const { id: _ignored, ...rest } = item;
+                      await db.expenses.add({
+                        ...rest,
+                        date: getTodayDateString(),
+                        createdAt: now,
+                        updatedAt: now
+                      });
+                      scheduleAutoSync();
+                    }}
+                    className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
+                    title="Log again today"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => openEditModal(item)}

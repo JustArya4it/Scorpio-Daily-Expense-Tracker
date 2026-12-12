@@ -25,6 +25,19 @@ export const BudgetSummaryCard: React.FC<BudgetSummaryCardProps> = ({
   const { budgetConfig } = useDatabase();
   const configured = listConfiguredBudgets(budgetConfig);
 
+  const now = new Date();
+  const thisMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonthKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+  const thisMonthTotal = expenses
+    .filter(e => e.date?.startsWith(thisMonthKey))
+    .reduce((sum, e) => sum + e.amount, 0);
+  const lastMonthTotal = expenses
+    .filter(e => e.date?.startsWith(lastMonthKey))
+    .reduce((sum, e) => sum + e.amount, 0);
+  const momDeltaPct =
+    lastMonthTotal > 0 ? Math.round(((thisMonthTotal - lastMonthTotal) / lastMonthTotal) * 100) : null;
+
   if (configured.length === 0) {
     return (
       <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -38,8 +51,21 @@ export const BudgetSummaryCard: React.FC<BudgetSummaryCardProps> = ({
             </svg>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Budget Target <span className="text-[11px] font-medium text-slate-400">(Optional)</span>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+              <span>
+                Budget Target <span className="text-[11px] font-medium text-slate-400">(Optional)</span>
+              </span>
+              {momDeltaPct !== null && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                    momDeltaPct > 0
+                      ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                      : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  vs Last Month: {momDeltaPct > 0 ? `+${momDeltaPct}%` : `${momDeltaPct}%`}
+                </span>
+              )}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Set a budget for any Month or Year to track if expenses are under or over budget.

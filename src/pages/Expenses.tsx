@@ -18,7 +18,8 @@ import {
   Bell,
   Clock,
   Send,
-  Pencil
+  Pencil,
+  RotateCcw
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import { useAuth } from '../context/AuthContext';
@@ -862,6 +863,25 @@ export const Expenses: React.FC = () => {
                       {item.lendStatus === 'Returned' ? 'Mark Pending' : 'Mark Returned'}
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const now = new Date().toISOString();
+                      const { id: _ignored, ...rest } = item;
+                      await db.expenses.add({
+                        ...rest,
+                        date: getTodayDateString(),
+                        createdAt: now,
+                        updatedAt: now
+                      });
+                      scheduleAutoSync();
+                    }}
+                    className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
+                    title="Log again today"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
 
                   <button
                     type="button"

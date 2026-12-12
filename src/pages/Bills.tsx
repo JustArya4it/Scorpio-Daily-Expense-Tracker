@@ -15,7 +15,8 @@ import {
   Tag,
   Search,
   AlertCircle,
-  Pencil
+  Pencil,
+  RotateCcw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
@@ -778,6 +779,26 @@ export const Bills: React.FC = () => {
                     <span className="text-xs text-slate-400 font-medium">Payment Recorded</span>
                   )}
 
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const now = new Date().toISOString();
+                      const { id: _ignored, ...rest } = bill;
+                      await db.bills.add({
+                        ...rest,
+                        dueDate: today,
+                        status: 'Pending',
+                        paymentDate: undefined,
+                        createdAt: now,
+                        updatedAt: now
+                      });
+                      scheduleAutoSync();
+                    }}
+                    className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
+                    title="Log bill again"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => openEditModal(bill)}
