@@ -27,8 +27,8 @@ export interface BugReportEntry {
 }
 
 const STORAGE_KEY = 'scorpio_bug_reports_v1';
-const MAX_BREADCRUMBS = 12;
-const MAX_ERRORS = 10;
+const MAX_BREADCRUMBS = 25;
+const MAX_ERRORS = 30;
 
 let initialized = false;
 const breadcrumbs: string[] = [];
@@ -50,6 +50,18 @@ export function initGlobalBugLogger(): void {
     recentErrors.unshift(`${new Date().toISOString()} [UnhandledRejection] ${reason}`);
     if (recentErrors.length > MAX_ERRORS) recentErrors.pop();
   });
+
+  const origConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    try {
+      const msg = args.map(a => (a instanceof Error ? a.message : String(a))).join(' ');
+      recentErrors.unshift(`${new Date().toISOString()} [console.error] ${msg.slice(0, 300)}`);
+      if (recentErrors.length > MAX_ERRORS) recentErrors.pop();
+    } catch {
+      // ignore
+    }
+    origConsoleError.apply(console, args);
+  };
 }
 
 export function recordBreadcrumb(route: string): void {

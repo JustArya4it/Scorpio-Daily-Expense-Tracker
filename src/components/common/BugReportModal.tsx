@@ -184,11 +184,36 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               Attach Screenshot (Optional)
             </label>
-            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:border-rose-400">
-              <ImagePlus className="w-4 h-4 text-rose-500 shrink-0" />
-              <span>{screenshotDataUrl ? 'Screenshot attached (tap to change)' : 'Choose screenshot'}</span>
-              <input type="file" accept="image/*" onChange={handleScreenshotChange} className="hidden" />
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:border-rose-400">
+                <ImagePlus className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>{screenshotDataUrl ? 'Screenshot attached (tap to change)' : 'Choose screenshot'}</span>
+                <input type="file" accept="image/*" onChange={handleScreenshotChange} className="hidden" />
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const stream = await navigator.mediaDevices?.getDisplayMedia?.({ video: true });
+                    if (!stream) return;
+                    const video = document.createElement('video');
+                    video.srcObject = stream;
+                    await video.play();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth || 1280;
+                    canvas.height = video.videoHeight || 720;
+                    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    stream.getTracks().forEach(t => t.stop());
+                    setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.75));
+                  } catch {
+                    // user cancelled or unsupported in WebView
+                  }
+                }}
+                className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-semibold shrink-0"
+              >
+                Auto-Capture
+              </button>
+            </div>
             {screenshotDataUrl && (
               <img
                 src={screenshotDataUrl}
