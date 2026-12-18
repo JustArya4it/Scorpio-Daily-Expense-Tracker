@@ -259,3 +259,36 @@ export function mergeBugReports(incoming: BugReportEntry[]): void {
     // ignore
   }
 }
+
+export async function syncResolvedBugsFromGitHub(): Promise<boolean> {
+  try {
+    const res = await fetch(
+      'https://api.github.com/repos/JustArya4it/Scorpio-Daily-Expense-Tracker/issues?state=closed&per_page=30'
+    );
+    if (!res.ok) return false;
+    const closedIssues = (await res.json()) as Array<{ title?: string; body?: string }>;
+    if (!Array.isArray(closedIssues) || closedIssues.length === 0) return false;
+
+    const current = getBugReports();
+    let changed = false;
+    const updated = current.map(bug => {
+      if (bug.status === 'Resolved') return bug;
+      const snippet = bug.description.slice(0, 35).toLowerCase();
+      const matched = closedIssues.some(issue => {
+        const hay = `${issue.title || ''} ${issue.body || ''}`.toLowerCase();
+        return (bug.id && hay.includes(bug.id.toLowerCase())) || (snippet && hay.includes(snippet));
+      });
+      if (matched) {
+        changed = true;
+        return { ...bug, status: 'Resolved' as const };
+      }
+      return bug;
+    });
+    if (changed) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    }
+    return changed;
+  } catch {
+    return false;
+  }
+}

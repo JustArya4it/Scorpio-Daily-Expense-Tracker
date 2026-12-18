@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bug,
   Share2,
@@ -19,6 +19,7 @@ import {
   exportBugReportsJson,
   getBugReports,
   markBugsShared,
+  syncResolvedBugsFromGitHub,
   type BugReportEntry
 } from '../utils/bugLogger';
 import { BugReportModal } from '../components/common/BugReportModal';
@@ -33,6 +34,12 @@ export const BugLogs: React.FC = () => {
   const [dialogConsent, setDialogConsent] = useState(false);
 
   const refresh = () => setReports(getBugReports());
+
+  useEffect(() => {
+    syncResolvedBugsFromGitHub().then(changed => {
+      if (changed) refresh();
+    });
+  }, []);
 
   const handleShare = async (entry: BugReportEntry) => {
     const text = buildBugShareText(entry);
