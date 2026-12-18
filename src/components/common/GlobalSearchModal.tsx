@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, Receipt, CreditCard, HeartPulse } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -67,7 +68,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     navigate(path);
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
       <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5 shrink-0">
@@ -183,6 +184,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

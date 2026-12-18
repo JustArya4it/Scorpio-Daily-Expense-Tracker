@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus } from 'lucide-react';
 import {
   buildBugShareText,
@@ -126,8 +127,8 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fadeIn">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fadeIn safe-area-pt safe-area-pb">
       <div className="w-full h-full flex flex-col overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
           <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -332,6 +333,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
