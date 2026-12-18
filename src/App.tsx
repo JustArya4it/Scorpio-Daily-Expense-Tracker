@@ -16,6 +16,7 @@ import { ReceiptVault } from './pages/ReceiptVault';
 import { FamilySharing } from './pages/FamilySharing';
 import { RetroGames } from './pages/RetroGames';
 import { Settings } from './pages/Settings';
+import { BugLogs } from './pages/BugLogs';
 
 export const App: React.FC = () => {
   return (
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
                   <Route path="family" element={<FamilySharing />} />
                   <Route path="games" element={<RetroGames />} />
                   <Route path="settings" element={<Settings />} />
+                  <Route path="bugs" element={<BugLogs />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>

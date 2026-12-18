@@ -14,7 +14,8 @@ import {
   Gamepad2,
   Settings,
   X,
-  Plus
+  Plus,
+  Bug
 } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
 import { QuickAddModal } from '../common/QuickAddModal';
@@ -32,6 +33,7 @@ const MORE_TABS = [
   { to: '/vault', label: 'Receipt Vault', icon: FolderArchive, desc: 'Search all receipts with OCR' },
   { to: '/family', label: 'Family & Friends', icon: Users, desc: 'Shared expense summaries with consent' },
   { to: '/games', label: 'Retro Arcade', icon: Gamepad2, desc: '13 classic solo & family games' },
+  { to: '/bugs', label: 'Bug Logs', icon: Bug, desc: 'View, share & report app issues' },
   { to: '/settings', label: 'Settings & Cloud', icon: Settings, desc: 'Drive backup & accounts' }
 ];
 

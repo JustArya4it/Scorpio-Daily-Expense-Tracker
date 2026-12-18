@@ -112,3 +112,43 @@ export function saveBugReport(params: {
 export function exportBugReportsJson(): string {
   return JSON.stringify(getBugReports(), null, 2);
 }
+
+export function clearBugReports(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function deleteBugReport(id: string): void {
+  try {
+    const updated = getBugReports().filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore
+  }
+}
+
+export function buildBugShareText(entry: BugReportEntry): string {
+  const lines = [
+    `Scorpio Tracker Bug Report (${entry.area})`,
+    `Time: ${entry.createdAt}`,
+    `Route: ${entry.route || '/'}`,
+    entry.contextLabel ? `Context: ${entry.contextLabel}` : '',
+    `Description: ${entry.description}`,
+    entry.recentErrors.length > 0 ? `Recent Errors:\n${entry.recentErrors.slice(0, 3).join('\n')}` : '',
+    entry.lastOcr
+      ? `Last OCR (${entry.lastOcr.isPaymentReceipt ? 'Receipt' : 'Non-Receipt'}): ${entry.lastOcr.fileName}\nRaw: ${entry.lastOcr.rawText.slice(0, 300)}`
+      : ''
+  ].filter(Boolean);
+  return lines.join('\n\n');
+}
+
+export function buildGitHubIssueUrl(entry: BugReportEntry): string {
+  const title = `[Bug][${entry.area}] ${entry.description.slice(0, 60)}`;
+  const body = buildBugShareText(entry);
+  return `https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/issues/new?title=${encodeURIComponent(
+    title
+  )}&body=${encodeURIComponent(body)}`;
+}

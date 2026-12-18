@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Bug, X, Copy, Download, CheckCircle2 } from 'lucide-react';
+import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink } from 'lucide-react';
 import {
+  buildBugShareText,
+  buildGitHubIssueUrl,
   exportBugReportsJson,
   getDiagnosticsSnapshot,
-  saveBugReport
+  saveBugReport,
+  type BugReportEntry
 } from '../../utils/bugLogger';
 import { registerBackHandler } from '../../utils/backNavigation';
 
@@ -32,13 +35,15 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
 }) => {
   const [area, setArea] = useState(defaultArea);
   const [description, setDescription] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [lastSavedEntry, setLastSavedEntry] = useState<BugReportEntry | null>(null);
+  const [shareConsent, setShareConsent] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setArea(defaultArea);
-    setSaved(false);
+    setLastSavedEntry(null);
+    setShareConsent(false);
     setCopied(false);
     return registerBackHandler('bug-report-modal', onClose);
   }, [isOpen, defaultArea, onClose]);
@@ -50,9 +55,32 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
-    saveBugReport({ area, description, contextLabel });
-    setSaved(true);
+    const entry = saveBugReport({ area, description, contextLabel });
+    setLastSavedEntry(entry);
     setDescription('');
+  };
+
+  const handleShareBug = async () => {
+    if (!lastSavedEntry || !shareConsent) return;
+    const text = buildBugShareText(lastSavedEntry);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Scorpio Bug Report (${lastSavedEntry.area})`,
+          text
+        });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore
+    }
   };
 
   const handleCopyJson = async () => {
@@ -143,10 +171,48 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             </p>
           </div>
 
-          {saved && (
-            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              Bug logged! You can export or copy the JSON below to share it.
+          {lastSavedEntry && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-2.5">
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                Bug logged! You can share it or open a GitHub Issue below.
+              </div>
+              <label className="flex items-start gap-2 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={shareConsent}
+                  onChange={e => setShareConsent(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>
+                  I consent to share these diagnostic details (route, error logs, and OCR text).
+                </span>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={!shareConsent}
+                  onClick={handleShareBug}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-bold flex items-center gap-1 transition"
+                >
+                  <Share2 className="w-3 h-3" />
+                  Share Bug
+                </button>
+                <a
+                  href={shareConsent ? buildGitHubIssueUrl(lastSavedEntry) : undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => {
+                    if (!shareConsent) e.preventDefault();
+                  }}
+                  className={`px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 transition ${
+                    !shareConsent ? 'opacity-40 pointer-events-none' : ''
+                  }`}
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Open on GitHub
+                </a>
+              </div>
             </div>
           )}
 
