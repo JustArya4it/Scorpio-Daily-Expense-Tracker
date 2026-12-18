@@ -286,6 +286,8 @@ export const Bills: React.FC = () => {
   const handleDelete = async (id?: number) => {
     if (!id) return;
     if (confirm('Delete this bill record?')) {
+      const existing = await db.bills.get(id);
+      if (existing) recordDeletedKey('bills', existing.createdAt);
       await db.bills.delete(id);
       scheduleAutoSync();
     }

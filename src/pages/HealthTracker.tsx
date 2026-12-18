@@ -214,6 +214,8 @@ export const HealthTracker: React.FC = () => {
   const handleDelete = async (id?: number) => {
     if (!id) return;
     if (confirm('Delete this medical record?')) {
+      const existing = await db.expenses.get(id);
+      if (existing) recordDeletedKey('expenses', existing.createdAt);
       await db.expenses.delete(id);
       scheduleAutoSync();
     }
