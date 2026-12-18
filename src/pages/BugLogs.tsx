@@ -206,9 +206,24 @@ export const BugLogs: React.FC = () => {
 
                 {isExpanded && (
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5 overflow-x-auto">
-                    <p>
-                      <strong>Recent Errors:</strong> {r.recentErrors.length ? r.recentErrors.join(' | ') : 'None'}
-                    </p>
+                    <div>
+                      <strong>Recent Errors ({r.recentErrors.length}):</strong>
+                      {r.recentErrors.length > 0 ? (
+                        <div className="mt-1 space-y-1">
+                          {r.recentErrors.map((err, idx) => (
+                            <div
+                              key={idx}
+                              className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[10px] truncate"
+                              title={err}
+                            >
+                              {err}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span> None</span>
+                      )}
+                    </div>
                     <p>
                       <strong>Last OCR:</strong>{' '}
                       {r.lastOcr
