@@ -152,6 +152,32 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
 /**
  * Import/Merge data payload into a user's database
  */
+const DELETED_KEYS_STORAGE = 'scorpio_deleted_keys_v1';
+
+export function getDeletedKeys(table: 'expenses' | 'bills'): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_KEYS_STORAGE);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    return new Set(parsed[table] || []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function recordDeletedKey(table: 'expenses' | 'bills', createdAt?: string): void {
+  if (!createdAt) return;
+  try {
+    const raw = localStorage.getItem(DELETED_KEYS_STORAGE);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    const list = new Set(parsed[table] || []);
+    list.add(createdAt);
+    parsed[table] = Array.from(list).slice(-500);
+    localStorage.setItem(DELETED_KEYS_STORAGE, JSON.stringify(parsed));
+  } catch {
+    // ignore
+  }
+}
+
 export async function importUserPayload(userEmail: string, payload: ExportDataPayload): Promise<ImportStats> {
   const db = getDatabaseForUser(userEmail);
   const stats: ImportStats = {
@@ -164,10 +190,14 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
   };
 
   await db.transaction('rw', db.expenses, db.bills, db.loans, db.deposits, async () => {
+    const deletedExpenseKeys = getDeletedKeys('expenses');
+    const deletedBillKeys = getDeletedKeys('bills');
+
     // Merge expenses
     if (payload.expenses && payload.expenses.length > 0) {
       for (const item of payload.expenses) {
         const { id, ...rest } = item;
+        if (rest.createdAt && deletedExpenseKeys.has(rest.createdAt)) continue;
         const existing = rest.createdAt
           ? await db.expenses.where('createdAt').equals(rest.createdAt).first()
           : null;
@@ -189,6 +219,7 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
     if (payload.bills && payload.bills.length > 0) {
       for (const item of payload.bills) {
         const { id, ...rest } = item;
+        if (rest.createdAt && deletedBillKeys.has(rest.createdAt)) continue;
         const existing = rest.createdAt
           ? await db.bills.where('createdAt').equals(rest.createdAt).first()
           : null;

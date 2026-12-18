@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
+import { recordDeletedKey } from '../db';
 import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
@@ -567,16 +568,10 @@ export const HealthTracker: React.FC = () => {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={async () => {
-                      const now = new Date().toISOString();
-                      const { id: _ignored, ...rest } = item;
-                      await db.expenses.add({
-                        ...rest,
-                        date: getTodayDateString(),
-                        createdAt: now,
-                        updatedAt: now
-                      });
-                      scheduleAutoSync();
+                    onClick={() => {
+                      openEditModal(item);
+                      setEditingHealth(null);
+                      setDate(getTodayDateString());
                     }}
                     className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
                     title="Log again today"

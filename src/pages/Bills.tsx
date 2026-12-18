@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import { useDatabase } from '../context/DatabaseContext';
+import { recordDeletedKey } from '../db';
 import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
@@ -792,18 +793,10 @@ export const Bills: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={async () => {
-                      const now = new Date().toISOString();
-                      const { id: _ignored, ...rest } = bill;
-                      await db.bills.add({
-                        ...rest,
-                        dueDate: today,
-                        status: 'Pending',
-                        paymentDate: undefined,
-                        createdAt: now,
-                        updatedAt: now
-                      });
-                      scheduleAutoSync();
+                    onClick={() => {
+                      openEditModal(bill);
+                      setEditingBill(null);
+                      setDueDate(today);
                     }}
                     className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
                     title="Log bill again"

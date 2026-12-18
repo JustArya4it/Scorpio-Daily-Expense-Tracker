@@ -22,6 +22,7 @@ import {
   CopyPlus
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
+import { recordDeletedKey } from '../db';
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
 import type { ExpenseRecord, ExpenseCategory, HealthSubCategory, PaymentMode, ReceiptAttachment } from '../types';
@@ -386,6 +387,7 @@ export const Expenses: React.FC = () => {
       const existing = await db.expenses.get(id);
       if (existing) {
         await cancelLendReturnNotification(existing);
+        recordDeletedKey('expenses', existing.createdAt);
       }
       await db.expenses.delete(id);
       scheduleAutoSync();
@@ -881,16 +883,10 @@ export const Expenses: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={async () => {
-                      const now = new Date().toISOString();
-                      const { id: _ignored, ...rest } = item;
-                      await db.expenses.add({
-                        ...rest,
-                        date: getTodayDateString(),
-                        createdAt: now,
-                        updatedAt: now
-                      });
-                      scheduleAutoSync();
+                    onClick={() => {
+                      openEditModal(item);
+                      setEditingExpense(null);
+                      setDate(getTodayDateString());
                     }}
                     className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
                     title="Log again today"
