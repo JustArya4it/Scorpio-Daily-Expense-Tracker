@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import html2canvas from 'html2canvas';
 import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus } from 'lucide-react';
 import {
   buildBugShareText,
@@ -65,7 +66,27 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     setLastSavedEntry(null);
     setShareConsent(false);
     setCopied(false);
-    return registerBackHandler('bug-report-modal', onClose);
+
+    // Auto-capture current screen via html2canvas
+    let cancelled = false;
+    html2canvas(document.body, {
+      useCORS: true,
+      logging: false,
+      scale: 1,
+      ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
+    })
+      .then(canvas => {
+        if (!cancelled) {
+          setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.72));
+        }
+      })
+      .catch(() => {});
+
+    const unregister = registerBackHandler('bug-report-modal', onClose);
+    return () => {
+      cancelled = true;
+      unregister();
+    };
   }, [isOpen, defaultArea, onClose]);
 
   if (!isOpen) return null;
@@ -145,7 +166,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fadeIn safe-area-pt safe-area-pb">
+    <div data-bug-modal="true" className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fadeIn safe-area-pt safe-area-pb">
       <div className="w-full h-full flex flex-col overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
           <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -212,19 +233,15 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
                 type="button"
                 onClick={async () => {
                   try {
-                    const stream = await navigator.mediaDevices?.getDisplayMedia?.({ video: true });
-                    if (!stream) return;
-                    const video = document.createElement('video');
-                    video.srcObject = stream;
-                    await video.play();
-                    const canvas = document.createElement('canvas');
-                    canvas.width = video.videoWidth || 1280;
-                    canvas.height = video.videoHeight || 720;
-                    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    stream.getTracks().forEach(t => t.stop());
-                    setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.75));
+                    const canvas = await html2canvas(document.body, {
+                      useCORS: true,
+                      logging: false,
+                      scale: 1,
+                      ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
+                    });
+                    setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.72));
                   } catch {
-                    // user cancelled or unsupported in WebView
+                    // ignore
                   }
                 }}
                 className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-semibold shrink-0"
