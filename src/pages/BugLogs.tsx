@@ -126,6 +126,7 @@ export const BugLogs: React.FC = () => {
                         {r.area}
                       </span>
                       <span className="text-[11px] text-slate-400">
+                        {r.occurredOn ? `Occurred: ${r.occurredOn} · ` : ''}
                         {new Date(r.createdAt).toLocaleString()} · {r.route || '/'}
                       </span>
                     </div>

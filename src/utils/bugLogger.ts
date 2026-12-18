@@ -12,6 +12,8 @@ export interface OcrDiagnostic {
 export interface BugReportEntry {
   id: string;
   createdAt: string;
+  occurredOn?: string;
+  screenshotDataUrl?: string;
   area: string;
   contextLabel?: string;
   description: string;
@@ -85,11 +87,15 @@ export function saveBugReport(params: {
   area: string;
   description: string;
   contextLabel?: string;
+  occurredOn?: string;
+  screenshotDataUrl?: string;
 }): BugReportEntry {
   const snap = getDiagnosticsSnapshot();
   const entry: BugReportEntry = {
     id: `bug-${Date.now()}`,
     createdAt: new Date().toISOString(),
+    occurredOn: params.occurredOn,
+    screenshotDataUrl: params.screenshotDataUrl,
     area: params.area,
     contextLabel: params.contextLabel,
     description: params.description.trim(),
@@ -133,7 +139,8 @@ export function deleteBugReport(id: string): void {
 export function buildBugShareText(entry: BugReportEntry): string {
   const lines = [
     `Scorpio Tracker Bug Report (${entry.area})`,
-    `Time: ${entry.createdAt}`,
+    `Logged: ${entry.createdAt}`,
+    entry.occurredOn ? `Occurred On: ${entry.occurredOn}` : '',
     `Route: ${entry.route || '/'}`,
     entry.contextLabel ? `Context: ${entry.contextLabel}` : '',
     `Description: ${entry.description}`,

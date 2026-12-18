@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink } from 'lucide-react';
+import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus } from 'lucide-react';
 import {
   buildBugShareText,
   buildGitHubIssueUrl,
@@ -34,6 +34,8 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   contextLabel
 }) => {
   const [area, setArea] = useState(defaultArea);
+  const [occurredOn, setOccurredOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | undefined>(undefined);
   const [description, setDescription] = useState('');
   const [lastSavedEntry, setLastSavedEntry] = useState<BugReportEntry | null>(null);
   const [shareConsent, setShareConsent] = useState(false);
@@ -42,6 +44,8 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setArea(defaultArea);
+    setOccurredOn(new Date().toISOString().slice(0, 10));
+    setScreenshotDataUrl(undefined);
     setLastSavedEntry(null);
     setShareConsent(false);
     setCopied(false);
@@ -55,9 +59,28 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
-    const entry = saveBugReport({ area, description, contextLabel });
+    const entry = saveBugReport({
+      area,
+      description,
+      contextLabel,
+      occurredOn,
+      screenshotDataUrl
+    });
     setLastSavedEntry(entry);
     setDescription('');
+    setScreenshotDataUrl(undefined);
+  };
+
+  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setScreenshotDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleShareBug = async () => {
@@ -127,21 +150,52 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             </div>
           )}
 
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Area
+              </label>
+              <select
+                value={area}
+                onChange={e => setArea(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+              >
+                {BUG_AREAS.map(a => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Date of Issue
+              </label>
+              <input
+                type="date"
+                value={occurredOn}
+                onChange={e => setOccurredOn(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Area
+              Attach Screenshot (Optional)
             </label>
-            <select
-              value={area}
-              onChange={e => setArea(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
-            >
-              {BUG_AREAS.map(a => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:border-rose-400">
+              <ImagePlus className="w-4 h-4 text-rose-500 shrink-0" />
+              <span>{screenshotDataUrl ? 'Screenshot attached (tap to change)' : 'Choose screenshot'}</span>
+              <input type="file" accept="image/*" onChange={handleScreenshotChange} className="hidden" />
+            </label>
+            {screenshotDataUrl && (
+              <img
+                src={screenshotDataUrl}
+                alt="Bug screenshot preview"
+                className="mt-2 max-h-28 rounded-lg border border-slate-200 dark:border-slate-700 object-contain"
+              />
+            )}
           </div>
 
           <div>
