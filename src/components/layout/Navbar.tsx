@@ -12,6 +12,7 @@ export const Navbar: React.FC = () => {
   const { config: appLockConfig, lockApp } = useAppLock();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isBugOpen, setIsBugOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition safe-area-pt">
@@ -77,21 +78,42 @@ export const Navbar: React.FC = () => {
               <span className="sm:hidden">Login</span>
             </button>
           ) : (
-            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
-              <UserAvatar src={user.picture} name={user.name} sizeClass="w-8 h-8" textSizeClass="text-xs" />
-              <div className="hidden md:block text-left">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight truncate max-w-[120px]">
-                  {user.name}
-                </p>
-                <p className="text-[10px] text-slate-400 truncate max-w-[120px]">{user.email}</p>
-              </div>
+            <div className="relative flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
               <button
-                onClick={() => logout()}
-                className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-                title="Sign Out"
+                type="button"
+                onClick={() => setIsProfileMenuOpen(prev => !prev)}
+                className="flex items-center gap-2.5 rounded-xl hover:opacity-90 transition focus:outline-none"
+                title="Account options"
+                aria-label="Account options"
               >
-                <LogOut className="w-4 h-4" />
+                <UserAvatar src={user.picture} name={user.name} sizeClass="w-8 h-8" textSizeClass="text-xs" />
+                <div className="hidden md:block text-left">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight truncate max-w-[120px]">
+                    {user.name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 truncate max-w-[120px]">{user.email}</p>
+                </div>
               </button>
+
+              {isProfileMenuOpen && (
+                <div className="absolute right-0 top-11 z-50 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 space-y-1">
+                  <div className="px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{user.name}</p>
+                    <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
