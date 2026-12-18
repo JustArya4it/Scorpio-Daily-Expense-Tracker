@@ -10,6 +10,7 @@ import {
   type BugReportEntry
 } from '../../utils/bugLogger';
 import { registerBackHandler } from '../../utils/backNavigation';
+import { useAuth } from '../../context/AuthContext';
 
 interface BugReportModalProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   defaultArea,
   contextLabel
 }) => {
+  const { user } = useAuth();
   const [area, setArea] = useState(defaultArea || detectAreaFromRoute());
   const [occurredOn, setOccurredOn] = useState(() => new Date().toISOString().slice(0, 10));
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | undefined>(undefined);
@@ -78,7 +80,9 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
       description,
       contextLabel,
       occurredOn,
-      screenshotDataUrl
+      screenshotDataUrl,
+      reporterName: user?.name || 'Guest',
+      reporterEmail: user?.email || undefined
     });
     setLastSavedEntry(entry);
     setDescription('');

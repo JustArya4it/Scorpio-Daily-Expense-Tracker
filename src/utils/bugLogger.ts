@@ -16,6 +16,8 @@ export interface BugReportEntry {
   screenshotDataUrl?: string;
   status?: 'Open' | 'Resolved';
   sharedToGitHub?: boolean;
+  reporterName?: string;
+  reporterEmail?: string;
   resolutionNote?: string;
   area: string;
   contextLabel?: string;
@@ -92,7 +94,12 @@ export function getDiagnosticsSnapshot() {
 export function getBugReports(): BugReportEntry[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as BugReportEntry[]) : [];
+    const list = raw ? (JSON.parse(raw) as BugReportEntry[]) : [];
+    return list.sort(
+      (a, b) =>
+        new Date(b.occurredOn || b.createdAt).getTime() -
+        new Date(a.occurredOn || a.createdAt).getTime()
+    );
   } catch {
     return [];
   }
@@ -104,6 +111,8 @@ export function saveBugReport(params: {
   contextLabel?: string;
   occurredOn?: string;
   screenshotDataUrl?: string;
+  reporterName?: string;
+  reporterEmail?: string;
 }): BugReportEntry {
   const snap = getDiagnosticsSnapshot();
   const entry: BugReportEntry = {
@@ -112,6 +121,8 @@ export function saveBugReport(params: {
     occurredOn: params.occurredOn,
     screenshotDataUrl: params.screenshotDataUrl,
     status: 'Open',
+    reporterName: params.reporterName,
+    reporterEmail: params.reporterEmail,
     area: params.area,
     contextLabel: params.contextLabel,
     description: params.description.trim(),
