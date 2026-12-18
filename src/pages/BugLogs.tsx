@@ -11,9 +11,9 @@ import {
   X
 } from 'lucide-react';
 import {
-  buildAllBugsGitHubIssueUrl,
+  buildAllBugsMailtoUrl,
+  buildBugMailtoUrl,
   buildBugShareText,
-  buildGitHubIssueUrl,
   clearBugReports,
   deleteBugReport,
   exportBugReportsJson,
@@ -66,12 +66,12 @@ export const BugLogs: React.FC = () => {
     if (!pendingGitHubTarget || !dialogConsent) return;
     const url =
       pendingGitHubTarget.length === 1
-        ? buildGitHubIssueUrl(pendingGitHubTarget[0])
-        : buildAllBugsGitHubIssueUrl(pendingGitHubTarget);
+        ? buildBugMailtoUrl(pendingGitHubTarget[0])
+        : buildAllBugsMailtoUrl(pendingGitHubTarget);
     markBugsShared(pendingGitHubTarget.map(e => e.id));
     setPendingGitHubTarget(null);
     refresh();
-    window.open(url, '_blank', 'noopener,noreferrer');
+    window.location.href = url;
   };
 
   return (
@@ -265,11 +265,11 @@ export const BugLogs: React.FC = () => {
             </div>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
               <p className="font-semibold text-slate-800 dark:text-slate-200">
-                Destination: <span className="text-indigo-600 dark:text-indigo-400 break-all">https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/issues</span>
+                Destination: <span className="text-indigo-600 dark:text-indigo-400 break-all">arya4it@gmail.com</span>
               </p>
               <p className="text-slate-500 dark:text-slate-400">
                 Your personal expense, bill, and health records are <strong>NOT</strong> shared—only the selected bug report diagnostics ({pendingGitHubTarget.length}{' '}
-                {pendingGitHubTarget.length === 1 ? 'issue' : 'issues'}) are included.
+                {pendingGitHubTarget.length === 1 ? 'issue' : 'issues'}) will be sent to your email.
               </p>
             </div>
             <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -279,7 +279,7 @@ export const BugLogs: React.FC = () => {
                 onChange={e => setDialogConsent(e.target.checked)}
                 className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
-              <span>I consent to send these diagnostic details to GitHub.</span>
+              <span>I consent to send these diagnostic details to arya4it@gmail.com.</span>
             </label>
             <div className="flex justify-end gap-2">
               <button
@@ -295,7 +295,7 @@ export const BugLogs: React.FC = () => {
                 onClick={confirmAndOpenGitHub}
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-bold"
               >
-                Confirm & Open GitHub
+                Confirm & Send Email
               </button>
             </div>
           </div>

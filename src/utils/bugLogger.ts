@@ -210,6 +210,19 @@ export function buildAllBugsGitHubIssueUrl(entries: BugReportEntry[]): string {
   )}&body=${encodeURIComponent(body)}`;
 }
 
+export function buildBugMailtoUrl(entry: BugReportEntry): string {
+  const dateStr = entry.occurredOn || entry.createdAt.slice(0, 10);
+  const subject = `[Scorpio Daily Expense Tracker][Bug][${entry.area}] ${dateStr} - ${entry.description.slice(0, 45)}`;
+  const body = buildBugShareText(entry);
+  return `mailto:arya4it@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export function buildAllBugsMailtoUrl(entries: BugReportEntry[]): string {
+  const subject = `[Scorpio Daily Expense Tracker][Bug Batch] ${entries.length} Logged Issues`;
+  const body = entries.slice(0, 10).map(buildBugShareText).join('\n\n---\n\n');
+  return `mailto:arya4it@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 export function markBugsShared(ids: string[]): void {
   try {
     const idSet = new Set(ids);
