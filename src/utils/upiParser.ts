@@ -266,7 +266,6 @@ export function parseBankOrUpiText(rawText: string): ParsedBankOrUpiDetails {
   const suggestedCategory = guessExpenseCategory(`${payee || ''} ${text}`);
 
   const noteParts: string[] = [];
-  if (payee) noteParts.push(`Paid to ${payee}`);
   if (upiRef) noteParts.push(`UPI Ref: ${upiRef}`);
   const notes = noteParts.length > 0 ? noteParts.join(' • ') : 'Paid via ICICI / UPI';
 
