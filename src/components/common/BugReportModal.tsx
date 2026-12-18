@@ -28,15 +28,27 @@ const BUG_AREAS = [
   'Other'
 ];
 
+function detectAreaFromRoute(): string {
+  if (typeof window === 'undefined') return 'Other';
+  const path = (window.location.hash || window.location.pathname || '').toLowerCase();
+  if (path.includes('expense')) return 'Expenses';
+  if (path.includes('bill')) return 'Bills';
+  if (path.includes('health')) return 'Health';
+  if (path.includes('vault')) return 'OCR / Receipt Scan';
+  if (path.includes('settings')) return 'Drive Sync';
+  return 'Other';
+}
+
 export const BugReportModal: React.FC<BugReportModalProps> = ({
   isOpen,
   onClose,
-  defaultArea = 'Other',
+  defaultArea,
   contextLabel
 }) => {
-  const [area, setArea] = useState(defaultArea);
+  const [area, setArea] = useState(defaultArea || detectAreaFromRoute());
   const [occurredOn, setOccurredOn] = useState(() => new Date().toISOString().slice(0, 10));
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | undefined>(undefined);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [lastSavedEntry, setLastSavedEntry] = useState<BugReportEntry | null>(null);
   const [shareConsent, setShareConsent] = useState(false);
@@ -44,9 +56,10 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    setArea(defaultArea);
+    setArea(defaultArea || detectAreaFromRoute());
     setOccurredOn(new Date().toISOString().slice(0, 10));
     setScreenshotDataUrl(undefined);
+    setPreviewOpen(false);
     setLastSavedEntry(null);
     setShareConsent(false);
     setCopied(false);
@@ -216,11 +229,19 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
               </button>
             </div>
             {screenshotDataUrl && (
-              <img
-                src={screenshotDataUrl}
-                alt="Bug screenshot preview"
-                className="mt-2 max-h-28 rounded-lg border border-slate-200 dark:border-slate-700 object-contain"
-              />
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="mt-2 block text-left"
+                title="Tap to view full screenshot"
+              >
+                <img
+                  src={screenshotDataUrl}
+                  alt="Bug screenshot preview"
+                  className="max-h-28 rounded-lg border border-slate-200 dark:border-slate-700 object-contain hover:opacity-90 transition"
+                />
+                <span className="text-[10px] text-slate-400">Tap image to preview</span>
+              </button>
             )}
           </div>
 
@@ -333,6 +354,18 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
           </div>
         </form>
       </div>
+      {previewOpen && screenshotDataUrl && (
+        <div
+          onClick={() => setPreviewOpen(false)}
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4"
+        >
+          <img
+            src={screenshotDataUrl}
+            alt="Full bug screenshot"
+            className="max-w-full max-h-full rounded-xl object-contain"
+          />
+        </div>
+      )}
     </div>,
     document.body
   );

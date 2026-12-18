@@ -7,7 +7,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  CheckCircle2,
   ShieldCheck,
   X
 } from 'lucide-react';
@@ -20,7 +19,6 @@ import {
   exportBugReportsJson,
   getBugReports,
   markBugsShared,
-  updateBugStatus,
   type BugReportEntry
 } from '../utils/bugLogger';
 import { BugReportModal } from '../components/common/BugReportModal';
@@ -175,22 +173,6 @@ export const BugLogs: React.FC = () => {
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{r.description}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextStatus = r.status === 'Resolved' ? 'Open' : 'Resolved';
-                        updateBugStatus(r.id, nextStatus);
-                        refresh();
-                      }}
-                      title={r.status === 'Resolved' ? 'Reopen bug' : 'Mark as Resolved'}
-                      className={`p-1.5 rounded-lg transition ${
-                        r.status === 'Resolved'
-                          ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                    </button>
                     <button
                       type="button"
                       onClick={() => handleShare(r)}
