@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Lock, Search, Bug } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppLock } from '../../context/AppLockContext';
@@ -13,6 +13,18 @@ export const Navbar: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isBugOpen, setIsBugOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [isProfileMenuOpen]);
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition safe-area-pt">
@@ -78,7 +90,7 @@ export const Navbar: React.FC = () => {
               <span className="sm:hidden">Login</span>
             </button>
           ) : (
-            <div className="relative flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
+            <div ref={profileMenuRef} className="relative flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => setIsProfileMenuOpen(prev => !prev)}
