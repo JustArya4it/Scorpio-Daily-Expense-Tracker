@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bug, Share2, ExternalLink, Trash2, Download, ChevronDown, ChevronUp } from 'lucide-react';
+import { Bug, Share2, ExternalLink, Trash2, Download, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
 import {
   buildBugShareText,
   buildGitHubIssueUrl,
@@ -7,6 +7,7 @@ import {
   deleteBugReport,
   exportBugReportsJson,
   getBugReports,
+  updateBugStatus,
   type BugReportEntry
 } from '../utils/bugLogger';
 import { BugReportModal } from '../components/common/BugReportModal';
@@ -122,6 +123,15 @@ export const BugLogs: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          r.status === 'Resolved'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {r.status || 'Open'}
+                      </span>
                       <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
                         {r.area}
                       </span>
@@ -133,6 +143,22 @@ export const BugLogs: React.FC = () => {
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{r.description}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextStatus = r.status === 'Resolved' ? 'Open' : 'Resolved';
+                        updateBugStatus(r.id, nextStatus);
+                        refresh();
+                      }}
+                      title={r.status === 'Resolved' ? 'Reopen bug' : 'Mark as Resolved'}
+                      className={`p-1.5 rounded-lg transition ${
+                        r.status === 'Resolved'
+                          ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
+                          : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       disabled={!shareConsent}

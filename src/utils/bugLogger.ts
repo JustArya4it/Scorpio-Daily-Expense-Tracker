@@ -14,6 +14,8 @@ export interface BugReportEntry {
   createdAt: string;
   occurredOn?: string;
   screenshotDataUrl?: string;
+  status?: 'Open' | 'Resolved';
+  resolutionNote?: string;
   area: string;
   contextLabel?: string;
   description: string;
@@ -96,6 +98,7 @@ export function saveBugReport(params: {
     createdAt: new Date().toISOString(),
     occurredOn: params.occurredOn,
     screenshotDataUrl: params.screenshotDataUrl,
+    status: 'Open',
     area: params.area,
     contextLabel: params.contextLabel,
     description: params.description.trim(),
@@ -130,6 +133,21 @@ export function clearBugReports(): void {
 export function deleteBugReport(id: string): void {
   try {
     const updated = getBugReports().filter(r => r.id !== id);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore
+  }
+}
+
+export function updateBugStatus(
+  id: string,
+  status: 'Open' | 'Resolved',
+  resolutionNote?: string
+): void {
+  try {
+    const updated = getBugReports().map(r =>
+      r.id === id ? { ...r, status, resolutionNote: resolutionNote ?? r.resolutionNote } : r
+    );
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   } catch {
     // ignore
