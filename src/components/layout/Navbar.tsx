@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { LogIn, LogOut, Lock, Search } from 'lucide-react';
+import { LogIn, LogOut, Lock, Search, Bug } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppLock } from '../../context/AppLockContext';
 import { SyncStatusBadge } from '../common/SyncStatusBadge';
 import { UserAvatar } from '../common/UserAvatar';
 import { GlobalSearchModal } from '../common/GlobalSearchModal';
+import { BugReportModal } from '../common/BugReportModal';
 
 export const Navbar: React.FC = () => {
   const { user, loginWithGoogle, logout, isLoading } = useAuth();
   const { config: appLockConfig, lockApp } = useAppLock();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isBugOpen, setIsBugOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-30 w-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition safe-area-pt">
@@ -38,6 +40,16 @@ export const Navbar: React.FC = () => {
             aria-label="Global Search"
           >
             <Search className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsBugOpen(true)}
+            className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 transition"
+            title="Report Bug / Feedback"
+            aria-label="Report Bug / Feedback"
+          >
+            <Bug className="w-4 h-4" />
           </button>
 
           <SyncStatusBadge compact />
@@ -85,6 +97,7 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
       <GlobalSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      <BugReportModal isOpen={isBugOpen} onClose={() => setIsBugOpen(false)} />
     </header>
   );
 };

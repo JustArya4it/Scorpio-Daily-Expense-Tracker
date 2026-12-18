@@ -7,6 +7,7 @@ import { compressImage } from '../../utils/imageCompression';
 import { performOCR } from '../../utils/ocr';
 import { parseBankOrUpiText, isPaymentReceiptText, type ParsedBankOrUpiDetails } from '../../utils/upiParser';
 import { identifyNonReceiptItem } from '../../utils/itemRecognition';
+import { recordOcrDiagnostic } from '../../utils/bugLogger';
 import { OCRModal } from './OCRModal';
 import { WebcamModal } from './WebcamModal';
 import { FullScreenImageViewer } from './FullScreenImageViewer';
@@ -34,19 +35,37 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
   const processImageOcr = async (file: File): Promise<string> => {
     const ocr = await performOCR(file);
     const extractedText = ocr.rawText || '';
-    if (isPaymentReceiptText(extractedText)) {
+    const isReceipt = isPaymentReceiptText(extractedText);
+    if (isReceipt) {
+      const details = extractedText.trim() ? parseBankOrUpiText(extractedText) : undefined;
+      recordOcrDiagnostic({
+        fileName: file.name,
+        isPaymentReceipt: true,
+        rawText: extractedText,
+        detectedAmounts: ocr.detectedAmounts,
+        detectedDates: ocr.detectedDates,
+        extractedDetails: details
+      });
       if (ocr.detectedAmounts.length > 0 && onAutoFillAmount) {
         onAutoFillAmount(ocr.detectedAmounts[0]);
       }
       if (ocr.detectedDates.length > 0 && onAutoFillDate) {
         onAutoFillDate(ocr.detectedDates[0]);
       }
-      if (extractedText.trim() && onAutoFillDetails) {
-        onAutoFillDetails(parseBankOrUpiText(extractedText));
+      if (details && onAutoFillDetails) {
+        onAutoFillDetails(details);
       }
-    } else if (onAutoFillItemDescription) {
+    } else {
       const description = await identifyNonReceiptItem(file, extractedText);
-      if (description) {
+      recordOcrDiagnostic({
+        fileName: file.name,
+        isPaymentReceipt: false,
+        rawText: extractedText,
+        detectedAmounts: ocr.detectedAmounts,
+        detectedDates: ocr.detectedDates,
+        identifiedItem: description
+      });
+      if (description && onAutoFillItemDescription) {
         onAutoFillItemDescription(description);
       }
     }

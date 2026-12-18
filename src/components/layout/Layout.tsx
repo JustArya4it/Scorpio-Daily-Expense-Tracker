@@ -11,12 +11,21 @@ import { SharedUpiDestinationModal } from '../common/SharedUpiDestinationModal';
 import { FamilyVideoCallModal } from '../common/FamilyVideoCallModal';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAppLock } from '../../context/AppLockContext';
+import { initGlobalBugLogger, recordBreadcrumb } from '../../utils/bugLogger';
 
 export const Layout: React.FC = () => {
   const { pendingSharedExpense, processingSharedExpense } = useDatabase();
   const { isLocked } = useAppLock();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    initGlobalBugLogger();
+  }, []);
+
+  useEffect(() => {
+    recordBreadcrumb(location.pathname + location.search);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (!pendingSharedExpense || isLocked) return;
