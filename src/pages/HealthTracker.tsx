@@ -522,7 +522,18 @@ export const HealthTracker: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(item => (
+          {(showSummary && deselectedSummaryKeys.size > 0
+            ? filtered.filter(item => {
+                const key =
+                  summaryGroupBy === 'subcategory'
+                    ? item.healthSubCategory || 'General'
+                    : summaryGroupBy === 'date'
+                    ? formatDate(item.date)
+                    : item.paidTo || 'Unspecified';
+                return !deselectedSummaryKeys.has(key);
+              })
+            : filtered
+          ).map(item => (
             <div
               key={item.id}
               className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-rose-300 dark:hover:border-rose-800 transition space-y-3"

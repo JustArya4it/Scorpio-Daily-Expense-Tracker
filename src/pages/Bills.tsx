@@ -658,7 +658,18 @@ export const Bills: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredBills.map(bill => {
+          {(showSummary && deselectedSummaryKeys.size > 0
+            ? filteredBills.filter(bill => {
+                const key =
+                  summaryGroupBy === 'category'
+                    ? bill.billType
+                    : summaryGroupBy === 'status'
+                    ? bill.status
+                    : bill.paymentMode || 'Unspecified';
+                return !deselectedSummaryKeys.has(key);
+              })
+            : filteredBills
+          ).map(bill => {
             const isOverdue = bill.status === 'Overdue';
             const isPaid = bill.status === 'Paid';
 

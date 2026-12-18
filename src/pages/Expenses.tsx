@@ -754,7 +754,22 @@ export const Expenses: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredExpenses.map(item => (
+          {(showSummary && deselectedSummaryKeys.size > 0
+            ? filteredExpenses.filter(item => {
+                const key =
+                  summaryGroupBy === 'category'
+                    ? item.category
+                    : summaryGroupBy === 'date'
+                    ? formatDate(item.date)
+                    : summaryGroupBy === 'paymentMode'
+                    ? item.paymentMode
+                    : summaryGroupBy === 'paidTo'
+                    ? item.paidTo || 'Unspecified'
+                    : item.tag || 'Untagged';
+                return !deselectedSummaryKeys.has(key);
+              })
+            : filteredExpenses
+          ).map(item => (
             <div
               key={item.id}
               className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-300 dark:hover:border-emerald-700 transition space-y-3"
