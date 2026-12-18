@@ -15,6 +15,7 @@ export interface BugReportEntry {
   occurredOn?: string;
   screenshotDataUrl?: string;
   status?: 'Open' | 'Resolved';
+  sharedToGitHub?: boolean;
   resolutionNote?: string;
   area: string;
   contextLabel?: string;
@@ -188,4 +189,49 @@ export function buildGitHubIssueUrl(entry: BugReportEntry): string {
   return `https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/issues/new?title=${encodeURIComponent(
     title
   )}&body=${encodeURIComponent(body)}`;
+}
+
+export function buildAllBugsGitHubIssueUrl(entries: BugReportEntry[]): string {
+  const title = `[Bug Batch] ${entries.length} Logged Issues`;
+  const body = entries.slice(0, 10).map(buildBugShareText).join('\n\n---\n\n');
+  return `https://github.com/JustArya4it/Scorpio-Daily-Expense-Tracker/issues/new?title=${encodeURIComponent(
+    title
+  )}&body=${encodeURIComponent(body)}`;
+}
+
+export function markBugsShared(ids: string[]): void {
+  try {
+    const idSet = new Set(ids);
+    const updated = getBugReports().map(r => (idSet.has(r.id) ? { ...r, sharedToGitHub: true } : r));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore
+  }
+}
+
+export function mergeBugReports(incoming: BugReportEntry[]): void {
+  if (!incoming?.length) return;
+  try {
+    const local = getBugReports();
+    const map = new Map<string, BugReportEntry>();
+    for (const item of local) map.set(item.id, item);
+    for (const item of incoming) {
+      const existing = map.get(item.id);
+      if (!existing) {
+        map.set(item.id, item);
+      } else {
+        map.set(item.id, {
+          ...existing,
+          status: existing.status === 'Resolved' || item.status === 'Resolved' ? 'Resolved' : 'Open',
+          sharedToGitHub: existing.sharedToGitHub || item.sharedToGitHub
+        });
+      }
+    }
+    const merged = Array.from(map.values())
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 50);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore
+  }
 }

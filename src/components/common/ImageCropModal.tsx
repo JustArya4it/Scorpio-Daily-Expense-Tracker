@@ -18,6 +18,15 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{
+    mode: 'move' | 'nw' | 'ne' | 'sw' | 'se';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
 
   // Percentage crop bounds (0-100)
   const [xPct, setXPct] = useState(5);
@@ -103,63 +112,104 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
         <div className="p-4 overflow-y-auto space-y-3">
           <div className="flex justify-center bg-slate-950 rounded-xl p-2 border border-slate-800">
-            <canvas ref={canvasRef} className="max-w-full rounded-lg" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="space-y-1">
-              <span className="text-slate-400">Left ({xPct}%)</span>
-              <input
-                type="range"
-                min={0}
-                max={80}
-                value={xPct}
-                onChange={e => {
-                  const v = Number(e.target.value);
-                  setXPct(v);
-                  if (v + wPct > 100) setWPct(100 - v);
+            <div
+              className="relative inline-block touch-none select-none"
+              onPointerMove={e => {
+                const drag = dragRef.current;
+                const canvas = canvasRef.current;
+                if (!drag || !canvas) return;
+                const rect = canvas.getBoundingClientRect();
+                const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
+                const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
+                const minSize = 15;
+                if (drag.mode === 'move') {
+                  setXPct(Math.max(0, Math.min(100 - drag.origW, Math.round(drag.origX + dxPct))));
+                  setYPct(Math.max(0, Math.min(100 - drag.origH, Math.round(drag.origY + dyPct))));
+                } else if (drag.mode === 'se') {
+                  setWPct(Math.max(minSize, Math.min(100 - drag.origX, Math.round(drag.origW + dxPct))));
+                  setHPct(Math.max(minSize, Math.min(100 - drag.origY, Math.round(drag.origH + dyPct))));
+                } else if (drag.mode === 'nw') {
+                  const nx = Math.max(0, Math.min(drag.origX + drag.origW - minSize, Math.round(drag.origX + dxPct)));
+                  const ny = Math.max(0, Math.min(drag.origY + drag.origH - minSize, Math.round(drag.origY + dyPct)));
+                  setXPct(nx);
+                  setYPct(ny);
+                  setWPct(drag.origW + (drag.origX - nx));
+                  setHPct(drag.origH + (drag.origY - ny));
+                } else if (drag.mode === 'ne') {
+                  const ny = Math.max(0, Math.min(drag.origY + drag.origH - minSize, Math.round(drag.origY + dyPct)));
+                  setYPct(ny);
+                  setWPct(Math.max(minSize, Math.min(100 - drag.origX, Math.round(drag.origW + dxPct))));
+                  setHPct(drag.origH + (drag.origY - ny));
+                } else if (drag.mode === 'sw') {
+                  const nx = Math.max(0, Math.min(drag.origX + drag.origW - minSize, Math.round(drag.origX + dxPct)));
+                  setXPct(nx);
+                  setWPct(drag.origW + (drag.origX - nx));
+                  setHPct(Math.max(minSize, Math.min(100 - drag.origY, Math.round(drag.origH + dyPct))));
+                }
+              }}
+              onPointerUp={() => {
+                dragRef.current = null;
+              }}
+              onPointerCancel={() => {
+                dragRef.current = null;
+              }}
+            >
+              <canvas ref={canvasRef} className="max-w-full rounded-lg block" />
+              {/* Direct interactive crop box */}
+              <div
+                onPointerDown={e => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  dragRef.current = {
+                    mode: 'move',
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: xPct,
+                    origY: yPct,
+                    origW: wPct,
+                    origH: hPct
+                  };
                 }}
-                className="w-full accent-indigo-500"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-slate-400">Top ({yPct}%)</span>
-              <input
-                type="range"
-                min={0}
-                max={80}
-                value={yPct}
-                onChange={e => {
-                  const v = Number(e.target.value);
-                  setYPct(v);
-                  if (v + hPct > 100) setHPct(100 - v);
+                style={{
+                  left: `${xPct}%`,
+                  top: `${yPct}%`,
+                  width: `${wPct}%`,
+                  height: `${hPct}%`
                 }}
-                className="w-full accent-indigo-500"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-slate-400">Width ({wPct}%)</span>
-              <input
-                type="range"
-                min={15}
-                max={100 - xPct}
-                value={wPct}
-                onChange={e => setWPct(Number(e.target.value))}
-                className="w-full accent-indigo-500"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-slate-400">Height ({hPct}%)</span>
-              <input
-                type="range"
-                min={15}
-                max={100 - yPct}
-                value={hPct}
-                onChange={e => setHPct(Number(e.target.value))}
-                className="w-full accent-indigo-500"
-              />
-            </label>
+                className="absolute border-2 border-indigo-400 cursor-move"
+              >
+                {(['nw', 'ne', 'sw', 'se'] as const).map(corner => (
+                  <div
+                    key={corner}
+                    onPointerDown={e => {
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      dragRef.current = {
+                        mode: corner,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origX: xPct,
+                        origY: yPct,
+                        origW: wPct,
+                        origH: hPct
+                      };
+                    }}
+                    className={`absolute w-5 h-5 bg-indigo-500 border-2 border-white rounded-full shadow ${
+                      corner === 'nw'
+                        ? '-top-2.5 -left-2.5 cursor-nwse-resize'
+                        : corner === 'ne'
+                        ? '-top-2.5 -right-2.5 cursor-nesw-resize'
+                        : corner === 'sw'
+                        ? '-bottom-2.5 -left-2.5 cursor-nesw-resize'
+                        : '-bottom-2.5 -right-2.5 cursor-nwse-resize'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
+          <p className="text-[11px] text-slate-400 text-center">
+            Drag inside the box to move, or drag the corner handles to resize.
+          </p>
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-800 bg-slate-950/60">

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { ExpenseRecord, BillRecord, LoanRecord, DepositRecord, ExportDataPayload, ImportStats } from '../types';
 import { loadBudgetConfig, saveBudgetConfig, migrateGuestBudgetToUser } from '../utils/budget';
+import { getBugReports, mergeBugReports, type BugReportEntry } from '../utils/bugLogger';
 import { loadFamilyConfig, saveFamilyConfig, migrateGuestFamilyToUser } from '../utils/familySharing';
 
 export class ScorpioDatabase extends Dexie {
@@ -136,6 +137,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
   const familyCfg = loadFamilyConfig(userEmail);
   const hasFamilyCfg = familyCfg.connections.length > 0 || familyCfg.grantedShares.length > 0;
 
+  const bugReports = getBugReports();
+
   return {
     version: '1.0.0',
     exportedAt: new Date().toISOString(),
@@ -145,8 +148,9 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     loans,
     deposits,
     ...(budget ? { budget } : {}),
-    ...(hasFamilyCfg ? { familyConfig: familyCfg } : {})
-  };
+    ...(hasFamilyCfg ? { familyConfig: familyCfg } : {}),
+    ...(bugReports.length > 0 ? { bugReports } : {})
+  } as ExportDataPayload;
 }
 
 /**
@@ -179,6 +183,11 @@ export function recordDeletedKey(table: 'expenses' | 'bills', createdAt?: string
 }
 
 export async function importUserPayload(userEmail: string, payload: ExportDataPayload): Promise<ImportStats> {
+  const incomingBugs = (payload as ExportDataPayload & { bugReports?: BugReportEntry[] }).bugReports;
+  if (incomingBugs?.length) {
+    mergeBugReports(incomingBugs);
+  }
+
   const db = getDatabaseForUser(userEmail);
   const stats: ImportStats = {
     newExpenses: 0,

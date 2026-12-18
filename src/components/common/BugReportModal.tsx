@@ -127,8 +127,8 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900 animate-fadeIn">
+      <div className="w-full h-full flex flex-col overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
           <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Bug className="w-4 h-4 text-rose-500" />
