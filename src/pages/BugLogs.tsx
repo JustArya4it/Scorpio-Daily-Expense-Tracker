@@ -33,6 +33,7 @@ export const BugLogs: React.FC = () => {
   // Destination & Privacy Consent Dialog state
   const [pendingGitHubTarget, setPendingGitHubTarget] = useState<BugReportEntry[] | null>(null);
   const [dialogConsent, setDialogConsent] = useState(false);
+  const [pendingDeleteEntry, setPendingDeleteEntry] = useState<BugReportEntry | null>(null);
 
   const refresh = () => setReports(getBugReports());
 
@@ -203,10 +204,7 @@ export const BugLogs: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        deleteBugReport(r.id);
-                        refresh();
-                      }}
+                      onClick={() => setPendingDeleteEntry(r)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 transition"
                       title="Delete"
                     >
@@ -307,6 +305,56 @@ export const BugLogs: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-bold"
               >
                 Confirm & Send Email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      {pendingDeleteEntry && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPendingDeleteEntry(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Delete Bug Report?</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  This will permanently remove &ldquo;{pendingDeleteEntry.area}&rdquo; from your local bug logs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteEntry(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteEntry(null)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteBugReport(pendingDeleteEntry.id);
+                  setPendingDeleteEntry(null);
+                  refresh();
+                }}
+                className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Delete
               </button>
             </div>
           </div>
