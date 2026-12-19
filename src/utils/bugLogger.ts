@@ -137,7 +137,7 @@ export function saveBugReport(params: {
   const existing = getBugReports();
   const updated = [entry, ...existing].slice(0, 50);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    persistReports(updated);
   } catch {
     // ignore quota errors
   }

@@ -143,6 +143,9 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     setLastSavedEntry(entry);
     setDescription('');
     setScreenshotDataUrl(undefined);
+    setTimeout(() => {
+      onCloseRef.current();
+    }, 1200);
   };
 
   const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
