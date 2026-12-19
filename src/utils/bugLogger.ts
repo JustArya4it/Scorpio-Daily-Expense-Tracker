@@ -97,7 +97,14 @@ export function getBugReports(): BugReportEntry[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const list = raw ? (JSON.parse(raw) as BugReportEntry[]) : [];
-    return list.sort(
+    const seen = new Set<string>();
+    const unique = list.filter(item => {
+      const key = item.id || `${item.createdAt}-${item.description}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return unique.sort(
       (a, b) =>
         new Date(b.occurredOn || b.createdAt).getTime() -
         new Date(a.occurredOn || a.createdAt).getTime()
