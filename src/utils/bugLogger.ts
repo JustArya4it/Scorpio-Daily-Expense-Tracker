@@ -1,3 +1,5 @@
+import { Preferences } from '@capacitor/preferences';
+
 export interface OcrDiagnostic {
   timestamp: string;
   fileName: string;
@@ -146,9 +148,31 @@ export function exportBugReportsJson(): string {
   return JSON.stringify(getBugReports(), null, 2);
 }
 
+function persistReports(reports: BugReportEntry[]): void {
+  const json = JSON.stringify(reports);
+  localStorage.setItem(STORAGE_KEY, json);
+  Preferences.set({ key: STORAGE_KEY, value: json }).catch(() => {});
+}
+
+export async function hydrateBugReportsFromPreferences(): Promise<boolean> {
+  try {
+    const { value } = await Preferences.get({ key: STORAGE_KEY });
+    if (value === null) return false;
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current !== value) {
+      localStorage.setItem(STORAGE_KEY, value);
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 export function clearBugReports(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    Preferences.remove({ key: STORAGE_KEY }).catch(() => {});
   } catch {
     // ignore
   }
@@ -157,7 +181,7 @@ export function clearBugReports(): void {
 export function deleteBugReport(id: string): void {
   try {
     const updated = getBugReports().filter(r => r.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    persistReports(updated);
   } catch {
     // ignore
   }
@@ -172,7 +196,7 @@ export function updateBugStatus(
     const updated = getBugReports().map(r =>
       r.id === id ? { ...r, status, resolutionNote: resolutionNote ?? r.resolutionNote } : r
     );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    persistReports(updated);
   } catch {
     // ignore
   }

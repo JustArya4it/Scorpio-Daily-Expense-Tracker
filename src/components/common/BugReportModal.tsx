@@ -57,6 +57,11 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const [shareConsent, setShareConsent] = useState(false);
   const [copied, setCopied] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartScaleRef = useRef<number>(1);
+  const previewOpenRef = useRef(previewOpen);
+  previewOpenRef.current = previewOpen;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -64,8 +69,16 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     try {
       const canvas = await html2canvas(document.body, {
         useCORS: true,
+        allowTaint: true,
+        foreignObjectRendering: false,
         logging: false,
         scale: 1,
+        x: window.scrollX,
+        y: window.scrollY,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        windowWidth: window.innerWidth,
+        windowHeight: window.innerHeight,
         ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
       });
       return canvas.toDataURL('image/jpeg', 0.72);
@@ -97,7 +110,14 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
         if (!cancelled) setCapturing(false);
       });
 
-    const unregister = registerBackHandler('bug-report-modal', () => onCloseRef.current());
+    const unregister = registerBackHandler('bug-report-modal', () => {
+      if (previewOpenRef.current) {
+        setPreviewOpen(false);
+        setZoomScale(1);
+      } else {
+        onCloseRef.current();
+      }
+    });
     return () => {
       cancelled = true;
       unregister();
@@ -391,14 +411,55 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
       </div>
       {previewOpen && screenshotDataUrl && (
         <div
-          onClick={() => setPreviewOpen(false)}
-          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4"
+          onClick={() => {
+            setPreviewOpen(false);
+            setZoomScale(1);
+          }}
+          onTouchStart={e => {
+            if (e.touches.length === 2) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              pinchStartDistRef.current = Math.hypot(dx, dy);
+              pinchStartScaleRef.current = zoomScale;
+            }
+          }}
+          onTouchMove={e => {
+            if (e.touches.length === 2 && pinchStartDistRef.current) {
+              e.preventDefault();
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const dist = Math.hypot(dx, dy);
+              const next = Math.min(4, Math.max(1, pinchStartScaleRef.current * (dist / pinchStartDistRef.current)));
+              setZoomScale(next);
+            }
+          }}
+          onTouchEnd={() => {
+            pinchStartDistRef.current = null;
+          }}
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 overflow-auto touch-none"
         >
           <img
             src={screenshotDataUrl}
-            alt="Full bug screenshot"
-            className="max-w-full max-h-full rounded-xl object-contain"
+            alt="Bug screenshot full preview"
+            onClick={e => e.stopPropagation()}
+            onDoubleClick={e => {
+              e.stopPropagation();
+              setZoomScale(s => (s > 1 ? 1 : 2));
+            }}
+            style={{ transform: `scale(${zoomScale})`, transformOrigin: 'center center' }}
+            className="max-w-full max-h-full object-contain rounded-lg transition-transform duration-75"
           />
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewOpen(false);
+              setZoomScale(1);
+            }}
+            className="fixed top-4 right-4 p-2 rounded-full bg-white/15 text-white hover:bg-white/25"
+            aria-label="Close preview"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
       )}
     </div>,

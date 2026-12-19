@@ -18,6 +18,7 @@ import {
   deleteBugReport,
   exportBugReportsJson,
   getBugReports,
+  hydrateBugReportsFromPreferences,
   markBugsShared,
   syncResolvedBugsFromGitHub,
   type BugReportEntry
@@ -36,6 +37,9 @@ export const BugLogs: React.FC = () => {
   const refresh = () => setReports(getBugReports());
 
   useEffect(() => {
+    hydrateBugReportsFromPreferences().then(hydrated => {
+      if (hydrated) refresh();
+    });
     syncResolvedBugsFromGitHub().then(changed => {
       if (changed) refresh();
     });
