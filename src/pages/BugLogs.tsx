@@ -50,7 +50,16 @@ export const BugLogs: React.FC = () => {
     const text = buildBugShareText(entry);
     if (navigator.share) {
       try {
-        await navigator.share({ title: `Scorpio Bug Report (${entry.area})`, text });
+        const shareData: ShareData = { title: `Scorpio Bug Report (${entry.area})`, text };
+        if (entry.screenshotDataUrl) {
+          const res = await fetch(entry.screenshotDataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `bug-screenshot-${entry.id}.jpg`, { type: blob.type || 'image/jpeg' });
+          if (navigator.canShare?.({ files: [file] })) {
+            shareData.files = [file];
+          }
+        }
+        await navigator.share(shareData);
         return;
       } catch {
         // fallback to clipboard
@@ -106,16 +115,20 @@ export const BugLogs: React.FC = () => {
           >
             + Report Bug
           </button>
-          {reports.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() => openGitHubConfirm(reports)}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1"
-              >
-                <UploadCloud className="w-3.5 h-3.5" />
-                Send All to GitHub ({reports.length})
-              </button>
+          {reports.length > 0 && (() => {
+            const unsharedReports = reports.filter(r => !r.sharedToGitHub);
+            return (
+              <>
+                {unsharedReports.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openGitHubConfirm(unsharedReports)}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    Send All to GitHub ({unsharedReports.length})
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={handleExport}
@@ -135,8 +148,9 @@ export const BugLogs: React.FC = () => {
                 <Trash2 className="w-3.5 h-3.5" />
                 Clear All
               </button>
-            </>
-          )}
+              </>
+            );
+          })()}
         </div>
       </div>
 
@@ -190,15 +204,23 @@ export const BugLogs: React.FC = () => {
                       type="button"
                       onClick={() => handleShare(r)}
                       title="Share bug"
-                      className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                      className={`p-1.5 rounded-lg transition ${
+                        r.sharedToGitHub
+                          ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
                     >
                       <Share2 className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => openGitHubConfirm([r])}
-                      title="Send to GitHub"
-                      className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      title={r.sharedToGitHub ? 'Already sent to GitHub (send again)' : 'Send to GitHub'}
+                      className={`p-1.5 rounded-lg transition ${
+                        r.sharedToGitHub
+                          ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
                     >
                       <UploadCloud className="w-4 h-4" />
                     </button>
