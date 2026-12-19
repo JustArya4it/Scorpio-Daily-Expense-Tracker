@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas';
-import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus } from 'lucide-react';
+import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus, Camera } from 'lucide-react';
 import {
   buildBugShareText,
   buildGitHubIssueUrl,
@@ -56,6 +56,23 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const [lastSavedEntry, setLastSavedEntry] = useState<BugReportEntry | null>(null);
   const [shareConsent, setShareConsent] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const captureScreen = async (): Promise<string | undefined> => {
+    try {
+      const canvas = await html2canvas(document.body, {
+        useCORS: true,
+        logging: false,
+        scale: 1,
+        ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
+      });
+      return canvas.toDataURL('image/jpeg', 0.72);
+    } catch {
+      return undefined;
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,27 +84,25 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     setShareConsent(false);
     setCopied(false);
 
-    // Auto-capture current screen via html2canvas
+    // Capture current screen once when modal opens
     let cancelled = false;
-    html2canvas(document.body, {
-      useCORS: true,
-      logging: false,
-      scale: 1,
-      ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
-    })
-      .then(canvas => {
-        if (!cancelled) {
-          setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.72));
+    setCapturing(true);
+    captureScreen()
+      .then(dataUrl => {
+        if (!cancelled && dataUrl) {
+          setScreenshotDataUrl(dataUrl);
         }
       })
-      .catch(() => {});
+      .finally(() => {
+        if (!cancelled) setCapturing(false);
+      });
 
-    const unregister = registerBackHandler('bug-report-modal', onClose);
+    const unregister = registerBackHandler('bug-report-modal', () => onCloseRef.current());
     return () => {
       cancelled = true;
       unregister();
     };
-  }, [isOpen, defaultArea, onClose]);
+  }, [isOpen, defaultArea]);
 
   if (!isOpen) return null;
 
@@ -224,29 +239,28 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
               Attach Screenshot (Optional)
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer hover:border-rose-400">
+              <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer hover:border-rose-400 hover:bg-rose-50/50 dark:hover:bg-slate-800 transition">
                 <ImagePlus className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>{screenshotDataUrl ? 'Screenshot attached (tap to change)' : 'Choose screenshot'}</span>
+                <span>{screenshotDataUrl ? 'Screenshot attached — Change' : 'Upload screenshot'}</span>
                 <input type="file" accept="image/*" onChange={handleScreenshotChange} className="hidden" />
               </label>
               <button
                 type="button"
+                disabled={capturing}
+                title="Capture screenshot"
+                aria-label="Capture screenshot"
                 onClick={async () => {
+                  setCapturing(true);
                   try {
-                    const canvas = await html2canvas(document.body, {
-                      useCORS: true,
-                      logging: false,
-                      scale: 1,
-                      ignoreElements: el => el.getAttribute('data-bug-modal') === 'true'
-                    });
-                    setScreenshotDataUrl(canvas.toDataURL('image/jpeg', 0.72));
-                  } catch {
-                    // ignore
+                    const dataUrl = await captureScreen();
+                    if (dataUrl) setScreenshotDataUrl(dataUrl);
+                  } finally {
+                    setCapturing(false);
                   }
                 }}
-                className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs font-semibold shrink-0"
+                className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 transition shrink-0"
               >
-                Auto-Capture
+                <Camera className={`w-4 h-4 ${capturing ? 'animate-pulse text-rose-500' : ''}`} />
               </button>
             </div>
             {screenshotDataUrl && (
