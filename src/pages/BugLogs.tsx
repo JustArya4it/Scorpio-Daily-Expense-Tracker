@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import {
   Bug,
   Share2,
@@ -48,6 +51,30 @@ export const BugLogs: React.FC = () => {
 
   const handleShare = async (entry: BugReportEntry) => {
     const text = buildBugShareText(entry);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        let fileUri: string | undefined;
+        if (entry.screenshotDataUrl) {
+          const base64Data = entry.screenshotDataUrl.split(',')[1];
+          if (base64Data) {
+            const saved = await Filesystem.writeFile({
+              path: `bug-screenshot-${entry.id}.jpg`,
+              data: base64Data,
+              directory: Directory.Cache
+            });
+            fileUri = saved.uri;
+          }
+        }
+        await Share.share({
+          title: `Scorpio Bug Report (${entry.area})`,
+          text,
+          ...(fileUri ? { url: fileUri } : {})
+        });
+        return;
+      } catch {
+        // fallback below
+      }
+    }
     if (navigator.share) {
       try {
         const shareData: ShareData = { title: `Scorpio Bug Report (${entry.area})`, text };

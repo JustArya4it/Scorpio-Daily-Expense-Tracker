@@ -913,36 +913,6 @@ export const Expenses: React.FC = () => {
                       {item.lendStatus === 'Returned' ? 'Mark Pending' : 'Mark Returned'}
                     </button>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      openEditModal(item);
-                      setEditingExpense(null);
-                      setDate(getTodayDateString());
-                    }}
-                    className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
-                    title="Log again today"
-                  >
-                    <CopyPlus className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(item)}
-                    className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
-                    title="Edit entry"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
-                    title="Delete entry"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
 
