@@ -492,7 +492,7 @@ export const Bills: React.FC = () => {
                 <button
                   key={t}
                   onClick={() => setSelectedTagFilter(isSelected ? 'ALL' : t)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition border flex items-center gap-1 ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition border flex items-center gap-1 ${
                     isSelected
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
                       : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-50'

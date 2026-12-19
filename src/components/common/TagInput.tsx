@@ -57,7 +57,7 @@ export const TagInput: React.FC<TagInputProps> = ({
               key={tag}
               type="button"
               onClick={() => onChange(isSelected ? '' : tag)}
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition border ${
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition border ${
                 isSelected
                   ? 'bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-600/30'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
