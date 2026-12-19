@@ -543,16 +543,13 @@ export const HealthTracker: React.FC = () => {
             >
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-base text-slate-900 dark:text-white">
-                      {formatCurrency(item.amount)}
-                    </span>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
                       {item.healthSubCategory || 'Medical'}
                     </span>
                     {item.tag && (
-                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
-                        <User className="w-3 h-3 text-violet-500" />
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-bold">
+                        <User className="w-3 h-3 text-violet-500 shrink-0" />
                         {item.tag}
                       </span>
                     )}
