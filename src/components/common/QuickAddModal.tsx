@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Plus, Receipt, CreditCard, HeartPulse } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
@@ -128,9 +128,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
           {/* Group Selector */}
           <div className="grid grid-cols-3 gap-2">
             {([
-              { id: 'expenses', label: 'Expenses', icon: Receipt },
-              { id: 'bills', label: 'Bills', icon: CreditCard },
-              { id: 'health', label: 'Health', icon: HeartPulse }
+              { id: 'expenses', label: 'Expenses', icon: Receipt, activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-sm' },
+              { id: 'bills', label: 'Bills', icon: CreditCard, activeClass: 'bg-indigo-600 text-white border-indigo-600 shadow-sm' },
+              { id: 'health', label: 'Health', icon: HeartPulse, activeClass: 'bg-rose-600 text-white border-rose-600 shadow-sm' }
             ] as const).map(item => {
               const Icon = item.icon;
               const active = group === item.id;
@@ -141,7 +141,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
                   onClick={() => setGroup(item.id)}
                   className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border transition ${
                     active
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                      ? item.activeClass
                       : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -185,17 +185,20 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               {group === 'bills' ? 'Bill Type' : group === 'health' ? 'Health Category' : 'Category'}
             </label>
-            <select
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              {categories.map((c: string) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                className="w-full appearance-none pl-3 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                {categories.map((c: string) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            </div>
           </div>
 
           <div>
