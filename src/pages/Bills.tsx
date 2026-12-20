@@ -689,7 +689,7 @@ export const Bills: React.FC = () => {
               >
                 <div>
                   {/* Top row */}
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-bold text-base text-slate-900 dark:text-white">
@@ -711,15 +711,44 @@ export const Bills: React.FC = () => {
                       </p>
                     </div>
 
-                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${
-                      isPaid
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                        : isOverdue
-                        ? 'bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                    }`}>
-                      {bill.status}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider mr-1 ${
+                        isPaid
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                          : isOverdue
+                          ? 'bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                      }`}>
+                        {bill.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openEditModal(bill);
+                          setEditingBill(null);
+                          setDueDate(today);
+                        }}
+                        className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
+                        title="Log bill again"
+                      >
+                        <CopyPlus className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(bill)}
+                        className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
+                        title="Edit bill"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(bill.id)}
+                        className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
+                        title="Delete bill"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Amounts */}
@@ -792,33 +821,6 @@ export const Bills: React.FC = () => {
                   ) : (
                     <span className="text-xs text-slate-400 font-medium">Payment Recorded</span>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      openEditModal(bill);
-                      setEditingBill(null);
-                      setDueDate(today);
-                    }}
-                    className="p-1.5 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition"
-                    title="Log bill again"
-                  >
-                    <CopyPlus className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(bill)}
-                    className="p-1.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition"
-                    title="Edit bill"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(bill.id)}
-                    className="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
             );
