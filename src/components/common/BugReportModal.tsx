@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas';
 import { Bug, X, Copy, Download, CheckCircle2, Share2, ExternalLink, ImagePlus, Camera } from 'lucide-react';
+import { AutoTextarea } from './AutoTextarea';
 import {
   buildBugShareText,
   buildGitHubIssueUrl,
@@ -304,8 +305,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               What happened? *
             </label>
-            <textarea
-              rows={3}
+            <AutoTextarea
               required
               autoFocus
               value={description}

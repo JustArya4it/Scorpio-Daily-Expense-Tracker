@@ -1,5 +1,5 @@
-import React from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { AppLockProvider } from './context/AppLockContext';
@@ -18,6 +18,24 @@ import { RetroGames } from './pages/RetroGames';
 import { Settings } from './pages/Settings';
 import { BugLogs } from './pages/BugLogs';
 
+const ScrollManager: React.FC = () => {
+  const { pathname } = useLocation();
+  const positionsRef = useRef<Record<string, number>>({});
+  const prevPathRef = useRef<string>(pathname);
+
+  useEffect(() => {
+    const prev = prevPathRef.current;
+    if (prev !== pathname) {
+      positionsRef.current[prev] = window.scrollY;
+      prevPathRef.current = pathname;
+      const saved = positionsRef.current[pathname] ?? 0;
+      requestAnimationFrame(() => window.scrollTo(0, saved));
+    }
+  }, [pathname]);
+
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
@@ -25,6 +43,7 @@ export const App: React.FC = () => {
         <AppLockProvider>
           <DatabaseProvider>
             <HashRouter>
+              <ScrollManager />
               <Routes>
                 <Route path="/" element={<Layout />}>
                   <Route index element={<Dashboard />} />
