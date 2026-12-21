@@ -89,6 +89,15 @@ export const Settings: React.FC = () => {
     othersMb: 0
   });
   const [eraseConfirm, setEraseConfirm] = useState<'local' | 'cloud' | null>(null);
+  const [trainKeyword, setTrainKeyword] = useState('');
+  const [trainField, setTrainField] = useState<'amount' | 'paidTo' | 'notes'>('paidTo');
+  const [trainRules, setTrainRules] = useState<Array<{ keyword: string; field: string }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     const appBytes = new Blob([
@@ -771,6 +780,71 @@ export const Settings: React.FC = () => {
             <strong>Scorpio-Daily-Expense-Tracker.apk</strong> directly from your GitHub Actions workflow page.
           </p>
         </div>
+      </div>
+
+      {/* Train Receipt OCR */}
+      <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+        <h3 className="font-bold text-sm text-slate-900 dark:text-white uppercase tracking-wider">
+          Train Receipt OCR
+        </h3>
+        <p className="text-xs text-slate-500">
+          Define custom keyword-to-field mappings so receipt OCR recognizes formats beyond ICICI Bank.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={trainKeyword}
+            onChange={e => setTrainKeyword(e.target.value)}
+            placeholder="Keyword (e.g. Grand Total, Billed To)"
+            className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+          />
+          <select
+            value={trainField}
+            onChange={e => setTrainField(e.target.value as 'amount' | 'paidTo' | 'notes')}
+            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+          >
+            <option value="paidTo">Recipient / Pay To</option>
+            <option value="amount">Amount</option>
+            <option value="notes">Notes</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              if (!trainKeyword.trim()) return;
+              const next = [...trainRules, { keyword: trainKeyword.trim(), field: trainField }];
+              setTrainRules(next);
+              localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(next));
+              setTrainKeyword('');
+              setMsg({ text: 'Custom OCR rule saved.', type: 'success' });
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+          >
+            Save Rule
+          </button>
+        </div>
+        {trainRules.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {trainRules.map((rule, idx) => (
+              <span
+                key={`${rule.keyword}-${idx}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold"
+              >
+                {rule.keyword} → {rule.field}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = trainRules.filter((_, i) => i !== idx);
+                    setTrainRules(next);
+                    localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(next));
+                  }}
+                  className="text-indigo-400 hover:text-rose-500"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Storage Breakdown */}

@@ -7,8 +7,13 @@
 - Always include the build (`npm.cmd run build` / Android APK build) and post-build APK copy step (`G:\My Drive\Radha Sharma\Scorpio-Daily-Expense-Tracker.apk`) explicitly in any implementation plan.
 
 ## Feature Parity & Planning
-- Whenever a feature or fix is requested for tracking entries, apply it consistently across all 3 groups: **Expenses**, **Bills**, and **Health**.
+- Whenever a feature or fix is requested for tracking entries, apply it consistently across all 5 groups: **Expenses**, **Bills**, **Health**, **Loans & EMIs**, and **FD & RD Tracker**.
 - Always share an implementation plan before making changes, explicitly listing each feature and the exact files/locations where it will be updated.
+
+## Excel Change Log & List-First Workflow
+- Maintain `Scorpio-Change-Log.xlsx` with two sheets (**Current Working** and **Future Changes**) and columns: `Conversation ID`, `DateTime`, `Type` (`New Feature` | `Change` | `Bug`), `Impacted Area`, `Status` (`Completed` | `Pending` | `Deferred`), `Log Text`.
+- Whenever any change, feature, or bug is requested or completed, update `Scorpio-Change-Log.xlsx`.
+- Whenever the user says *"keep it in the list"*, only add it to `Scorpio-Change-Log.xlsx` without editing code until the user explicitly says *"work on it"*, and always ask whether it belongs in **Current Working** or **Future Changes**.
 
 ## Feature Delivery & Planning Workflow
 - **Always Share a Plan First**: Before implementing any new feature, share a concise plan that explicitly states:
