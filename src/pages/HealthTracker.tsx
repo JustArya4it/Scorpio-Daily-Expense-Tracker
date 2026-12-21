@@ -60,6 +60,25 @@ export const HealthTracker: React.FC = () => {
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!window.location.hash.includes('quickAdd=1')) return;
+    const raw = sessionStorage.getItem('scorpio_quick_add_draft');
+    if (!raw) return;
+    try {
+      const draft = JSON.parse(raw);
+      if (draft.group === 'health') {
+        sessionStorage.removeItem('scorpio_quick_add_draft');
+        if (draft.amount) setAmount(String(draft.amount));
+        if (draft.category) setHealthSubCategory(draft.category as HealthSubCategory);
+        if (draft.paidTo) setPaidTo(draft.paidTo);
+        if (draft.date) setDate(draft.date);
+        setIsModalOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
   const [editingHealth, setEditingHealth] = useState<ExpenseRecord | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [summaryGroupBy, setSummaryGroupBy] = useState<'subcategory' | 'date' | 'doctorName'>('subcategory');

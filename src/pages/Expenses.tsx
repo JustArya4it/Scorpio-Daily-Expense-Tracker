@@ -77,6 +77,26 @@ export const Expenses: React.FC = () => {
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!window.location.hash.includes('quickAdd=1')) return;
+    const raw = sessionStorage.getItem('scorpio_quick_add_draft');
+    if (!raw) return;
+    try {
+      const draft = JSON.parse(raw);
+      if (draft.group === 'expenses') {
+        sessionStorage.removeItem('scorpio_quick_add_draft');
+        if (draft.amount) setAmount(String(draft.amount));
+        if (draft.category) setCategory(draft.category as ExpenseCategory);
+        if (draft.paidTo) setPaidTo(draft.paidTo);
+        if (draft.date) setDate(draft.date);
+        setEditingExpense(null);
+        setIsModalOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayDateString());
