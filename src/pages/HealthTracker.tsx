@@ -30,6 +30,7 @@ import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData'
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
@@ -736,8 +737,7 @@ export const HealthTracker: React.FC = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Doctor / Clinic / Pharmacy Name & Notes
                 </label>
-                <input
-                  type="text"
+                <AutoTextarea
                   placeholder="e.g. Dr. Sharma Clinic - Cardiology consult & blood tests"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

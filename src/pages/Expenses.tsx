@@ -31,6 +31,7 @@ import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData'
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { registerBackHandler } from '../utils/backNavigation';
@@ -1160,8 +1161,7 @@ export const Expenses: React.FC = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Notes / Description
                 </label>
-                <input
-                  type="text"
+                <AutoTextarea
                   placeholder="e.g. Dinner with team, Grocery shopping at D-Mart"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

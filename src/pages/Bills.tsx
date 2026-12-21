@@ -27,6 +27,7 @@ import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatt
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
@@ -983,8 +984,7 @@ export const Bills: React.FC = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   Notes
                 </label>
-                <input
-                  type="text"
+                <AutoTextarea
                   placeholder="e.g. Autopay active, Card ending 4821"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

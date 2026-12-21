@@ -20,6 +20,7 @@ import { formatCurrency, formatDate, calculateEMI, getTodayDateString } from '..
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { TagInput } from '../components/common/TagInput';
+import { AutoTextarea } from '../components/common/AutoTextarea';
 
 export const Loans: React.FC = () => {
   const { db, scheduleAutoSync } = useDatabase();
@@ -529,8 +530,7 @@ export const Loans: React.FC = () => {
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Notes
                   </label>
-                  <input
-                    type="text"
+                  <AutoTextarea
                     placeholder="Loan Account No., branch"
                     value={notes}
                     onChange={e => setNotes(e.target.value)}
