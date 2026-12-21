@@ -25,11 +25,18 @@ const ScrollManager: React.FC = () => {
 
   useEffect(() => {
     const prev = prevPathRef.current;
+    const mainEl = document.querySelector('main');
     if (prev !== pathname) {
-      positionsRef.current[prev] = window.scrollY;
+      positionsRef.current[prev] = mainEl ? mainEl.scrollTop : window.scrollY;
       prevPathRef.current = pathname;
       const saved = positionsRef.current[pathname] ?? 0;
-      requestAnimationFrame(() => window.scrollTo(0, saved));
+      requestAnimationFrame(() => {
+        if (mainEl) {
+          mainEl.scrollTop = saved;
+        } else {
+          window.scrollTo(0, saved);
+        }
+      });
     }
   }, [pathname]);
 

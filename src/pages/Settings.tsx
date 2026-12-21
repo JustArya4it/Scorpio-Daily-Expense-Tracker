@@ -866,7 +866,7 @@ export const Settings: React.FC = () => {
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                    Scorpio Daily Expense Tracker
+                    This App
                   </span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">{fmtSize(appMb)}</span>
                 </div>
