@@ -872,8 +872,15 @@ export const Settings: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
+                    Others
+                  </span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">{fmtSize(Math.max(0, totalMb - appMb - othersMb))}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
                     <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 inline-block" />
-                    Free / Others
+                    Free
                   </span>
                   <span className="font-bold text-slate-700 dark:text-slate-300">{fmtSize(othersMb)}</span>
                 </div>
