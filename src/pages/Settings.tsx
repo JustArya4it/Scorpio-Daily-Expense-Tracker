@@ -83,6 +83,33 @@ export const Settings: React.FC = () => {
 
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [storageInfo, setStorageInfo] = useState<{ totalMb: number; appMb: number; othersMb: number }>({
+    totalMb: 15360,
+    appMb: 0.1,
+    othersMb: 0
+  });
+  const [eraseConfirm, setEraseConfirm] = useState<'local' | 'cloud' | null>(null);
+
+  useEffect(() => {
+    const appBytes = new Blob([
+      JSON.stringify({
+        e: localStorage.getItem('scorpio_bug_reports_v1') || '',
+        c: localStorage.getItem('scorpio_custom_ocr_rules') || ''
+      })
+    ]).size;
+    const appMb = Math.max(0.05, appBytes / (1024 * 1024));
+    if (navigator.storage?.estimate) {
+      navigator.storage.estimate().then(est => {
+        const quotaMb = est.quota ? est.quota / (1024 * 1024) : 15360;
+        const usedMb = est.usage ? est.usage / (1024 * 1024) : appMb;
+        setStorageInfo({
+          totalMb: quotaMb,
+          appMb,
+          othersMb: Math.max(0, quotaMb - usedMb)
+        });
+      }).catch(() => {});
+    }
+  }, []);
 
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported';
@@ -752,18 +779,31 @@ export const Settings: React.FC = () => {
           Database &amp; Storage Usage
         </h3>
         {(() => {
-          const appBytes = new Blob([
-            JSON.stringify({
-              e: localStorage.getItem('scorpio_bug_reports_v1') || '',
-              c: localStorage.getItem('scorpio_custom_ocr_rules') || ''
-            })
-          ]).size;
-          const appMb = Math.max(0.1, appBytes / (1024 * 1024));
-          const totalMb = 50; // 50 MB local web/app quota reference
-          const othersMb = Math.max(0, totalMb - appMb);
-          const appPct = Math.min(100, Math.max(2, (appMb / totalMb) * 100));
+          const { totalMb, appMb, othersMb } = storageInfo;
+          const appPct = Math.min(100, Math.max(2, (appMb / Math.max(1, totalMb)) * 100));
+          const fmtSize = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(2)} MB`);
           return (
-            <div className="flex flex-col sm:flex-row items-center gap-5">
+            <div className="flex items-center justify-between gap-5">
+              <div className="space-y-2 flex-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold">Total</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{fmtSize(totalMb)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                    This App
+                  </span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{fmtSize(appMb)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 inline-block" />
+                    Free / Others
+                  </span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300">{fmtSize(othersMb)}</span>
+                </div>
+              </div>
               <svg viewBox="0 0 36 36" className="w-24 h-24 shrink-0 -rotate-90">
                 <circle cx="18" cy="18" r="15.915" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-slate-200 dark:text-slate-800" />
                 <circle
@@ -777,20 +817,6 @@ export const Settings: React.FC = () => {
                   className="text-emerald-500"
                 />
               </svg>
-              <div className="grid grid-cols-3 gap-2 w-full text-center">
-                <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Total</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">{totalMb} MB</p>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40">
-                  <p className="text-[10px] font-bold uppercase text-emerald-600">This App</p>
-                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">{appMb.toFixed(2)} MB</p>
-                </div>
-                <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Free / Others</p>
-                  <p className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">{othersMb.toFixed(1)} MB</p>
-                </div>
-              </div>
             </div>
           );
         })()}
@@ -806,22 +832,15 @@ export const Settings: React.FC = () => {
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={handleClearAllData}
+            type="button"
+            onClick={() => setEraseConfirm('local')}
             className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-sm"
           >
             Erase Local Data
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (
-                confirm(
-                  'CAUTION: This will permanently delete ALL app data backed up in Google Drive / Cloud! This cannot be undone. Continue?'
-                )
-              ) {
-                setMsg({ text: 'Cloud backup data erase requested. Sign in with Google Drive sync to finalize.', type: 'success' });
-              }
-            }}
+            onClick={() => setEraseConfirm('cloud')}
             className="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold transition shadow-sm flex items-center gap-2 border-2 border-rose-400/50"
           >
             <Trash2 className="w-5 h-5 shrink-0" />
@@ -829,6 +848,55 @@ export const Settings: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {eraseConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEraseConfirm(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-red-600">
+              {eraseConfirm === 'cloud' ? 'Erase Cloud Data?' : 'Erase Local Data?'}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {eraseConfirm === 'cloud'
+                ? 'CAUTION: This will permanently delete ALL app data backed up in Google Drive / Cloud. This cannot be undone.'
+                : 'WARNING: This will permanently erase all expenses, bills, loans, and deposits on this device.'}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEraseConfirm(null)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = eraseConfirm;
+                  setEraseConfirm(null);
+                  if (target === 'local') {
+                    await db.expenses.clear();
+                    await db.bills.clear();
+                    await db.loans.clear();
+                    await db.deposits.clear();
+                    setMsg({ text: 'All local data erased for this user.', type: 'success' });
+                  } else {
+                    setMsg({ text: 'Cloud backup data erase requested. Sign in with Google Drive sync to finalize.', type: 'success' });
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+              >
+                Yes, Erase
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

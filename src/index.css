@@ -19,6 +19,10 @@
     background-size: 1rem;
     padding-right: 2.25rem !important;
   }
+
+  .dark input[type="date"] {
+    color-scheme: dark;
+  }
 }
 
 .tabular-nums {
