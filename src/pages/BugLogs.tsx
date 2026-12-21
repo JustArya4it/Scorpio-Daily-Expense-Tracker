@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { EmailComposer } from 'capacitor-email-composer';
 import {
   Bug,
-  Share2,
+  Mail,
   UploadCloud,
   Trash2,
   Download,
@@ -49,50 +48,43 @@ export const BugLogs: React.FC = () => {
     });
   }, []);
 
-  const handleShare = async (entry: BugReportEntry) => {
+  const handleShare = async (entry: BugReportEntry): Promise<boolean> => {
     const text = buildBugShareText(entry);
+    const subject = `[Scorpio Daily Expense Tracker][Bug][${entry.area}] ${entry.occurredOn || entry.createdAt.slice(0, 10)}`;
     if (Capacitor.isNativePlatform()) {
       try {
-        let fileUri: string | undefined;
-        if (entry.screenshotDataUrl) {
-          const base64Data = entry.screenshotDataUrl.split(',')[1];
-          if (base64Data) {
-            const saved = await Filesystem.writeFile({
-              path: `bug-screenshot-${entry.id}.jpg`,
-              data: base64Data,
-              directory: Directory.Cache
-            });
-            fileUri = saved.uri;
-          }
-        }
-        await Share.share({
-          title: `Scorpio Bug Report (${entry.area})`,
-          text,
-          ...(fileUri ? { files: [fileUri] } : {})
+        const base64Data = entry.screenshotDataUrl?.split(',')[1];
+        await EmailComposer.open({
+          to: ['arya4it@gmail.com'],
+          subject,
+          body: text,
+          ...(base64Data
+            ? {
+                attachments: [
+                  {
+                    type: 'base64',
+                    path: base64Data,
+                    name: `bug-screenshot-${entry.id}.jpg`
+                  }
+                ]
+              }
+            : {})
         });
-        return;
+        return true;
       } catch {
-        // fallback below
+        return false;
       }
     }
     if (navigator.share) {
       try {
-        const shareData: ShareData = { title: `Scorpio Bug Report (${entry.area})`, text };
-        if (entry.screenshotDataUrl) {
-          const res = await fetch(entry.screenshotDataUrl);
-          const blob = await res.blob();
-          const file = new File([blob], `bug-screenshot-${entry.id}.jpg`, { type: blob.type || 'image/jpeg' });
-          if (navigator.canShare?.({ files: [file] })) {
-            shareData.files = [file];
-          }
-        }
-        await navigator.share(shareData);
-        return;
+        await navigator.share({ title: subject, text });
+        return true;
       } catch {
-        // fallback to clipboard
+        return false;
       }
     }
     await navigator.clipboard.writeText(text).catch(() => {});
+    return true;
   };
 
   const handleExport = () => {
@@ -229,19 +221,21 @@ export const BugLogs: React.FC = () => {
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        handleShare(r);
-                        markBugsShared([r.id]);
-                        refresh();
+                      onClick={async () => {
+                        const ok = await handleShare(r);
+                        if (ok) {
+                          markBugsShared([r.id]);
+                          refresh();
+                        }
                       }}
-                      title={r.sharedToGitHub ? 'Shared (share again)' : 'Share bug with screenshot'}
+                      title={r.sharedToGitHub ? 'Emailed (send again)' : 'Email bug with screenshot'}
                       className={`p-1.5 rounded-lg transition ${
                         r.sharedToGitHub
                           ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Share2 className="w-4 h-4" />
+                      <Mail className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
