@@ -23,6 +23,11 @@
   .dark input[type="date"] {
     color-scheme: dark;
   }
+
+  /* Lock background body scroll whenever any fixed overlay modal is open */
+  body:has(.fixed.inset-0) {
+    overflow: hidden !important;
+  }
 }
 
 .tabular-nums {
