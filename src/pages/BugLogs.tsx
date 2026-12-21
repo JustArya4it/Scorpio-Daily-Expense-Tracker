@@ -68,7 +68,7 @@ export const BugLogs: React.FC = () => {
         await Share.share({
           title: `Scorpio Bug Report (${entry.area})`,
           text,
-          ...(fileUri ? { url: fileUri } : {})
+          ...(fileUri ? { files: [fileUri] } : {})
         });
         return;
       } catch {
@@ -229,8 +229,12 @@ export const BugLogs: React.FC = () => {
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleShare(r)}
-                      title="Share bug"
+                      onClick={() => {
+                        handleShare(r);
+                        markBugsShared([r.id]);
+                        refresh();
+                      }}
+                      title={r.sharedToGitHub ? 'Shared (share again)' : 'Share bug with screenshot'}
                       className={`p-1.5 rounded-lg transition ${
                         r.sharedToGitHub
                           ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
@@ -238,18 +242,6 @@ export const BugLogs: React.FC = () => {
                       }`}
                     >
                       <Share2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openGitHubConfirm([r])}
-                      title={r.sharedToGitHub ? 'Already sent to GitHub (send again)' : 'Send to GitHub'}
-                      className={`p-1.5 rounded-lg transition ${
-                        r.sharedToGitHub
-                          ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <UploadCloud className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
