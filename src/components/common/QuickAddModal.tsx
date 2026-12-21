@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2 } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
@@ -17,6 +18,7 @@ type QuickGroup = 'expenses' | 'bills' | 'health';
 export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose }) => {
   const { db, scheduleAutoSync } = useDatabase();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const userKey = user?.email || 'guest';
 
   const [group, setGroup] = useState<QuickGroup>('expenses');
@@ -214,21 +216,38 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              onClick={() => {
+                sessionStorage.setItem(
+                  'scorpio_quick_add_draft',
+                  JSON.stringify({ group, amount, category, paidTo, date })
+                );
+                onClose();
+                navigate(`/${group}?quickAdd=1`);
+              }}
+              className="px-3 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 flex items-center gap-1.5"
             >
-              Cancel
+              <Maximize2 className="w-3.5 h-3.5" />
+              Expand
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
-            >
-              {saving ? 'Saving...' : 'Save Entry'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : 'Save Entry'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

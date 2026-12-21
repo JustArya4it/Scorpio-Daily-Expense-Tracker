@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { EmailComposer } from 'capacitor-email-composer';
 import {
   Bug,
-  Mail,
+  Send,
   UploadCloud,
   Trash2,
   Download,
@@ -36,6 +36,7 @@ export const BugLogs: React.FC = () => {
   const [pendingGitHubTarget, setPendingGitHubTarget] = useState<BugReportEntry[] | null>(null);
   const [dialogConsent, setDialogConsent] = useState(false);
   const [pendingDeleteEntry, setPendingDeleteEntry] = useState<BugReportEntry | null>(null);
+  const [activeTab, setActiveTab] = useState<'Open' | 'Resolved'>('Open');
 
   const refresh = () => setReports(getBugReports());
 
@@ -134,21 +135,9 @@ export const BugLogs: React.FC = () => {
           >
             + Report Bug
           </button>
-          {reports.length > 0 && (() => {
-            const unsharedReports = reports.filter(r => !r.sharedToGitHub);
-            return (
+          {reports.length > 0 && (
               <>
-                {unsharedReports.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => openGitHubConfirm(unsharedReports)}
-                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1"
-                  >
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    Send All to GitHub ({unsharedReports.length})
-                  </button>
-                )}
-              <button
+                <button
                 type="button"
                 onClick={handleExport}
                 className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1"
@@ -168,8 +157,7 @@ export const BugLogs: React.FC = () => {
                 Clear All
               </button>
               </>
-            );
-          })()}
+          )}
         </div>
       </div>
 
@@ -183,7 +171,34 @@ export const BugLogs: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {reports.map(r => {
+          <div className="flex items-center gap-2">
+            {(['Open', 'Resolved'] as const).map(tab => {
+              const count = reports.filter(r => (r.status || 'Open') === tab).length;
+              const isActive = activeTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition border ${
+                    isActive
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {tab} ({count})
+                </button>
+              );
+            })}
+          </div>
+          {reports.filter(r => (r.status || 'Open') === activeTab).length === 0 ? (
+            <div className="p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+              No {activeTab.toLowerCase()} bugs.
+            </div>
+          ) : (
+            reports
+              .filter(r => (r.status || 'Open') === activeTab)
+              .map(r => {
             const isExpanded = expandedId === r.id;
             return (
               <div
@@ -228,14 +243,14 @@ export const BugLogs: React.FC = () => {
                           refresh();
                         }
                       }}
-                      title={r.sharedToGitHub ? 'Emailed (send again)' : 'Email bug with screenshot'}
+                      title={r.sharedToGitHub ? 'Sent (send again)' : 'Send bug report'}
                       className={`p-1.5 rounded-lg transition ${
                         r.sharedToGitHub
                           ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Mail className="w-4 h-4" />
+                      <Send className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -286,7 +301,8 @@ export const BugLogs: React.FC = () => {
                 )}
               </div>
             );
-          })}
+          })
+          )}
         </div>
       )}
 
