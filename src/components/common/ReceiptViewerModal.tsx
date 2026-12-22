@@ -23,23 +23,23 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
   useEffect(() => {
     if (!receipt) return;
-    let active = true;
-    setRecognizing(true);
     setAiError(null);
     setItems(receipt.detectedItems || []);
-    recognizeProductTypesFromImage(receipt.dataUrl, receipt.ocrText)
-      .then(res => {
-        if (!active) return;
-        setSuggestedTypes(res.types);
-        if (res.error) setAiError(res.error);
-      })
-      .finally(() => {
-        if (active) setRecognizing(false);
-      });
-    return () => {
-      active = false;
-    };
+    setSuggestedTypes([]);
   }, [receipt?.id, receipt?.dataUrl, receipt?.ocrText]);
+
+  const handleRunGemini = async () => {
+    if (!receipt) return;
+    setRecognizing(true);
+    setAiError(null);
+    try {
+      const res = await recognizeProductTypesFromImage(receipt.dataUrl, receipt.ocrText);
+      setSuggestedTypes(res.types);
+      if (res.error) setAiError(res.error);
+    } finally {
+      setRecognizing(false);
+    }
+  };
 
   const updateItemsState = (next: ReceiptItemTag[]) => {
     setItems(next);
@@ -76,6 +76,21 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleRunGemini}
+              disabled={recognizing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {recognizing ? 'Identifying...' : 'Gemini'}
+            </button>
+            <button
+              onClick={() => updateItemsState([])}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30"
+              title="Clear detected items"
+            >
+              Reset
+            </button>
             <button
               onClick={() => setIsOcrOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-600/50 transition border border-emerald-500/30"
