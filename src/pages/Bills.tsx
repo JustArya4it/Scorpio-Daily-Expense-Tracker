@@ -56,23 +56,28 @@ export const Bills: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!window.location.hash.includes('quickAdd=1')) return;
-    const raw = sessionStorage.getItem('scorpio_quick_add_draft');
-    if (!raw) return;
-    try {
-      const draft = JSON.parse(raw);
-      if (draft.group === 'bills') {
-        sessionStorage.removeItem('scorpio_quick_add_draft');
-        if (draft.amount) setTotalDue(String(draft.amount));
-        if (draft.category) setBillType(draft.category as BillType);
-        if (draft.paidTo) setBillerName(draft.paidTo);
-        if (draft.date) setDueDate(draft.date);
-        setEditingBill(null);
-        setIsModalOpen(true);
+    const checkQuickAdd = () => {
+      if (!window.location.hash.includes('quickAdd=1')) return;
+      const raw = sessionStorage.getItem('scorpio_quick_add_draft');
+      if (!raw) return;
+      try {
+        const draft = JSON.parse(raw);
+        if (draft.group === 'bills') {
+          sessionStorage.removeItem('scorpio_quick_add_draft');
+          if (draft.amount) setTotalDue(String(draft.amount));
+          if (draft.category) setBillType(draft.category as BillType);
+          if (draft.paidTo) setBillerName(draft.paidTo);
+          if (draft.date) setDueDate(draft.date);
+          setEditingBill(null);
+          setIsModalOpen(true);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    };
+    checkQuickAdd();
+    window.addEventListener('hashchange', checkQuickAdd);
+    return () => window.removeEventListener('hashchange', checkQuickAdd);
   }, []);
   const [editingBill, setEditingBill] = useState<BillRecord | null>(null);
   const [billerName, setBillerName] = useState('');

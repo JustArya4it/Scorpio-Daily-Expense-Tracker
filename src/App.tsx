@@ -40,6 +40,28 @@ const ScrollManager: React.FC = () => {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    const observer = new MutationObserver(mutations => {
+      for (const m of mutations) {
+        m.addedNodes.forEach(node => {
+          if (node instanceof HTMLElement) {
+            const modals = node.matches('.fixed.inset-0')
+              ? [node]
+              : Array.from(node.querySelectorAll<HTMLElement>('.fixed.inset-0'));
+            modals.forEach(el => {
+              el.scrollTop = 0;
+              el.querySelectorAll<HTMLElement>('[class*="overflow-y-auto"]').forEach(c => {
+                c.scrollTop = 0;
+              });
+            });
+          }
+        });
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   return null;
 };
 

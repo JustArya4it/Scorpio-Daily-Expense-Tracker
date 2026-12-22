@@ -62,22 +62,27 @@ export const HealthTracker: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!window.location.hash.includes('quickAdd=1')) return;
-    const raw = sessionStorage.getItem('scorpio_quick_add_draft');
-    if (!raw) return;
-    try {
-      const draft = JSON.parse(raw);
-      if (draft.group === 'health') {
-        sessionStorage.removeItem('scorpio_quick_add_draft');
-        if (draft.amount) setAmount(String(draft.amount));
-        if (draft.category) setHealthSubCategory(draft.category as HealthSubCategory);
-        if (draft.paidTo) setPaidTo(draft.paidTo);
-        if (draft.date) setDate(draft.date);
-        setIsModalOpen(true);
+    const checkQuickAdd = () => {
+      if (!window.location.hash.includes('quickAdd=1')) return;
+      const raw = sessionStorage.getItem('scorpio_quick_add_draft');
+      if (!raw) return;
+      try {
+        const draft = JSON.parse(raw);
+        if (draft.group === 'health') {
+          sessionStorage.removeItem('scorpio_quick_add_draft');
+          if (draft.amount) setAmount(String(draft.amount));
+          if (draft.category) setHealthSubCategory(draft.category as HealthSubCategory);
+          if (draft.paidTo) setPaidTo(draft.paidTo);
+          if (draft.date) setDate(draft.date);
+          setIsModalOpen(true);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    };
+    checkQuickAdd();
+    window.addEventListener('hashchange', checkQuickAdd);
+    return () => window.removeEventListener('hashchange', checkQuickAdd);
   }, []);
   const [editingHealth, setEditingHealth] = useState<ExpenseRecord | null>(null);
   const [showSummary, setShowSummary] = useState(false);
