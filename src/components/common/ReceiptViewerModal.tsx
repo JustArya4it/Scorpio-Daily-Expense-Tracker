@@ -8,9 +8,10 @@ interface ReceiptViewerModalProps {
   receipt: ReceiptAttachment | null;
   onClose: () => void;
   onUpdateItems?: (items: ReceiptItemTag[]) => void;
+  onUpdateDataUrl?: (dataUrl: string) => void;
 }
 
-export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems }) => {
+export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
@@ -23,6 +24,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [resetting, setResetting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
+  const [rotating, setRotating] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [zoom, setZoom] = useState(1);
   const pinchStartDistRef = React.useRef<number | null>(null);
@@ -52,6 +54,41 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
       if (res.error) setAiError(res.error);
     } finally {
       setRecognizing(false);
+    }
+  };
+
+  const handleRotate90 = async () => {
+    if (!receipt || rotating) return;
+    setRotating(true);
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = receipt.dataUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalHeight || img.height;
+      canvas.height = img.naturalWidth || img.width;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((90 * Math.PI) / 180);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      const rotatedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      receipt.dataUrl = rotatedDataUrl;
+      setRotation(0);
+      try {
+        localStorage.removeItem(`scorpio_receipt_rotation_${receipt.id}`);
+      } catch {
+        // ignore storage errors
+      }
+      if (onUpdateDataUrl) onUpdateDataUrl(rotatedDataUrl);
+    } catch {
+      // ignore rotation errors
+    } finally {
+      setRotating(false);
     }
   };
 
@@ -162,20 +199,11 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             </button>
             <button
               type="button"
-              onClick={() => {
-                setRotation(r => {
-                  const next = (r + 90) % 360;
-                  try {
-                    localStorage.setItem(`scorpio_receipt_rotation_${receipt.id}`, String(next));
-                  } catch {
-                    // ignore storage errors
-                  }
-                  return next;
-                });
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700"
+              onClick={handleRotate90}
+              disabled={rotating}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700 disabled:opacity-50"
             >
-              Rotate 90°
+              {rotating ? 'Rotating...' : 'Rotate 90°'}
             </button>
             {getGeminiApiKey().trim() && (
               <button

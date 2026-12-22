@@ -1279,7 +1279,19 @@ export const Bills: React.FC = () => {
               const updatedReceipts = owner.receipts.map(r =>
                 r.id === viewingReceipt.id ? { ...r, detectedItems: items } : r
               );
-              await updateBill(owner.id, { receipts: updatedReceipts });
+              await updateBill(owner.id, { receipts: updatedReceipts, updatedAt: new Date().toISOString() });
+            }
+          }}
+          onUpdateDataUrl={async dataUrl => {
+            if (!viewingReceipt) return;
+            const owner = bills?.find(b =>
+              (b.receipts || []).some(r => r.id === viewingReceipt.id)
+            );
+            if (owner?.id) {
+              const updatedReceipts = owner.receipts.map(r =>
+                r.id === viewingReceipt.id ? { ...r, dataUrl } : r
+              );
+              await updateBill(owner.id, { receipts: updatedReceipts, updatedAt: new Date().toISOString() });
             }
           }}
         />
