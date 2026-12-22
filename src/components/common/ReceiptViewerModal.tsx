@@ -114,7 +114,9 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         {/* Image Display */}
         <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-center gap-3 bg-slate-950">
           <div
-            className="w-full min-h-[14rem] max-h-[55vh] flex items-center justify-center overflow-auto touch-pan-x touch-pan-y"
+            className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
+              zoom > 1 ? 'block' : 'flex items-center justify-center'
+            }`}
             onTouchStart={e => {
               if (e.touches.length === 2) {
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
