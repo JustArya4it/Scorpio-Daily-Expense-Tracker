@@ -138,7 +138,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 transform: `rotate(${rotation}deg)`,
                 width: zoom > 1 ? `${zoom * 100}%` : undefined,
               }}
-              className={`${zoom > 1 ? 'max-w-none h-auto' : 'max-h-[50vh] max-w-full object-contain'} rounded-lg transition-transform duration-150`}
+              className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[45vh] max-h-full object-contain' : 'max-h-[50vh] max-w-full object-contain'} rounded-lg transition-transform duration-150`}
             />
           </div>
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
@@ -188,6 +188,13 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                   const { performOCR } = await import('../../utils/ocr');
                   const res = await performOCR(receipt.dataUrl);
                   receipt.ocrText = res.rawText;
+                  const parsed = (res.rawText || '')
+                    .split(/\r?\n/)
+                    .map(l => l.trim())
+                    .filter(Boolean)
+                    .slice(0, 5)
+                    .map((line, i) => ({ id: `${Date.now()}_${i}`, label: line, quantity: '', amount: '' }));
+                  if (parsed.length > 0) updateItemsState(parsed);
                 } finally {
                   setResetting(false);
                 }
@@ -214,7 +221,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               {items.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs"
+                  className="flex flex-wrap items-center gap-1.5 w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs"
                 >
                   <input
                     type="text"
