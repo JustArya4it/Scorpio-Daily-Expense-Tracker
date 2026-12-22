@@ -240,7 +240,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
                   src={receipt.dataUrl}
                   alt={receipt.name}
                   className="object-cover w-full h-full cursor-pointer hover:scale-105 transition duration-300"
-                  onClick={() => setViewerReceipt(receipt)}
+                  onClick={() => setActiveOcrReceipt(receipt)}
                   title="Click to view full screen"
                 />
                 {receipt.ocrText && (
@@ -252,7 +252,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
                 {/* Full-screen hover overlay button */}
                 <button
                   type="button"
-                  onClick={() => setViewerReceipt(receipt)}
+                  onClick={() => setActiveOcrReceipt(receipt)}
                   className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition flex items-center justify-center gap-1.5 text-white"
                 >
                   <Maximize2 className="w-4 h-4 text-emerald-400 drop-shadow" />
@@ -264,7 +264,7 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setViewerReceipt(receipt)}
+                    onClick={() => setActiveOcrReceipt(receipt)}
                     className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                     title="View Original Full Screen"
                   >

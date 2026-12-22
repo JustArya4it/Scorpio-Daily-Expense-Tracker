@@ -127,6 +127,32 @@ export const OCRModal: React.FC<OCRModalProps> = ({
                   Re-scan OCR
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoading(true);
+                  setError(null);
+                  try {
+                    const { identifyNonReceiptItem } = await import('../../utils/itemRecognition');
+                    const blob = await fetch(imageSource).then(r => r.blob());
+                    const file = new File([blob], 'receipt.jpg', { type: blob.type || 'image/jpeg' });
+                    const desc = await identifyNonReceiptItem(file, ocrResult?.rawText || '');
+                    if (desc) {
+                      setOcrResult(prev => prev ? { ...prev, rawText: desc } : { rawText: desc, detectedAmounts: [], detectedDates: [] });
+                    } else {
+                      setError('Gemini could not identify this image. Check your Gemini API key in Settings.');
+                    }
+                  } catch {
+                    setError('Gemini identification failed.');
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                className="w-full py-1.5 px-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Identify with Gemini
+              </button>
             </div>
 
             <div className="space-y-3">
