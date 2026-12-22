@@ -102,13 +102,15 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* Image Display */}
         <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-center gap-3 bg-slate-950">
-          <img
-            src={receipt.dataUrl}
-            alt={receipt.name}
-            style={{ transform: `rotate(${rotation}deg)` }}
-            className="max-h-[55vh] max-w-full object-contain rounded-lg transition-transform duration-200"
-          />
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="w-full h-56 flex items-center justify-center overflow-hidden">
+            <img
+              src={receipt.dataUrl}
+              alt={receipt.name}
+              style={{ transform: `rotate(${rotation}deg)` }}
+              className="max-h-52 max-w-full object-contain rounded-lg transition-transform duration-200"
+            />
+          </div>
+          <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
             <button
               type="button"
               onClick={() => setRotation(r => (r + 90) % 360)}
