@@ -16,6 +16,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
+  const [newItemUnit, setNewItemUnit] = useState('');
   const [newItemAmount, setNewItemAmount] = useState('');
   const [suggestedTypes, setSuggestedTypes] = useState<string[]>([]);
   const [recognizing, setRecognizing] = useState(false);
@@ -318,14 +319,30 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               ))}
             </select>
           )}
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               type="text"
               value={newItemQty}
               onChange={e => setNewItemQty(e.target.value)}
               placeholder="Qty"
-              className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
             />
+            <select
+              value={newItemUnit}
+              onChange={e => setNewItemUnit(e.target.value)}
+              className="px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
+            >
+              <option value="">Unit</option>
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="L">L</option>
+              <option value="mL">mL</option>
+              <option value="pcs">pcs</option>
+              <option value="pkt">pkt</option>
+              <option value="box">box</option>
+              <option value="doz">doz</option>
+              <option value="m">m</option>
+            </select>
             <input
               type="text"
               value={newItemLabel}
