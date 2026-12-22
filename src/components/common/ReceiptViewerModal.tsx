@@ -145,7 +145,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 transform: `rotate(${rotation}deg)`,
                 width: zoom > 1 ? `${zoom * 100}%` : undefined,
               }}
-              className={`${zoom > 1 ? 'max-w-none' : 'max-h-[50vh] max-w-full'} object-contain rounded-lg transition-transform duration-150`}
+              className={`${zoom > 1 ? 'max-w-none h-auto' : 'max-h-[50vh] max-w-full object-contain'} rounded-lg transition-transform duration-150`}
             />
           </div>
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
