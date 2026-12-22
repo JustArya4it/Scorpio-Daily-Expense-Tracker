@@ -254,15 +254,18 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                     className="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[11px] text-slate-200"
                   >
                     <option value="">Unit</option>
-                    <option value="kg">kg</option>
-                    <option value="g">g</option>
-                    <option value="L">L</option>
-                    <option value="mL">mL</option>
-                    <option value="pcs">pcs</option>
-                    <option value="pkt">pkt</option>
-                    <option value="box">box</option>
-                    <option value="doz">doz</option>
-                    <option value="m">m</option>
+                    <option value="kg">kg (Kilogram)</option>
+                    <option value="g">g (Gram)</option>
+                    <option value="L">L (Liter)</option>
+                    <option value="mL">mL (Milliliter)</option>
+                    <option value="pcs">pcs (Pieces)</option>
+                    <option value="pkt">pkt (Packet)</option>
+                    <option value="box">box (Box)</option>
+                    <option value="doz">doz (Dozen)</option>
+                    <option value="m">m (Meter)</option>
+                    <option value="cm">cm (Centimeter)</option>
+                    <option value="in">in (Inch)</option>
+                    <option value="ft">ft (Foot)</option>
                   </select>
                   <input
                     type="text"
@@ -342,15 +345,18 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               className="px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
             >
               <option value="">Unit</option>
-              <option value="kg">kg</option>
-              <option value="g">g</option>
-              <option value="L">L</option>
-              <option value="mL">mL</option>
-              <option value="pcs">pcs</option>
-              <option value="pkt">pkt</option>
-              <option value="box">box</option>
-              <option value="doz">doz</option>
-              <option value="m">m</option>
+              <option value="kg">kg (Kilogram)</option>
+              <option value="g">g (Gram)</option>
+              <option value="L">L (Liter)</option>
+              <option value="mL">mL (Milliliter)</option>
+              <option value="pcs">pcs (Pieces)</option>
+              <option value="pkt">pkt (Packet)</option>
+              <option value="box">box (Box)</option>
+              <option value="doz">doz (Dozen)</option>
+              <option value="m">m (Meter)</option>
+              <option value="cm">cm (Centimeter)</option>
+              <option value="in">in (Inch)</option>
+              <option value="ft">ft (Foot)</option>
             </select>
             <input
               type="text"
