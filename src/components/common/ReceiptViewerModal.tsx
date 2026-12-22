@@ -21,6 +21,9 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [recognizing, setRecognizing] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const pinchStartDistRef = React.useRef<number | null>(null);
+  const pinchStartZoomRef = React.useRef<number>(1);
 
   useEffect(() => {
     if (!receipt) return;
@@ -102,12 +105,34 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* Image Display */}
         <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-center gap-3 bg-slate-950">
-          <div className="w-full h-56 flex items-center justify-center overflow-hidden">
+          <div
+            className="w-full min-h-[14rem] max-h-[55vh] flex items-center justify-center overflow-auto touch-pan-x touch-pan-y"
+            onTouchStart={e => {
+              if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                pinchStartDistRef.current = Math.hypot(dx, dy);
+                pinchStartZoomRef.current = zoom;
+              }
+            }}
+            onTouchMove={e => {
+              if (e.touches.length === 2 && pinchStartDistRef.current) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.hypot(dx, dy);
+                const nextZoom = Math.max(1, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
+                setZoom(nextZoom);
+              }
+            }}
+            onTouchEnd={() => {
+              pinchStartDistRef.current = null;
+            }}
+          >
             <img
               src={receipt.dataUrl}
               alt={receipt.name}
-              style={{ transform: `rotate(${rotation}deg)` }}
-              className="max-h-52 max-w-full object-contain rounded-lg transition-transform duration-200"
+              style={{ transform: `rotate(${rotation}deg) scale(${zoom})` }}
+              className="max-h-[50vh] max-w-full object-contain rounded-lg transition-transform duration-150"
             />
           </div>
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
