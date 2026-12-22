@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2 } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
@@ -23,6 +23,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [resetting, setResetting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
+  const [isMaximized, setIsMaximized] = useState(false);
   const [zoom, setZoom] = useState(1);
   const pinchStartDistRef = React.useRef<number | null>(null);
   const pinchStartZoomRef = React.useRef<number>(1);
@@ -78,8 +79,8 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-3xl bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center ${isMaximized ? 'p-0' : 'p-4'} bg-black/80 backdrop-blur-sm animate-fadeIn`}>
+      <div className={`relative w-full bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden flex flex-col ${isMaximized ? 'h-screen max-w-none max-h-none rounded-none' : 'max-w-3xl rounded-2xl max-h-[90vh]'}`}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-950/60">
           <div>
@@ -89,6 +90,14 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsMaximized(m => !m)}
+              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              title={isMaximized ? 'Restore' : 'Maximize'}
+            >
+              {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
             <button
               onClick={handleDownload}
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
