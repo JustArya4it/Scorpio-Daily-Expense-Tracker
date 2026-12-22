@@ -227,6 +227,26 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                     }}
                     className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-amber-300 placeholder:text-slate-500"
                   />
+                  <select
+                    value={(item as { unit?: string }).unit || ''}
+                    onChange={e => {
+                      const next = [...items];
+                      next[idx] = { ...item, unit: e.target.value } as ReceiptItemTag;
+                      updateItemsState(next);
+                    }}
+                    className="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[11px] text-slate-200"
+                  >
+                    <option value="">Unit</option>
+                    <option value="kg">kg</option>
+                    <option value="g">g</option>
+                    <option value="L">L</option>
+                    <option value="mL">mL</option>
+                    <option value="pcs">pcs</option>
+                    <option value="pkt">pkt</option>
+                    <option value="box">box</option>
+                    <option value="doz">doz</option>
+                    <option value="m">m</option>
+                  </select>
                   <input
                     type="text"
                     value={item.label}
