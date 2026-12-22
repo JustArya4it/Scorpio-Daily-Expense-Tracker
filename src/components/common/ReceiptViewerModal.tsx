@@ -203,7 +203,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Detected Items & Quantity Tagging */}
-        <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2">
+        <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2 max-h-40 overflow-y-auto">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-400" /> Identified Items &amp; Quantities
