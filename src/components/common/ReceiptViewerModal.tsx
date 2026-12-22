@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2 } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2 } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
@@ -19,6 +19,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [newItemAmount, setNewItemAmount] = useState('');
   const [suggestedTypes, setSuggestedTypes] = useState<string[]>([]);
   const [recognizing, setRecognizing] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -30,6 +31,13 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
     setAiError(null);
     setItems(receipt.detectedItems || []);
     setSuggestedTypes([]);
+    setZoom(1);
+    try {
+      const saved = localStorage.getItem(`scorpio_receipt_rotation_${receipt.id}`);
+      setRotation(saved ? Number(saved) || 0 : 0);
+    } catch {
+      setRotation(0);
+    }
   }, [receipt?.id, receipt?.dataUrl, receipt?.ocrText]);
 
   const handleRunGemini = async () => {
@@ -131,14 +139,27 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             <img
               src={receipt.dataUrl}
               alt={receipt.name}
-              style={{ transform: `rotate(${rotation}deg) scale(${zoom})` }}
-              className="max-h-[50vh] max-w-full object-contain rounded-lg transition-transform duration-150"
+              style={{
+                transform: `rotate(${rotation}deg)`,
+                width: zoom > 1 ? `${zoom * 100}%` : undefined,
+              }}
+              className={`${zoom > 1 ? 'max-w-none' : 'max-h-[50vh] max-w-full'} object-contain rounded-lg transition-transform duration-150`}
             />
           </div>
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
             <button
               type="button"
-              onClick={() => setRotation(r => (r + 90) % 360)}
+              onClick={() => {
+                setRotation(r => {
+                  const next = (r + 90) % 360;
+                  try {
+                    localStorage.setItem(`scorpio_receipt_rotation_${receipt.id}`, String(next));
+                  } catch {
+                    // ignore storage errors
+                  }
+                  return next;
+                });
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700"
             >
               Rotate 90°
@@ -159,20 +180,21 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               onClick={async () => {
                 updateItemsState([]);
                 setSuggestedTypes([]);
-                setRecognizing(true);
+                setResetting(true);
                 try {
                   const { performOCR } = await import('../../utils/ocr');
                   const res = await performOCR(receipt.dataUrl);
                   receipt.ocrText = res.rawText;
                 } finally {
-                  setRecognizing(false);
+                  setResetting(false);
                 }
               }}
-              disabled={recognizing}
+              disabled={resetting}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30 disabled:opacity-50"
               title="Clear detected items and re-scan OCR"
             >
-              Reset
+              {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {resetting ? 'Resetting...' : 'Reset'}
             </button>
           </div>
         </div>
