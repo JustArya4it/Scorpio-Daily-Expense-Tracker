@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2 } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
@@ -27,6 +27,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
   const [paidTo, setPaidTo] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [saving, setSaving] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
