@@ -131,9 +131,21 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             )}
             <button
               type="button"
-              onClick={() => updateItemsState([])}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30"
-              title="Clear detected items"
+              onClick={async () => {
+                updateItemsState([]);
+                setSuggestedTypes([]);
+                setRecognizing(true);
+                try {
+                  const { performOCR } = await import('../../utils/ocr');
+                  const res = await performOCR(receipt.dataUrl);
+                  receipt.ocrText = res.rawText;
+                } finally {
+                  setRecognizing(false);
+                }
+              }}
+              disabled={recognizing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30 disabled:opacity-50"
+              title="Clear detected items and re-scan OCR"
             >
               Reset
             </button>
