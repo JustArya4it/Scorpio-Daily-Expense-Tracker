@@ -334,6 +334,13 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           <div className="flex flex-wrap items-center gap-1.5">
             <input
               type="text"
+              value={newItemLabel}
+              onChange={e => setNewItemLabel(e.target.value)}
+              placeholder="Item type (e.g. Tomato)"
+              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+            />
+            <input
+              type="text"
               value={newItemQty}
               onChange={e => setNewItemQty(e.target.value)}
               placeholder="Qty"
