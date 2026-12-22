@@ -67,18 +67,6 @@ export const Navbar: React.FC = () => {
 
           <SyncStatusBadge compact />
 
-          {appLockConfig.enabled && (
-            <button
-              type="button"
-              onClick={lockApp}
-              className="p-2 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800"
-              title="Lock App Now"
-              aria-label="Lock App Now"
-            >
-              <Lock className="w-4 h-4" />
-            </button>
-          )}
-
           {user.isGuest ? (
             <button
               onClick={() => loginWithGoogle()}
@@ -113,6 +101,19 @@ export const Navbar: React.FC = () => {
                     <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{user.name}</p>
                     <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
                   </div>
+                  {appLockConfig.enabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        lockApp();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Lock App Now
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

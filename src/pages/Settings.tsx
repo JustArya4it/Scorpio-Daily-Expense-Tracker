@@ -91,6 +91,8 @@ export const Settings: React.FC = () => {
   const [eraseConfirm, setEraseConfirm] = useState<'local' | 'cloud' | null>(null);
   const [trainKeyword, setTrainKeyword] = useState('');
   const [trainField, setTrainField] = useState<'amount' | 'paidTo' | 'notes'>('paidTo');
+  const [trainLines, setTrainLines] = useState<string[]>([]);
+  const [trainingOcr, setTrainingOcr] = useState(false);
   const [trainRules, setTrainRules] = useState<Array<{ keyword: string; field: string }>>(() => {
     try {
       return JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
@@ -788,8 +790,51 @@ export const Settings: React.FC = () => {
           Train Receipt OCR
         </h3>
         <p className="text-xs text-slate-500">
-          Define custom keyword-to-field mappings so receipt OCR recognizes formats beyond ICICI Bank.
+          Select a receipt image to extract text lines, tap any line to pre-fill, and map it to a field.
         </p>
+        <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <span>{trainingOcr ? 'Scanning receipt...' : 'Select Receipt Image'}</span>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={async e => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setTrainingOcr(true);
+              try {
+                const { createWorker } = await import('tesseract.js');
+                const worker = await createWorker('eng');
+                const { data } = await worker.recognize(file);
+                await worker.terminate();
+                const lines = (data.text || '')
+                  .split(/\r?\n/)
+                  .map(l => l.trim())
+                  .filter(l => l.length >= 2)
+                  .slice(0, 20);
+                setTrainLines(lines);
+              } catch {
+                setMsg({ text: 'Failed to scan receipt image.', type: 'error' });
+              } finally {
+                setTrainingOcr(false);
+              }
+            }}
+          />
+        </label>
+        {trainLines.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {trainLines.map((line, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setTrainKeyword(line)}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-left"
+              >
+                {line}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
