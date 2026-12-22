@@ -89,13 +89,6 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setIsOcrOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-600/50 transition border border-emerald-500/30"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              OCR
-            </button>
-            <button
               onClick={handleDownload}
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
               title="Download image"
@@ -149,6 +142,14 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             />
           </div>
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
+            <button
+              type="button"
+              onClick={() => setIsOcrOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-600/50 transition border border-emerald-500/30"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              OCR
+            </button>
             <button
               type="button"
               onClick={() => {
