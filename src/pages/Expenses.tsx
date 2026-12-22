@@ -100,7 +100,11 @@ export const Expenses: React.FC = () => {
     };
     checkQuickAdd();
     window.addEventListener('hashchange', checkQuickAdd);
-    return () => window.removeEventListener('hashchange', checkQuickAdd);
+    window.addEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    return () => {
+      window.removeEventListener('hashchange', checkQuickAdd);
+      window.removeEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    };
   }, []);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
   const [amount, setAmount] = useState('');

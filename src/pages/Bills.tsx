@@ -77,7 +77,11 @@ export const Bills: React.FC = () => {
     };
     checkQuickAdd();
     window.addEventListener('hashchange', checkQuickAdd);
-    return () => window.removeEventListener('hashchange', checkQuickAdd);
+    window.addEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    return () => {
+      window.removeEventListener('hashchange', checkQuickAdd);
+      window.removeEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    };
   }, []);
   const [editingBill, setEditingBill] = useState<BillRecord | null>(null);
   const [billerName, setBillerName] = useState('');

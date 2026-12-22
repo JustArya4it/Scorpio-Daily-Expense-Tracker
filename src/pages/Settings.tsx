@@ -92,8 +92,11 @@ export const Settings: React.FC = () => {
   const [trainKeyword, setTrainKeyword] = useState('');
   const [trainField, setTrainField] = useState<'amount' | 'paidTo' | 'notes'>('paidTo');
   const [trainLines, setTrainLines] = useState<string[]>([]);
+  const [trainImageUrl, setTrainImageUrl] = useState<string | null>(null);
+  const [trainBox, setTrainBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [trainingOcr, setTrainingOcr] = useState(false);
-  const [trainRules, setTrainRules] = useState<Array<{ keyword: string; field: string }>>(() => {
+  const [trainRules, setTrainRules] = useState<Array<{ keyword: string; field: string; box?: { x: number; y: number; w: number; h: number } }>>(() => {
     try {
       return JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
     } catch {
@@ -790,7 +793,7 @@ export const Settings: React.FC = () => {
           Train Receipt OCR
         </h3>
         <p className="text-xs text-slate-500">
-          Select a receipt image to extract text lines, tap any line to pre-fill, and map it to a field.
+          1. Select a receipt image and drag to draw a bounding box. 2. Enter what text is written there. 3. Choose the field type and save.
         </p>
         <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
           <span>{trainingOcr ? 'Scanning receipt...' : 'Select Receipt Image'}</span>
@@ -801,6 +804,14 @@ export const Settings: React.FC = () => {
             onChange={async e => {
               const file = e.target.files?.[0];
               if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  setTrainImageUrl(reader.result);
+                  setTrainBox(null);
+                }
+              };
+              reader.readAsDataURL(file);
               setTrainingOcr(true);
               try {
                 const { createWorker } = await import('tesseract.js');
@@ -821,6 +832,49 @@ export const Settings: React.FC = () => {
             }}
           />
         </label>
+        {trainImageUrl && (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+              Drag on the receipt to draw a bounding box{trainBox ? ` (${Math.round(trainBox.w)}% × ${Math.round(trainBox.h)}%)` : ''}:
+            </p>
+            <div
+              className="relative inline-block max-w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 touch-none select-none cursor-crosshair"
+              onPointerDown={e => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                setDragStart({ x, y });
+                setTrainBox({ x, y, w: 0, h: 0 });
+              }}
+              onPointerMove={e => {
+                if (!dragStart) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                setTrainBox({
+                  x: Math.min(dragStart.x, cx),
+                  y: Math.min(dragStart.y, cy),
+                  w: Math.abs(cx - dragStart.x),
+                  h: Math.abs(cy - dragStart.y),
+                });
+              }}
+              onPointerUp={() => setDragStart(null)}
+            >
+              <img src={trainImageUrl} alt="Receipt for training" className="max-h-64 w-auto block pointer-events-none" />
+              {trainBox && trainBox.w > 1 && trainBox.h > 1 && (
+                <div
+                  className="absolute border-2 border-emerald-400 bg-emerald-400/20 pointer-events-none"
+                  style={{
+                    left: `${trainBox.x}%`,
+                    top: `${trainBox.y}%`,
+                    width: `${trainBox.w}%`,
+                    height: `${trainBox.h}%`,
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        )}
         {trainLines.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {trainLines.map((line, i) => (
@@ -856,10 +910,11 @@ export const Settings: React.FC = () => {
             type="button"
             onClick={() => {
               if (!trainKeyword.trim()) return;
-              const next = [...trainRules, { keyword: trainKeyword.trim(), field: trainField }];
+              const next = [...trainRules, { keyword: trainKeyword.trim(), field: trainField, ...(trainBox ? { box: trainBox } : {}) }];
               setTrainRules(next);
               localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(next));
               setTrainKeyword('');
+              setTrainBox(null);
               setMsg({ text: 'Custom OCR rule saved.', type: 'success' });
             }}
             className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"

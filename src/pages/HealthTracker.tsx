@@ -82,7 +82,11 @@ export const HealthTracker: React.FC = () => {
     };
     checkQuickAdd();
     window.addEventListener('hashchange', checkQuickAdd);
-    return () => window.removeEventListener('hashchange', checkQuickAdd);
+    window.addEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    return () => {
+      window.removeEventListener('hashchange', checkQuickAdd);
+      window.removeEventListener('scorpio:quickadd-expand', checkQuickAdd);
+    };
   }, []);
   const [editingHealth, setEditingHealth] = useState<ExpenseRecord | null>(null);
   const [showSummary, setShowSummary] = useState(false);

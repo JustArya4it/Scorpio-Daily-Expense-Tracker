@@ -21,7 +21,7 @@ export async function performOCR(imageSource: File | string, onProgress?: (progr
 
   try {
     const ret = await worker.recognize(imageSource);
-    const rawText = normalizeOcrCurrencyText(ret.data.text || '');
+    const rawText = cleanOcrLines(normalizeOcrCurrencyText(ret.data.text || ''));
     await worker.terminate();
 
     const detectedAmounts = extractAmountsFromText(rawText);
@@ -45,6 +45,23 @@ export async function performOCR(imageSource: File | string, onProgress?: (progr
 export function normalizeOcrCurrencyText(text: string): string {
   if (!text) return '';
   return text.replace(/(^|[\s(:=\-])(?:[zZ¥£€])\s*(?=[0-9])/g, '$1₹ ');
+}
+
+/**
+ * Filters out gibberish/noise lines from OCR output while preserving meaningful lines and line breaks.
+ */
+export function cleanOcrLines(text: string): string {
+  if (!text) return '';
+  return text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => {
+      if (!line) return false;
+      const alnum = (line.match(/[a-zA-Z0-9]/g) || []).length;
+      // Drop lines that are too short or mostly punctuation/noise
+      return alnum >= 2 && alnum / line.length >= 0.35;
+    })
+    .join('\n');
 }
 
 /**

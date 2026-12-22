@@ -49,10 +49,14 @@ const ScrollManager: React.FC = () => {
               ? [node]
               : Array.from(node.querySelectorAll<HTMLElement>('.fixed.inset-0'));
             modals.forEach(el => {
-              el.scrollTop = 0;
-              el.querySelectorAll<HTMLElement>('[class*="overflow-y-auto"]').forEach(c => {
-                c.scrollTop = 0;
-              });
+              const resetScroll = () => {
+                el.scrollTop = 0;
+                el.querySelectorAll<HTMLElement>('[class*="overflow-y-auto"], [class*="overflow-auto"]').forEach(c => {
+                  c.scrollTop = 0;
+                });
+              };
+              resetScroll();
+              requestAnimationFrame(resetScroll);
             });
           }
         });

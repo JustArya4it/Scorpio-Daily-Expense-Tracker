@@ -224,8 +224,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
                   'scorpio_quick_add_draft',
                   JSON.stringify({ group, amount, category, paidTo, date })
                 );
-                onClose();
                 navigate(`/${group}?quickAdd=1`);
+                window.dispatchEvent(new CustomEvent('scorpio:quickadd-expand', { detail: { group } }));
+                requestAnimationFrame(() => onClose());
               }}
               className="px-3 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 flex items-center gap-1.5"
             >

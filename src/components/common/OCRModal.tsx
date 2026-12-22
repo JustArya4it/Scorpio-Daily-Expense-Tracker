@@ -104,20 +104,19 @@ export const OCRModal: React.FC<OCRModalProps> = ({
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {/* Image & OCR Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-            <div
-              onClick={() => setIsFullViewerOpen(true)}
-              className="relative group rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 flex items-center justify-center cursor-pointer shadow-sm hover:border-emerald-500/60 transition"
-              title="Click to view original quality image in full screen"
-            >
-              <img src={imageSource} alt="Receipt preview" className="object-contain max-h-56 w-full" />
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-white">
-                <Maximize2 className="w-4 h-4 text-emerald-400 drop-shadow" />
-                <span className="text-xs font-semibold drop-shadow">View Full Screen</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div className="space-y-2">
+              <div className="relative rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 flex items-center justify-center shadow-sm">
+                <img src={imageSource} alt="Receipt preview" className="object-contain max-h-56 w-full" />
               </div>
-              <div className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 text-white opacity-80 group-hover:opacity-100 transition">
-                <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsFullViewerOpen(true)}
+                className="w-full py-1.5 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-emerald-500" />
+                Full Screen
+              </button>
             </div>
 
             <div className="space-y-3">
@@ -146,7 +145,7 @@ export const OCRModal: React.FC<OCRModalProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Detected Suggestions:
                   </p>
