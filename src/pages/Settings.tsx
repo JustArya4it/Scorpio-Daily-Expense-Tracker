@@ -55,6 +55,7 @@ export const Settings: React.FC = () => {
 
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [geminiKey, setGeminiKey] = useState(() => getGeminiApiKey());
   const [geminiSaved, setGeminiSaved] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
@@ -595,53 +596,6 @@ export const Settings: React.FC = () => {
         )}
       </div>
 
-      {/* Account Section */}
-      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-500" /> Account & Multi-User Partition
-        </h3>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-3">
-            <UserAvatar
-              src={user.picture}
-              name={user.name}
-              sizeClass="w-12 h-12"
-              textSizeClass="text-lg"
-              borderClass="border border-slate-300 dark:border-slate-700"
-            />
-            <div>
-              <p className="font-bold text-slate-900 dark:text-white text-base">{user.name}</p>
-              <p className="text-xs text-slate-500">{user.email}</p>
-              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
-                Database: ScorpioFinanceDB_{user.email.replace(/[^a-z0-9_]/gi, '_')}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            {user.isGuest ? (
-              <button
-                onClick={() => loginWithGoogle()}
-                disabled={isLoading}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20"
-              >
-                <LogIn className="w-4 h-4" />
-                Sign in with Gmail
-              </button>
-            ) : (
-              <button
-                onClick={() => logout()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign Out
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Google Drive Two-Way Sync */}
       <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
@@ -739,6 +693,65 @@ export const Settings: React.FC = () => {
             className="hidden"
             onChange={handleImportFile}
           />
+        </div>
+      </div>
+
+      {/* More / Advanced Toggle */}
+      <button
+        type="button"
+        onClick={() => setShowAdvanced(v => !v)}
+        className="w-full py-3 px-5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between transition"
+      >
+        <span>{showAdvanced ? 'Hide Advanced Settings' : 'More / Advanced (Account, API, Storage, Reset)'}</span>
+        <span className="text-xs text-slate-400">{showAdvanced ? '▲' : '▼'}</span>
+      </button>
+
+      {showAdvanced && (
+        <div className="space-y-6 animate-fadeIn">
+      {/* Account Section */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-500" /> Account & Multi-User Partition
+        </h3>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50">
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              src={user.picture}
+              name={user.name}
+              sizeClass="w-12 h-12"
+              textSizeClass="text-lg"
+              borderClass="border border-slate-300 dark:border-slate-700"
+            />
+            <div>
+              <p className="font-bold text-slate-900 dark:text-white text-base">{user.name}</p>
+              <p className="text-xs text-slate-500">{user.email}</p>
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
+                Database: ScorpioFinanceDB_{user.email.replace(/[^a-z0-9_]/gi, '_')}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            {user.isGuest ? (
+              <button
+                onClick={() => loginWithGoogle()}
+                disabled={isLoading}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/20"
+              >
+                <LogIn className="w-4 h-4" />
+                Sign in with Gmail
+              </button>
+            ) : (
+              <button
+                onClick={() => logout()}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1035,6 +1048,8 @@ export const Settings: React.FC = () => {
           </button>
         </div>
       </div>
+        </div>
+      )}
 
       {eraseConfirm && (
         <div
