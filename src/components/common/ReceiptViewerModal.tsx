@@ -118,15 +118,17 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             >
               Rotate 90°
             </button>
-            <button
-              type="button"
-              onClick={handleRunGemini}
-              disabled={recognizing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {recognizing ? 'Identifying...' : 'Gemini'}
-            </button>
+            {getGeminiApiKey().trim() && (
+              <button
+                type="button"
+                onClick={handleRunGemini}
+                disabled={recognizing}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {recognizing ? 'Identifying...' : 'Gemini'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => updateItemsState([])}
