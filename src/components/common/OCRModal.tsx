@@ -145,10 +145,19 @@ export const OCRModal: React.FC<OCRModalProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Detected Suggestions:
-                  </p>
+                <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Detected Suggestions:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={runOcr}
+                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      Re-scan OCR
+                    </button>
+                  </div>
 
                   {/* Detected Amounts */}
                   {ocrResult && ocrResult.detectedAmounts.length > 0 && (

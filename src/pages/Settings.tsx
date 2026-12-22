@@ -833,60 +833,66 @@ export const Settings: React.FC = () => {
           />
         </label>
         {trainImageUrl && (
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-              Drag on the receipt to draw a bounding box{trainBox ? ` (${Math.round(trainBox.w)}% × ${Math.round(trainBox.h)}%)` : ''}:
-            </p>
-            <div
-              className="relative inline-block max-w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 touch-none select-none cursor-crosshair"
-              onPointerDown={e => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                setDragStart({ x, y });
-                setTrainBox({ x, y, w: 0, h: 0 });
-              }}
-              onPointerMove={e => {
-                if (!dragStart) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                setTrainBox({
-                  x: Math.min(dragStart.x, cx),
-                  y: Math.min(dragStart.y, cy),
-                  w: Math.abs(cx - dragStart.x),
-                  h: Math.abs(cy - dragStart.y),
-                });
-              }}
-              onPointerUp={() => setDragStart(null)}
-            >
-              <img src={trainImageUrl} alt="Receipt for training" className="max-h-64 w-auto block pointer-events-none" />
-              {trainBox && trainBox.w > 1 && trainBox.h > 1 && (
-                <div
-                  className="absolute border-2 border-emerald-400 bg-emerald-400/20 pointer-events-none"
-                  style={{
-                    left: `${trainBox.x}%`,
-                    top: `${trainBox.y}%`,
-                    width: `${trainBox.w}%`,
-                    height: `${trainBox.h}%`,
-                  }}
-                />
-              )}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                Drag on the receipt to draw a bounding box{trainBox ? ` (${Math.round(trainBox.w)}% × ${Math.round(trainBox.h)}%)` : ''}:
+              </p>
             </div>
-          </div>
-        )}
-        {trainLines.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {trainLines.map((line, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setTrainKeyword(line)}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-[11px] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-left"
+            <div className="w-full overflow-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+              <div
+                className="relative w-full touch-none select-none cursor-crosshair"
+                onPointerDown={e => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                  const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                  setDragStart({ x, y });
+                  setTrainBox({ x, y, w: 0, h: 0 });
+                }}
+                onPointerMove={e => {
+                  if (!dragStart) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                  const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                  setTrainBox({
+                    x: Math.min(dragStart.x, cx),
+                    y: Math.min(dragStart.y, cy),
+                    w: Math.abs(cx - dragStart.x),
+                    h: Math.abs(cy - dragStart.y),
+                  });
+                }}
+                onPointerUp={() => setDragStart(null)}
               >
-                {line}
-              </button>
-            ))}
+                <img src={trainImageUrl} alt="Receipt for training" className="w-full h-auto block pointer-events-none" />
+                {trainRules.map((r, idx) => r.box && (
+                  <div
+                    key={idx}
+                    className="absolute border-2 border-indigo-400 bg-indigo-400/15 pointer-events-none"
+                    style={{
+                      left: `${r.box.x}%`,
+                      top: `${r.box.y}%`,
+                      width: `${r.box.w}%`,
+                      height: `${r.box.h}%`,
+                    }}
+                  >
+                    <span className="absolute -top-4 left-0 px-1 rounded bg-indigo-600 text-white text-[9px] font-bold whitespace-nowrap">
+                      {r.field}
+                    </span>
+                  </div>
+                ))}
+                {trainBox && trainBox.w > 1 && trainBox.h > 1 && (
+                  <div
+                    className="absolute border-2 border-emerald-400 bg-emerald-400/20 pointer-events-none"
+                    style={{
+                      left: `${trainBox.x}%`,
+                      top: `${trainBox.y}%`,
+                      width: `${trainBox.w}%`,
+                      height: `${trainBox.h}%`,
+                    }}
+                  />
+                )}
+              </div>
+            </div>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
