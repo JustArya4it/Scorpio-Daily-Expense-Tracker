@@ -20,6 +20,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
   const [suggestedTypes, setSuggestedTypes] = useState<string[]>([]);
   const [recognizing, setRecognizing] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [rotation, setRotation] = useState(0);
 
   useEffect(() => {
     if (!receipt) return;
@@ -77,21 +78,6 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={handleRunGemini}
-              disabled={recognizing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {recognizing ? 'Identifying...' : 'Gemini'}
-            </button>
-            <button
-              onClick={() => updateItemsState([])}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30"
-              title="Clear detected items"
-            >
-              Reset
-            </button>
-            <button
               onClick={() => setIsOcrOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-600/50 transition border border-emerald-500/30"
             >
@@ -115,12 +101,39 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-slate-950">
+        <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-center gap-3 bg-slate-950">
           <img
             src={receipt.dataUrl}
             alt={receipt.name}
-            className="max-h-[60vh] max-w-full object-contain rounded-lg"
+            style={{ transform: `rotate(${rotation}deg)` }}
+            className="max-h-[55vh] max-w-full object-contain rounded-lg transition-transform duration-200"
           />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRotation(r => (r + 90) % 360)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700"
+            >
+              Rotate 90°
+            </button>
+            <button
+              type="button"
+              onClick={handleRunGemini}
+              disabled={recognizing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {recognizing ? 'Identifying...' : 'Gemini'}
+            </button>
+            <button
+              type="button"
+              onClick={() => updateItemsState([])}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30"
+              title="Clear detected items"
+            >
+              Reset
+            </button>
+          </div>
         </div>
 
         {/* Detected Items & Quantity Tagging */}
