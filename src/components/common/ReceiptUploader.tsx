@@ -55,19 +55,6 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
       if (details && onAutoFillDetails) {
         onAutoFillDetails(details);
       }
-    } else {
-      const description = await identifyNonReceiptItem(file, extractedText);
-      recordOcrDiagnostic({
-        fileName: file.name,
-        isPaymentReceipt: false,
-        rawText: extractedText,
-        detectedAmounts: ocr.detectedAmounts,
-        detectedDates: ocr.detectedDates,
-        identifiedItem: description
-      });
-      if (description && onAutoFillItemDescription) {
-        onAutoFillItemDescription(description);
-      }
     }
     return extractedText;
   };

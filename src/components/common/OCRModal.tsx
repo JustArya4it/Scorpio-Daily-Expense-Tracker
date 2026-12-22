@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Copy, Check, Sparkles, Calendar, IndianRupee, Loader2, Maximize2 } from 'lucide-react';
+import { X, Copy, Check, Sparkles, Calendar, IndianRupee, Loader2, Maximize2, RefreshCw } from 'lucide-react';
 import {
   performOCR,
   extractAmountsFromText,
@@ -109,14 +109,24 @@ export const OCRModal: React.FC<OCRModalProps> = ({
               <div className="relative rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-56 flex items-center justify-center shadow-sm">
                 <img src={imageSource} alt="Receipt preview" className="object-contain max-h-56 w-full" />
               </div>
-              <button
-                type="button"
-                onClick={() => setIsFullViewerOpen(true)}
-                className="w-full py-1.5 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-              >
-                <Maximize2 className="w-3.5 h-3.5 text-emerald-500" />
-                Full Screen
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFullViewerOpen(true)}
+                  className="flex-1 py-1.5 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-emerald-500" />
+                  Full Screen
+                </button>
+                <button
+                  type="button"
+                  onClick={runOcr}
+                  className="flex-1 py-1.5 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Re-scan OCR
+                </button>
+              </div>
             </div>
 
             <div className="space-y-3">
