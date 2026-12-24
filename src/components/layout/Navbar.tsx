@@ -32,9 +32,11 @@ export const Navbar: React.FC = () => {
         
         {/* Brand */}
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white text-xl shadow-md shadow-emerald-600/20">
-            🦂
-          </div>
+          <img
+            src="./icon-192.png"
+            alt="Scorpio"
+            className="w-10 h-10 rounded-xl object-cover shadow-md shadow-emerald-600/20"
+          />
           <div>
             <h1 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
               Scorpio <span className="text-emerald-500 font-medium">Finance</span>
