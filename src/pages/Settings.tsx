@@ -57,6 +57,62 @@ export const Settings: React.FC = () => {
   const expenses = useLiveQuery(() => db.expenses.toArray(), [db]);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [isCustomizingLayout, setIsCustomizingLayout] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
+    general: false,
+    sync: false,
+    security: false,
+    advanced: true,
+    danger: true
+  });
+  const [dragCard, setDragCard] = useState<{ fromGroup: string; fromIndex: number } | null>(null);
+  const DEFAULT_LAYOUT: Record<string, string[]> = {
+    general: ['theme', 'category', 'budget', 'upi'],
+    sync: ['drive', 'syncNotifications', 'jsonBackup'],
+    security: ['appSecurity'],
+    advanced: ['account', 'gemini', 'trainOcr', 'storage', 'about'],
+    danger: ['dangerZone']
+  };
+  const CARD_LABELS: Record<string, string> = {
+    theme: 'Theme & Typography (Plus Jakarta Sans)',
+    category: 'Category & Default Selection',
+    gemini: 'AI Product Recognition (Gemini Vision)',
+    budget: 'Budget Status',
+    appSecurity: 'App Security (PIN & Fingerprint)',
+    upi: 'Default UPI Payment App',
+    drive: 'Personal Google Drive Backup',
+    syncNotifications: 'Sync Notifications',
+    jsonBackup: 'Offline JSON Export & Import',
+    account: 'Account & Multi-User Partition',
+    about: 'About Product',
+    trainOcr: 'Train Receipt OCR',
+    storage: 'Database & Storage Usage',
+    dangerZone: 'Reset Local & Cloud Database'
+  };
+  const GROUP_META: Array<{ id: string; title: string; danger?: boolean }> = [
+    { id: 'general', title: 'General & Preferences' },
+    { id: 'sync', title: 'Sync & Backup' },
+    { id: 'security', title: 'Security' },
+    { id: 'advanced', title: 'More / Advanced' },
+    { id: 'danger', title: 'Danger Zone', danger: true }
+  ];
+  const [settingsLayout, setSettingsLayout] = useState<Record<string, string[]>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('scorpio_settings_layout_v1') || 'null');
+      if (saved && typeof saved === 'object' && Array.isArray(saved.general)) return saved;
+    } catch {
+      // ignore
+    }
+    return DEFAULT_LAYOUT;
+  });
+  const saveLayout = (next: Record<string, string[]>) => {
+    setSettingsLayout(next);
+    try {
+      localStorage.setItem('scorpio_settings_layout_v1', JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
   const [geminiKey, setGeminiKey] = useState(() => getGeminiApiKey());
   const [geminiSaved, setGeminiSaved] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
@@ -213,12 +269,103 @@ export const Settings: React.FC = () => {
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Header */}
-      <div>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white">Settings & Vault Sync</h2>
-        <p className="text-xs text-slate-500">
-          Manage your theme appearance, app security, Gmail account, Google Drive backup, and offline databases
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white">Settings & Vault Sync</h2>
+          <p className="text-xs text-slate-500">
+            Manage your theme appearance, app security, Gmail account, Google Drive backup, and offline databases
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsCustomizingLayout(v => !v)}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+            isCustomizingLayout
+              ? 'bg-emerald-600 text-white border-emerald-600'
+              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+          }`}
+        >
+          {isCustomizingLayout ? 'Done Customizing' : 'Customize Layout'}
+        </button>
       </div>
+
+      {isCustomizingLayout && (
+        <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-500/40 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">
+              Drag any card within a group or into another group (including <strong>More / Advanced</strong> and <strong>Danger Zone</strong>).
+            </p>
+            <button
+              type="button"
+              onClick={() => saveLayout(DEFAULT_LAYOUT)}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            >
+              Reset
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {GROUP_META.map(group => {
+              const items = settingsLayout[group.id] || [];
+              const isCollapsed = collapsedGroups[group.id];
+              return (
+                <div
+                  key={group.id}
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => {
+                    e.preventDefault();
+                    if (!dragCard) return;
+                    const next: Record<string, string[]> = {};
+                    for (const k of Object.keys(settingsLayout)) next[k] = [...settingsLayout[k]];
+                    const [moved] = next[dragCard.fromGroup].splice(dragCard.fromIndex, 1);
+                    if (moved) next[group.id].push(moved);
+                    setDragCard(null);
+                    saveLayout(next);
+                  }}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-2.5 space-y-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setCollapsedGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }))}
+                    className={`w-full flex items-center justify-between text-xs font-bold pb-1 border-b border-slate-200 dark:border-slate-700 ${
+                      group.danger ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <span>{group.title} ({items.length})</span>
+                    <span className="text-[10px] text-slate-400">{isCollapsed ? '▼' : '▲'}</span>
+                  </button>
+                  {!isCollapsed && (
+                    <div className="space-y-1.5 min-h-[36px]">
+                      {items.map((cardId, idx) => (
+                        <div
+                          key={cardId}
+                          draggable
+                          onDragStart={() => setDragCard({ fromGroup: group.id, fromIndex: idx })}
+                          onDragOver={e => e.preventDefault()}
+                          onDrop={e => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (!dragCard) return;
+                            const next: Record<string, string[]> = {};
+                            for (const k of Object.keys(settingsLayout)) next[k] = [...settingsLayout[k]];
+                            const [moved] = next[dragCard.fromGroup].splice(dragCard.fromIndex, 1);
+                            if (moved) next[group.id].splice(idx, 0, moved);
+                            setDragCard(null);
+                            saveLayout(next);
+                          }}
+                          className="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-grab active:cursor-grabbing flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate">{CARD_LABELS[cardId] || cardId}</span>
+                          <span className="text-slate-400 shrink-0">⋮⋮</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {msg && (
         <div
