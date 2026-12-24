@@ -138,6 +138,14 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
   const hasFamilyCfg = familyCfg.connections.length > 0 || familyCfg.grantedShares.length > 0;
 
   const bugReports = getBugReports();
+  let ocrRules: any[] = [];
+  let trainedReceipts: any[] = [];
+  try {
+    ocrRules = JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
+    trainedReceipts = JSON.parse(localStorage.getItem('scorpio_trained_receipts_v1') || '[]');
+  } catch {
+    // ignore
+  }
 
   return {
     version: '1.0.0',
@@ -149,7 +157,9 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     deposits,
     ...(budget ? { budget } : {}),
     ...(hasFamilyCfg ? { familyConfig: familyCfg } : {}),
-    ...(bugReports.length > 0 ? { bugReports } : {})
+    ...(bugReports.length > 0 ? { bugReports } : {}),
+    ...(ocrRules.length > 0 ? { ocrRules } : {}),
+    ...(trainedReceipts.length > 0 ? { trainedReceipts } : {})
   } as ExportDataPayload;
 }
 
@@ -186,6 +196,36 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
   const incomingBugs = (payload as ExportDataPayload & { bugReports?: BugReportEntry[] }).bugReports;
   if (incomingBugs?.length) {
     mergeBugReports(incomingBugs);
+  }
+  const incomingTrained = (payload as any).trainedReceipts as Array<{ id: string; imageDataUrl: string; createdAt: string; rules: any[] }> | undefined;
+  if (incomingTrained?.length) {
+    try {
+      const localTrained = JSON.parse(localStorage.getItem('scorpio_trained_receipts_v1') || '[]') as Array<{ id: string }>;
+      const byId = new Map<string, any>();
+      for (const t of localTrained) byId.set(t.id, t);
+      for (const t of incomingTrained) byId.set(t.id, t);
+      localStorage.setItem('scorpio_trained_receipts_v1', JSON.stringify(Array.from(byId.values())));
+    } catch {
+      // ignore
+    }
+  }
+  const incomingOcrRules = (payload as any).ocrRules as any[] | undefined;
+  if (incomingOcrRules?.length) {
+    try {
+      const localRules = JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]') as any[];
+      const seen = new Set(localRules.map(r => `${r.field}:${r.keyword}`));
+      const merged = [...localRules];
+      for (const r of incomingOcrRules) {
+        const key = `${r.field}:${r.keyword}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(r);
+        }
+      }
+      localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
   }
 
   const db = getDatabaseForUser(userEmail);

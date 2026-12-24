@@ -39,6 +39,7 @@ import { AppLockSetupModal, type AppLockModalMode } from '../components/common/A
 import { UserAvatar } from '../components/common/UserAvatar';
 import { getInstalledUpiApps, type InstalledUpiApp } from '../services/upiService';
 import { loadDefaultUpiApp, saveDefaultUpiApp, type UpiAppPreference } from '../utils/upiPreferences';
+import { OcrTrainModal, type OcrRuleEntry, type TrainedReceiptEntry } from '../components/common/OcrTrainModal';
 
 export const Settings: React.FC = () => {
   const { user, loginWithGoogle, logout, continueAsGuest, isLoading } = useAuth();
@@ -104,6 +105,15 @@ export const Settings: React.FC = () => {
       return [];
     }
   });
+  const [trainedReceipts, setTrainedReceipts] = useState<TrainedReceiptEntry[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('scorpio_trained_receipts_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [isTrainModalOpen, setIsTrainModalOpen] = useState(false);
+  const [editingTrainedId, setEditingTrainedId] = useState<string | null>(null);
 
   useEffect(() => {
     const appBytes = new Blob([
@@ -802,14 +812,22 @@ export const Settings: React.FC = () => {
 
       {/* Train Receipt OCR */}
       <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-        <h3 className="font-bold text-sm text-slate-900 dark:text-white uppercase tracking-wider">
-          Train Receipt OCR
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+            Train Receipt OCR
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+              {trainedReceipts.length} trained
+            </span>
+          </h3>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+            Synced to Drive
+          </span>
+        </div>
         <p className="text-xs text-slate-500">
-          1. Select a receipt image and drag to draw a bounding box. 2. Enter what text is written there. 3. Choose the field type and save.
+          Tap <strong>Train an Image</strong> to open a receipt in the full-screen trainer with pinch-zoom and resizable bounding boxes. Tap any saved receipt below to view or edit it.
         </p>
-        <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
-          <span>{trainingOcr ? 'Scanning receipt...' : 'Select Receipt Image'}</span>
+        <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition shadow-sm">
+          <span>{trainingOcr ? 'Scanning receipt...' : 'Train an Image'}</span>
           <input
             type="file"
             accept="image/*"
@@ -821,7 +839,9 @@ export const Settings: React.FC = () => {
               reader.onload = () => {
                 if (typeof reader.result === 'string') {
                   setTrainImageUrl(reader.result);
-                  setTrainBox(null);
+                  setEditingTrainedId(null);
+                  setTrainLines([]);
+                  setIsTrainModalOpen(true);
                 }
               };
               reader.readAsDataURL(file);
@@ -845,126 +865,104 @@ export const Settings: React.FC = () => {
             }}
           />
         </label>
-        {trainImageUrl && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                Drag on the receipt to draw a bounding box{trainBox ? ` (${Math.round(trainBox.w)}% × ${Math.round(trainBox.h)}%)` : ''}:
-              </p>
-            </div>
-            <div className="w-full overflow-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+
+        {trainedReceipts.length > 0 && (
+          <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+            {trainedReceipts.map(entry => (
               <div
-                className="relative w-full touch-none select-none cursor-crosshair"
-                onPointerDown={e => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                  const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                  setDragStart({ x, y });
-                  setTrainBox({ x, y, w: 0, h: 0 });
+                key={entry.id}
+                onClick={() => {
+                  setTrainImageUrl(entry.imageDataUrl);
+                  setEditingTrainedId(entry.id);
+                  setTrainLines([]);
+                  setIsTrainModalOpen(true);
                 }}
-                onPointerMove={e => {
-                  if (!dragStart) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const cx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                  const cy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                  setTrainBox({
-                    x: Math.min(dragStart.x, cx),
-                    y: Math.min(dragStart.y, cy),
-                    w: Math.abs(cx - dragStart.x),
-                    h: Math.abs(cy - dragStart.y),
-                  });
-                }}
-                onPointerUp={() => setDragStart(null)}
+                className="flex items-start gap-3 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 cursor-pointer transition"
               >
-                <img src={trainImageUrl} alt="Receipt for training" className="w-full h-auto block pointer-events-none" />
-                {trainRules.map((r, idx) => r.box && (
-                  <div
-                    key={idx}
-                    className="absolute border-2 border-indigo-400 bg-indigo-400/15 pointer-events-none"
-                    style={{
-                      left: `${r.box.x}%`,
-                      top: `${r.box.y}%`,
-                      width: `${r.box.w}%`,
-                      height: `${r.box.h}%`,
-                    }}
-                  >
-                    <span className="absolute -top-4 left-0 px-1 rounded bg-indigo-600 text-white text-[9px] font-bold whitespace-nowrap">
-                      {r.field}
+                <img
+                  src={entry.imageDataUrl}
+                  alt="Trained receipt"
+                  className="w-14 h-16 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-400 font-semibold">
+                      {new Date(entry.createdAt).toLocaleDateString()} • {entry.rules.length} rule{entry.rules.length === 1 ? '' : 's'}
                     </span>
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        const next = trainedReceipts.filter(r => r.id !== entry.id);
+                        setTrainedReceipts(next);
+                        localStorage.setItem('scorpio_trained_receipts_v1', JSON.stringify(next));
+                        const allRules = next.flatMap(r => r.rules);
+                        setTrainRules(allRules);
+                        localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(allRules));
+                      }}
+                      className="text-slate-400 hover:text-rose-500 text-xs font-bold px-1"
+                      title="Delete trained receipt"
+                    >
+                      ×
+                    </button>
                   </div>
-                ))}
-                {trainBox && trainBox.w > 1 && trainBox.h > 1 && (
-                  <div
-                    className="absolute border-2 border-emerald-400 bg-emerald-400/20 pointer-events-none"
-                    style={{
-                      left: `${trainBox.x}%`,
-                      top: `${trainBox.y}%`,
-                      width: `${trainBox.w}%`,
-                      height: `${trainBox.h}%`,
-                    }}
-                  />
-                )}
+                  <div className="flex flex-wrap gap-1">
+                    {entry.rules.map((rule, rIdx) => (
+                      <span
+                        key={rIdx}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold"
+                      >
+                        <strong className="uppercase">{rule.field}</strong>: {rule.keyword}
+                        {rule.box ? ` (${Math.round(rule.box.w)}%×${Math.round(rule.box.h)}%)` : ''}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={trainKeyword}
-            onChange={e => setTrainKeyword(e.target.value)}
-            placeholder="Keyword (e.g. Grand Total, Billed To)"
-            className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
-          />
-          <select
-            value={trainField}
-            onChange={e => setTrainField(e.target.value as 'amount' | 'paidTo' | 'notes')}
-            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
-          >
-            <option value="paidTo">Recipient / Pay To</option>
-            <option value="amount">Amount</option>
-            <option value="notes">Notes</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => {
-              if (!trainKeyword.trim()) return;
-              const next = [...trainRules, { keyword: trainKeyword.trim(), field: trainField, ...(trainBox ? { box: trainBox } : {}) }];
-              setTrainRules(next);
-              localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(next));
-              setTrainKeyword('');
-              setTrainBox(null);
-              setMsg({ text: 'Custom OCR rule saved.', type: 'success' });
-            }}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
-          >
-            Save Rule
-          </button>
-        </div>
-        {trainRules.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {trainRules.map((rule, idx) => (
-              <span
-                key={`${rule.keyword}-${idx}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold"
-              >
-                {rule.keyword} → {rule.field}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = trainRules.filter((_, i) => i !== idx);
-                    setTrainRules(next);
-                    localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(next));
-                  }}
-                  className="text-indigo-400 hover:text-rose-500"
-                >
-                  ×
-                </button>
-              </span>
             ))}
           </div>
         )}
       </div>
+
+      {isTrainModalOpen && trainImageUrl && (
+        <OcrTrainModal
+          imageDataUrl={trainImageUrl}
+          ocrLines={trainLines}
+          initialRules={
+            editingTrainedId
+              ? (trainedReceipts.find(r => r.id === editingTrainedId)?.rules || [])
+              : []
+          }
+          onClose={() => {
+            setIsTrainModalOpen(false);
+            setEditingTrainedId(null);
+          }}
+          onSave={(savedRules: OcrRuleEntry[]) => {
+            let nextList: TrainedReceiptEntry[];
+            if (editingTrainedId) {
+              nextList = trainedReceipts.map(r =>
+                r.id === editingTrainedId ? { ...r, rules: savedRules } : r
+              );
+            } else {
+              const newEntry: TrainedReceiptEntry = {
+                id: `ocr_${Date.now()}`,
+                imageDataUrl: trainImageUrl,
+                createdAt: new Date().toISOString(),
+                rules: savedRules
+              };
+              nextList = [newEntry, ...trainedReceipts];
+            }
+            setTrainedReceipts(nextList);
+            localStorage.setItem('scorpio_trained_receipts_v1', JSON.stringify(nextList));
+            const flatRules = nextList.flatMap(r => r.rules);
+            setTrainRules(flatRules);
+            localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(flatRules));
+            setIsTrainModalOpen(false);
+            setEditingTrainedId(null);
+            setMsg({ text: 'Saved receipt OCR training (will sync to Google Drive).', type: 'success' });
+          }}
+        />
+      )}
 
       {/* Storage Breakdown */}
       <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
