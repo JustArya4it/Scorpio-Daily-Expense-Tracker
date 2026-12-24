@@ -55,6 +55,17 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
   const pinchDistRef = useRef<number | null>(null);
   const pinchZoomRef = useRef<number>(1);
 
+  const overlapsExisting = (candidate: OcrBox) =>
+    rules.some(r => {
+      if (!r.box) return false;
+      return (
+        candidate.x < r.box.x + r.box.w &&
+        candidate.x + candidate.w > r.box.x &&
+        candidate.y < r.box.y + r.box.h &&
+        candidate.y + candidate.h > r.box.y
+      );
+    });
+
   const getPct = (clientX: number, clientY: number) => {
     const el = containerRef.current;
     if (!el) return { x: 0, y: 0 };
@@ -107,52 +118,57 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
     const dx = pt.x - st.startX;
     const dy = pt.y - st.startY;
     const o = st.origBox;
+    let next: OcrBox | null = null;
 
     if (st.mode === 'draw') {
-      setBox({
+      next = {
         x: Math.min(st.startX, pt.x),
         y: Math.min(st.startY, pt.y),
         w: Math.abs(dx),
         h: Math.abs(dy)
-      });
+      };
     } else if (st.mode === 'move') {
-      setBox({
+      next = {
         x: Math.max(0, Math.min(100 - o.w, o.x + dx)),
         y: Math.max(0, Math.min(100 - o.h, o.y + dy)),
         w: o.w,
         h: o.h
-      });
+      };
     } else if (st.mode === 'se') {
-      setBox({
+      next = {
         ...o,
         w: Math.max(4, Math.min(100 - o.x, o.w + dx)),
         h: Math.max(4, Math.min(100 - o.y, o.h + dy))
-      });
+      };
     } else if (st.mode === 'sw') {
       const newX = Math.max(0, Math.min(o.x + o.w - 4, o.x + dx));
-      setBox({
+      next = {
         x: newX,
         y: o.y,
         w: o.w + (o.x - newX),
         h: Math.max(4, Math.min(100 - o.y, o.h + dy))
-      });
+      };
     } else if (st.mode === 'ne') {
       const newY = Math.max(0, Math.min(o.y + o.h - 4, o.y + dy));
-      setBox({
+      next = {
         x: o.x,
         y: newY,
         w: Math.max(4, Math.min(100 - o.x, o.w + dx)),
         h: o.h + (o.y - newY)
-      });
+      };
     } else if (st.mode === 'nw') {
       const newX = Math.max(0, Math.min(o.x + o.w - 4, o.x + dx));
       const newY = Math.max(0, Math.min(o.y + o.h - 4, o.y + dy));
-      setBox({
+      next = {
         x: newX,
         y: newY,
         w: o.w + (o.x - newX),
         h: o.h + (o.y - newY)
-      });
+      };
+    }
+
+    if (next && !overlapsExisting(next)) {
+      setBox(next);
     }
   };
 
