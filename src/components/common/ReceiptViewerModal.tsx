@@ -22,20 +22,32 @@ const UNIT_OPTIONS: Array<{ value: string; label: string }> = [
 
 const UnitSelect: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
   const [open, setOpen] = useState(false);
+  const [rect, setRect] = useState<DOMRect | null>(null);
   return (
     <div className="relative flex-1 min-w-0">
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={e => {
+          setRect(e.currentTarget.getBoundingClientRect());
+          setOpen(o => !o);
+        }}
         className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 hover:border-indigo-500/60 transition"
       >
         <span className="truncate">{value || 'Unit'}</span>
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
       </button>
-      {open && (
+      {open && rect && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 right-0 bottom-full mb-1 z-50 max-h-40 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl py-1">
+          <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
+          <div
+            style={{
+              position: 'fixed',
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 160) - 8)),
+              bottom: window.innerHeight - rect.top + 4,
+              minWidth: Math.max(rect.width, 150),
+            }}
+            className="z-[100] max-h-48 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-2xl py-1"
+          >
             {UNIT_OPTIONS.map(opt => (
               <button
                 key={opt.value}
