@@ -1,8 +1,64 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
+
+const UNIT_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Unit' },
+  { value: 'kg', label: 'kg (Kilogram)' },
+  { value: 'g', label: 'g (Gram)' },
+  { value: 'L', label: 'L (Liter)' },
+  { value: 'mL', label: 'mL (Milliliter)' },
+  { value: 'pcs', label: 'pcs (Pieces)' },
+  { value: 'pkt', label: 'pkt (Packet)' },
+  { value: 'box', label: 'box (Box)' },
+  { value: 'doz', label: 'doz (Dozen)' },
+  { value: 'm', label: 'm (Meter)' },
+  { value: 'cm', label: 'cm (Centimeter)' },
+  { value: 'in', label: 'in (Inch)' },
+  { value: 'ft', label: 'ft (Foot)' },
+];
+
+const UnitSelect: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative flex-1 min-w-0">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 hover:border-indigo-500/60 transition"
+      >
+        <span className="truncate">{value || 'Unit'}</span>
+        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 right-0 bottom-full mb-1 z-50 max-h-40 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-xl py-1">
+            {UNIT_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 text-xs transition ${
+                  value === opt.value
+                    ? 'bg-indigo-600/30 text-indigo-300 font-semibold'
+                    : 'text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
 interface ReceiptViewerModalProps {
   receipt: ReceiptAttachment | null;
@@ -284,29 +340,14 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                       }}
                       className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                     />
-                    <select
+                    <UnitSelect
                       value={(item as { unit?: string }).unit || ''}
-                      onChange={e => {
+                      onChange={v => {
                         const next = [...items];
-                        next[idx] = { ...item, unit: e.target.value } as ReceiptItemTag;
+                        next[idx] = { ...item, unit: v } as ReceiptItemTag;
                         updateItemsState(next);
                       }}
-                      className="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
-                    >
-                      <option value="">Unit</option>
-                      <option value="kg">kg (Kilogram)</option>
-                      <option value="g">g (Gram)</option>
-                      <option value="L">L (Liter)</option>
-                      <option value="mL">mL (Milliliter)</option>
-                      <option value="pcs">pcs (Pieces)</option>
-                      <option value="pkt">pkt (Packet)</option>
-                      <option value="box">box (Box)</option>
-                      <option value="doz">doz (Dozen)</option>
-                      <option value="m">m (Meter)</option>
-                      <option value="cm">cm (Centimeter)</option>
-                      <option value="in">in (Inch)</option>
-                      <option value="ft">ft (Foot)</option>
-                    </select>
+                    />
                     <input
                       type="number"
                       step="any"
@@ -378,25 +419,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 placeholder="Qty"
                 className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               />
-              <select
-                value={newItemUnit}
-                onChange={e => setNewItemUnit(e.target.value)}
-                className="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
-              >
-                <option value="">Unit</option>
-                <option value="kg">kg (Kilogram)</option>
-                <option value="g">g (Gram)</option>
-                <option value="L">L (Liter)</option>
-                <option value="mL">mL (Milliliter)</option>
-                <option value="pcs">pcs (Pieces)</option>
-                <option value="pkt">pkt (Packet)</option>
-                <option value="box">box (Box)</option>
-                <option value="doz">doz (Dozen)</option>
-                <option value="m">m (Meter)</option>
-                <option value="cm">cm (Centimeter)</option>
-                <option value="in">in (Inch)</option>
-                <option value="ft">ft (Foot)</option>
-              </select>
+              <UnitSelect value={newItemUnit} onChange={setNewItemUnit} />
               <input
                 type="number"
                 step="any"
