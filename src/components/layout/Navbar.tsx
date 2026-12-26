@@ -33,7 +33,7 @@ export const Navbar: React.FC = () => {
         {/* Brand */}
         <div className="flex items-center gap-3">
           <img
-            src="./icon-192.png"
+            src="./icon-192.png?v=3"
             alt="Scorpio"
             className="w-10 h-10 rounded-xl object-cover shadow-md shadow-emerald-600/20"
           />
