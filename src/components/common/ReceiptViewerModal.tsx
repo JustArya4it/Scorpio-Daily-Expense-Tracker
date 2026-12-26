@@ -82,6 +82,7 @@ interface ReceiptViewerModalProps {
 export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
+  const [isImageCollapsed, setIsImageCollapsed] = useState(false);
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
@@ -220,11 +221,12 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className="flex-1 overflow-auto p-4 flex flex-col items-center justify-center gap-3 bg-slate-950">
-          <div
-            className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
-              zoom > 1 ? 'block' : 'flex items-center justify-center'
-            }`}
+        <div className={`${isImageCollapsed ? 'shrink-0 py-2.5' : 'flex-1 overflow-auto p-4'} flex flex-col items-center justify-center gap-3 bg-slate-950`}>
+          {!isImageCollapsed && (
+            <div
+              className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
+                zoom > 1 ? 'block' : 'flex items-center justify-center'
+              }`}
             onTouchStart={e => {
               if (e.touches.length === 2) {
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -256,7 +258,15 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[45vh] max-h-full object-contain' : 'max-h-[50vh] max-w-full object-contain'} rounded-lg transition-transform duration-150`}
             />
           </div>
+          )}
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
+            <button
+              type="button"
+              onClick={() => setIsImageCollapsed(c => !c)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700"
+            >
+              {isImageCollapsed ? 'Show Image' : 'Hide Image'}
+            </button>
             <button
               type="button"
               onClick={() => setIsOcrOpen(true)}
@@ -316,7 +326,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Detected Items & Quantity Tagging */}
-        <div className="px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2 max-h-40 overflow-y-auto">
+        <div className={`px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2 overflow-y-auto ${isImageCollapsed ? 'flex-1 min-h-0' : 'max-h-40'}`}>
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-400" /> Identified Items &amp; Quantities
