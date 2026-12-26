@@ -1,76 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
+import { ThemedSelect } from './ThemedSelect';
 
-const UNIT_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'Unit' },
-  { value: 'kg', label: 'kg (Kilogram)' },
-  { value: 'g', label: 'g (Gram)' },
-  { value: 'L', label: 'L (Liter)' },
-  { value: 'mL', label: 'mL (Milliliter)' },
-  { value: 'pcs', label: 'pcs (Pieces)' },
-  { value: 'pkt', label: 'pkt (Packet)' },
-  { value: 'box', label: 'box (Box)' },
-  { value: 'doz', label: 'doz (Dozen)' },
-  { value: 'm', label: 'm (Meter)' },
-  { value: 'cm', label: 'cm (Centimeter)' },
-  { value: 'in', label: 'in (Inch)' },
-  { value: 'ft', label: 'ft (Foot)' },
+const UNIT_OPTIONS = [
+  { value: '', label: 'Unit', displayLabel: 'Unit' },
+  { value: 'kg', label: 'kg (Kilogram)', displayLabel: 'kg' },
+  { value: 'g', label: 'g (Gram)', displayLabel: 'g' },
+  { value: 'L', label: 'L (Liter)', displayLabel: 'L' },
+  { value: 'mL', label: 'mL (Milliliter)', displayLabel: 'mL' },
+  { value: 'pcs', label: 'pcs (Pieces)', displayLabel: 'pcs' },
+  { value: 'pkt', label: 'pkt (Packet)', displayLabel: 'pkt' },
+  { value: 'box', label: 'box (Box)', displayLabel: 'box' },
+  { value: 'doz', label: 'doz (Dozen)', displayLabel: 'doz' },
+  { value: 'm', label: 'm (Meter)', displayLabel: 'm' },
+  { value: 'cm', label: 'cm (Centimeter)', displayLabel: 'cm' },
+  { value: 'in', label: 'in (Inch)', displayLabel: 'in' },
+  { value: 'ft', label: 'ft (Foot)', displayLabel: 'ft' },
 ];
 
-const UnitSelect: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
-  const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  return (
-    <div className="relative flex-1 min-w-0">
-      <button
-        type="button"
-        onClick={e => {
-          setRect(e.currentTarget.getBoundingClientRect());
-          setOpen(o => !o);
-        }}
-        className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 hover:border-indigo-500/60 transition"
-      >
-        <span className="truncate">{value || 'Unit'}</span>
-        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-      </button>
-      {open && rect && (
-        <>
-          <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
-          <div
-            style={{
-              position: 'fixed',
-              left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 160) - 8)),
-              bottom: window.innerHeight - rect.top + 4,
-              minWidth: Math.max(rect.width, 150),
-            }}
-            className="z-[100] max-h-48 overflow-y-auto rounded-lg bg-slate-900 border border-slate-700 shadow-2xl py-1"
-          >
-            {UNIT_OPTIONS.map(opt => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 text-xs transition ${
-                  value === opt.value
-                    ? 'bg-indigo-600/30 text-indigo-300 font-semibold'
-                    : 'text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
+const UnitSelect: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => (
+  <ThemedSelect
+    value={value}
+    onChange={onChange}
+    options={UNIT_OPTIONS}
+    placeholder="Unit"
+    className="flex-1 min-w-0"
+    buttonClassName="!py-1.5 !px-2 !text-xs !rounded-lg"
+  />
+);
 
 interface ReceiptViewerModalProps {
   receipt: ReceiptAttachment | null;
