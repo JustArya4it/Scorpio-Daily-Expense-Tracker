@@ -23,3 +23,6 @@
   1. **Web App**: Run `npm.cmd run build` to update `dist/`.
   2. **Android APK**: Run `npx.cmd cap sync android`, `.\gradlew.bat assembleDebug`, and copy `android\app\build\outputs\apk\debug\app-debug.apk` to `G:\My Drive\Radha Sharma\Scorpio-Daily-Expense-Tracker.apk` (and install on connected emulator/device if available).
   3. **Git**: Stage, commit, and push the changes to the remote repository (`git add -A`, `git commit`, `git push`).
+
+## Debug Snapshot Sync
+- Whenever the user uploads a screenshot to `G:\My Drive\Radha Sharma\Debug Snapshot`, **move** it (`Move-Item`) to `d:\Scorpio Daily Expense Tracker\Debug Snapshot\` (creating the folder if needed) before inspecting it.

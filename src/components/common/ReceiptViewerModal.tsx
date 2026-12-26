@@ -359,79 +359,76 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               ))}
             </select>
           )}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="space-y-1.5">
             <input
               type="text"
               value={newItemLabel}
               onChange={e => setNewItemLabel(e.target.value)}
               placeholder="Item type (e.g. Tomato)"
-              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
             />
-            <input
-              type="text"
-              value={newItemQty}
-              onChange={e => setNewItemQty(e.target.value)}
-              placeholder="Qty"
-              className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
-            />
-            <select
-              value={newItemUnit}
-              onChange={e => setNewItemUnit(e.target.value)}
-              className="px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
-            >
-              <option value="">Unit</option>
-              <option value="kg">kg (Kilogram)</option>
-              <option value="g">g (Gram)</option>
-              <option value="L">L (Liter)</option>
-              <option value="mL">mL (Milliliter)</option>
-              <option value="pcs">pcs (Pieces)</option>
-              <option value="pkt">pkt (Packet)</option>
-              <option value="box">box (Box)</option>
-              <option value="doz">doz (Dozen)</option>
-              <option value="m">m (Meter)</option>
-              <option value="cm">cm (Centimeter)</option>
-              <option value="in">in (Inch)</option>
-              <option value="ft">ft (Foot)</option>
-            </select>
-            <input
-              type="text"
-              value={newItemLabel}
-              onChange={e => setNewItemLabel(e.target.value)}
-              placeholder="Item type (e.g. Tomato)"
-              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
-            />
-            <input
-              type="number"
-              step="any"
-              value={newItemAmount}
-              onChange={e => setNewItemAmount(e.target.value)}
-              placeholder="₹ Amt"
-              className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (!newItemLabel.trim()) return;
-                const next = [
-                  ...items,
-                  {
-                    id: `item-${Date.now()}`,
-                    label: newItemLabel.trim(),
-                    quantity: newItemQty.trim() || undefined,
-                    amount: newItemAmount.trim() || undefined
-                  }
-                ];
-                updateItemsState(next);
-                setNewItemLabel('');
-                setNewItemQty('');
-                setNewItemAmount('');
-              }}
-              title="Add item"
-              aria-label="Add item"
-              className="shrink-0 p-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newItemQty}
+                onChange={e => setNewItemQty(e.target.value)}
+                placeholder="Qty"
+                className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <select
+                value={newItemUnit}
+                onChange={e => setNewItemUnit(e.target.value)}
+                className="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
+              >
+                <option value="">Unit</option>
+                <option value="kg">kg (Kilogram)</option>
+                <option value="g">g (Gram)</option>
+                <option value="L">L (Liter)</option>
+                <option value="mL">mL (Milliliter)</option>
+                <option value="pcs">pcs (Pieces)</option>
+                <option value="pkt">pkt (Packet)</option>
+                <option value="box">box (Box)</option>
+                <option value="doz">doz (Dozen)</option>
+                <option value="m">m (Meter)</option>
+                <option value="cm">cm (Centimeter)</option>
+                <option value="in">in (Inch)</option>
+                <option value="ft">ft (Foot)</option>
+              </select>
+              <input
+                type="number"
+                step="any"
+                value={newItemAmount}
+                onChange={e => setNewItemAmount(e.target.value)}
+                placeholder="₹ Amt"
+                className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newItemLabel.trim()) return;
+                  const next = [
+                    ...items,
+                    {
+                      id: `item-${Date.now()}`,
+                      label: newItemLabel.trim(),
+                      quantity: newItemQty.trim() || undefined,
+                      unit: newItemUnit || undefined,
+                      amount: newItemAmount.trim() || undefined
+                    } as ReceiptItemTag
+                  ];
+                  updateItemsState(next);
+                  setNewItemLabel('');
+                  setNewItemQty('');
+                  setNewItemUnit('');
+                  setNewItemAmount('');
+                }}
+                title="Add item"
+                aria-label="Add item"
+                className="shrink-0 p-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
