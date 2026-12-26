@@ -58,8 +58,11 @@ export function cleanOcrLines(text: string): string {
     .filter(line => {
       if (!line) return false;
       const alnum = (line.match(/[a-zA-Z0-9]/g) || []).length;
-      // Drop lines that are too short or mostly punctuation/noise
-      return alnum >= 2 && alnum / line.length >= 0.35;
+      if (alnum < 3 || alnum / line.length < 0.55) return false;
+      const tokens = line.split(/\s+/).filter(Boolean);
+      const longTokens = tokens.filter(t => (t.match(/[a-zA-Z0-9]/g) || []).length >= 3);
+      // Drop lines composed almost entirely of 1-2 character noise fragments
+      return longTokens.length >= 1 && longTokens.length / tokens.length >= 0.35;
     })
     .join('\n');
 }

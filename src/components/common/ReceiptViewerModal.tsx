@@ -259,75 +259,78 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               {items.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center gap-1.5 w-full px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs"
+                  className="w-full p-2 rounded-lg bg-slate-800 border border-slate-700 text-xs space-y-1.5"
                 >
                   <input
                     type="text"
-                    value={item.quantity || ''}
-                    placeholder="Qty (e.g. 500g)"
-                    onChange={e => {
-                      const next = [...items];
-                      next[idx] = { ...item, quantity: e.target.value };
-                      updateItemsState(next);
-                    }}
-                    className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-amber-300 placeholder:text-slate-500"
-                  />
-                  <select
-                    value={(item as { unit?: string }).unit || ''}
-                    onChange={e => {
-                      const next = [...items];
-                      next[idx] = { ...item, unit: e.target.value } as ReceiptItemTag;
-                      updateItemsState(next);
-                    }}
-                    className="bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[11px] text-slate-200"
-                  >
-                    <option value="">Unit</option>
-                    <option value="kg">kg (Kilogram)</option>
-                    <option value="g">g (Gram)</option>
-                    <option value="L">L (Liter)</option>
-                    <option value="mL">mL (Milliliter)</option>
-                    <option value="pcs">pcs (Pieces)</option>
-                    <option value="pkt">pkt (Packet)</option>
-                    <option value="box">box (Box)</option>
-                    <option value="doz">doz (Dozen)</option>
-                    <option value="m">m (Meter)</option>
-                    <option value="cm">cm (Centimeter)</option>
-                    <option value="in">in (Inch)</option>
-                    <option value="ft">ft (Foot)</option>
-                  </select>
-                  <input
-                    type="text"
                     value={item.label}
+                    placeholder="Item type (e.g. Tomato)"
                     onChange={e => {
                       const next = [...items];
                       next[idx] = { ...item, label: e.target.value };
                       updateItemsState(next);
                     }}
-                    className="w-24 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                   />
-                  <input
-                    type="number"
-                    step="any"
-                    value={item.amount || ''}
-                    placeholder="₹ Amt"
-                    onChange={e => {
-                      const next = [...items];
-                      next[idx] = { ...item, amount: e.target.value };
-                      updateItemsState(next);
-                    }}
-                    className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-emerald-300 placeholder:text-slate-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = items.filter((_, i) => i !== idx);
-                      updateItemsState(next);
-                    }}
-                    title="Delete item"
-                    className="p-0.5 text-slate-400 hover:text-red-400 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={item.quantity || ''}
+                      placeholder="Qty"
+                      onChange={e => {
+                        const next = [...items];
+                        next[idx] = { ...item, quantity: e.target.value };
+                        updateItemsState(next);
+                      }}
+                      className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                    />
+                    <select
+                      value={(item as { unit?: string }).unit || ''}
+                      onChange={e => {
+                        const next = [...items];
+                        next[idx] = { ...item, unit: e.target.value } as ReceiptItemTag;
+                        updateItemsState(next);
+                      }}
+                      className="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200"
+                    >
+                      <option value="">Unit</option>
+                      <option value="kg">kg (Kilogram)</option>
+                      <option value="g">g (Gram)</option>
+                      <option value="L">L (Liter)</option>
+                      <option value="mL">mL (Milliliter)</option>
+                      <option value="pcs">pcs (Pieces)</option>
+                      <option value="pkt">pkt (Packet)</option>
+                      <option value="box">box (Box)</option>
+                      <option value="doz">doz (Dozen)</option>
+                      <option value="m">m (Meter)</option>
+                      <option value="cm">cm (Centimeter)</option>
+                      <option value="in">in (Inch)</option>
+                      <option value="ft">ft (Foot)</option>
+                    </select>
+                    <input
+                      type="number"
+                      step="any"
+                      value={item.amount || ''}
+                      placeholder="₹ Amt"
+                      onChange={e => {
+                        const next = [...items];
+                        next[idx] = { ...item, amount: e.target.value };
+                        updateItemsState(next);
+                      }}
+                      className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = items.filter((_, i) => i !== idx);
+                        updateItemsState(next);
+                      }}
+                      title="Delete item"
+                      className="shrink-0 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-900 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
