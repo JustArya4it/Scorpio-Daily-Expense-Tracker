@@ -19,6 +19,7 @@ import type { LoanRecord, EMILog, PaymentMode, ReceiptAttachment } from '../type
 import { formatCurrency, formatDate, calculateEMI, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { ThemedSelect } from '../components/common/ThemedSelect';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
 
@@ -616,16 +617,17 @@ export const Loans: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Payment Mode</label>
-                  <select
+                  <ThemedSelect
                     value={emiPaymentMode}
-                    onChange={e => setEmiPaymentMode(e.target.value as PaymentMode)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  >
-                    <option value="UPI">UPI / Autopay</option>
-                    <option value="NetBanking">NetBanking</option>
-                    <option value="Card">Debit Card</option>
-                    <option value="Cash">Cash</option>
-                  </select>
+                    onChange={v => setEmiPaymentMode(v as PaymentMode)}
+                    options={[
+                      { value: 'UPI', label: 'UPI / Autopay' },
+                      { value: 'NetBanking', label: 'NetBanking' },
+                      { value: 'Card', label: 'Debit Card' },
+                      { value: 'Cash', label: 'Cash' },
+                    ]}
+                    buttonClassName="!text-xs"
+                  />
                 </div>
 
                 <div className="space-y-1">

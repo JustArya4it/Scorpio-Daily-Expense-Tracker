@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
 import { getCategoriesForGroup, getDefaultCategory } from '../../utils/customCategories';
 import { registerBackHandler } from '../../utils/backNavigation';
+import { ThemedSelect } from './ThemedSelect';
 import type { ExpenseCategory, BillType, HealthSubCategory } from '../../types';
 
 interface QuickAddModalProps {
@@ -198,20 +199,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               {group === 'bills' ? 'Bill Type' : group === 'health' ? 'Health Category' : 'Category'}
             </label>
-            <div className="relative">
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full appearance-none pl-3 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {categories.map((c: string) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            </div>
+            <ThemedSelect
+              value={category}
+              onChange={setCategory}
+              options={categories.map((c: string) => ({ value: c, label: c }))}
+              placeholder="Select category"
+              buttonClassName="!py-2.5 !text-sm"
+            />
           </div>
 
           <div>

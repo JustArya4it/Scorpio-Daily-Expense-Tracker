@@ -20,6 +20,7 @@ import type { DepositRecord, DepositType, DepositStatus, ReceiptAttachment } fro
 import { formatCurrency, formatDate, calculateFDMaturity, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { ThemedSelect } from '../components/common/ThemedSelect';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
@@ -432,14 +433,15 @@ export const Deposits: React.FC = () => {
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Deposit Type
                   </label>
-                  <select
+                  <ThemedSelect
                     value={type}
-                    onChange={e => setType(e.target.value as DepositType)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none"
-                  >
-                    <option value="FD">Fixed Deposit (FD)</option>
-                    <option value="RD">Recurring Deposit (RD)</option>
-                  </select>
+                    onChange={v => setType(v as DepositType)}
+                    options={[
+                      { value: 'FD', label: 'Fixed Deposit (FD)' },
+                      { value: 'RD', label: 'Recurring Deposit (RD)' },
+                    ]}
+                    buttonClassName="!py-2.5 !text-xs !font-medium"
+                  />
                 </div>
 
                 <div className="space-y-1">
