@@ -175,7 +175,7 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
     const rect = wrapper.getBoundingClientRect();
     const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
     const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
-    const minSize = 6;
+    const minSize = 1.5;
     const { x, y, w, h } = drag.origBox;
     let next: OcrBox = { x, y, w, h };
 

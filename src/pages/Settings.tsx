@@ -51,7 +51,7 @@ export const Settings: React.FC = () => {
     setLockTimeout,
     lockApp
   } = useAppLock();
-  const { syncStatus, triggerSync, db, isOnline } = useDatabase();
+  const { syncStatus, triggerSync, scheduleAutoSync, db, isOnline } = useDatabase();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -999,6 +999,7 @@ export const Settings: React.FC = () => {
                         const allRules = next.flatMap(r => r.rules);
                         setTrainRules(allRules);
                         localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(allRules));
+                        scheduleAutoSync();
                       }}
                       className="text-slate-400 hover:text-rose-500 text-xs font-bold px-1"
                       title="Delete trained receipt"
@@ -1057,6 +1058,7 @@ export const Settings: React.FC = () => {
             const flatRules = nextList.flatMap(r => r.rules);
             setTrainRules(flatRules);
             localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(flatRules));
+            scheduleAutoSync();
             setIsTrainModalOpen(false);
             setEditingTrainedId(null);
             setMsg({ text: 'Saved receipt OCR training (will sync to Google Drive).', type: 'success' });
