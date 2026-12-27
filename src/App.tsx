@@ -22,10 +22,12 @@ const ScrollManager: React.FC = () => {
   const { pathname } = useLocation();
   const positionsRef = useRef<Record<string, number>>({});
   const currentPathRef = useRef<string>(pathname);
+  const isRestoringRef = useRef<boolean>(false);
 
   useEffect(() => {
     const mainEl = document.querySelector('main');
     const onScroll = () => {
+      if (isRestoringRef.current) return;
       const top = mainEl ? mainEl.scrollTop : window.scrollY;
       positionsRef.current[currentPathRef.current] = top;
     };
@@ -42,6 +44,7 @@ const ScrollManager: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    isRestoringRef.current = true;
     currentPathRef.current = pathname;
     const saved = positionsRef.current[pathname] ?? 0;
     const applyScroll = () => {
@@ -54,7 +57,10 @@ const ScrollManager: React.FC = () => {
     };
     applyScroll();
     const raf = requestAnimationFrame(applyScroll);
-    const t = setTimeout(applyScroll, 80);
+    const t = setTimeout(() => {
+      applyScroll();
+      isRestoringRef.current = false;
+    }, 150);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(t);
