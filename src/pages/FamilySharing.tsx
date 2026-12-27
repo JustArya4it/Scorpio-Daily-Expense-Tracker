@@ -1668,7 +1668,7 @@ export const FamilySharing: React.FC = () => {
       {/* SLIDE-UP DRAWER 1: ADD FAMILY / FRIEND */}
       {isAddDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn"
           onClick={() => setIsAddDrawerOpen(false)}
         >
           <div
@@ -1766,7 +1766,7 @@ export const FamilySharing: React.FC = () => {
       {/* SLIDE-UP DRAWER 2: GRANT SHARING PERMISSION */}
       {isShareDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn"
           onClick={() => setIsShareDrawerOpen(false)}
         >
           <div
@@ -1884,7 +1884,7 @@ export const FamilySharing: React.FC = () => {
       {/* SLIDE-UP DRAWER 3: IMPORT SHARE CODE */}
       {isImportDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn"
           onClick={() => setIsImportDrawerOpen(false)}
         >
           <div

@@ -365,7 +365,7 @@ export const BugLogs: React.FC = () => {
       {/* Delete Confirmation Dialog */}
       {pendingDeleteEntry && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPendingDeleteEntry(null)}
         >
           <div
