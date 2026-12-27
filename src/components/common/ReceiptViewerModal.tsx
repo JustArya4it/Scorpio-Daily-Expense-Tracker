@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, AlertTriangle } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
@@ -160,15 +160,6 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setIsImageCollapsed(c => !c)}
-              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
-              title={isImageCollapsed ? 'Show Image' : 'Hide Image'}
-              aria-label={isImageCollapsed ? 'Show Image' : 'Hide Image'}
-            >
-              {isImageCollapsed ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
               onClick={() => setIsMaximized(m => !m)}
               className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
               title={isMaximized ? 'Restore' : 'Maximize'}
@@ -195,9 +186,8 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className={`${isImageCollapsed ? 'shrink-0 py-2 px-4' : 'flex-1 min-h-0 overflow-hidden p-3'} relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950`}>
-          {!isImageCollapsed && (
-            <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950">
+          <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
               <button
                 type="button"
                 onClick={handleDownload}
@@ -250,7 +240,6 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             />
               </div>
             </div>
-          )}
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
             <button
               type="button"
