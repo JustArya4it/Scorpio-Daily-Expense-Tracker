@@ -186,7 +186,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className="flex-1 min-h-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950">
+        <div className="h-52 shrink-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950">
           <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
               <button
                 type="button"
