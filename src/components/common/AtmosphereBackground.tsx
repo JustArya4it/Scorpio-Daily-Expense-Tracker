@@ -70,8 +70,9 @@ export const AtmosphereBackground: React.FC = () => {
       className={`pointer-events-none absolute inset-0 overflow-hidden select-none z-0 bg-gradient-to-br ${TIME_GRADIENTS[timeOfDay] || ''}`}
     >
       <style>{`
+        .atmos-anim { will-change: transform; }
         @media (prefers-reduced-motion: reduce) {
-          .atmos-anim { animation: none !important; }
+          .atmos-anim { animation: none !important; will-change: auto; }
         }
         @keyframes atmosTwinkle {
           0%, 100% { transform: scale(0.9); opacity: 0.35; }
@@ -89,6 +90,12 @@ export const AtmosphereBackground: React.FC = () => {
         @keyframes atmosPulse {
           0%, 100% { opacity: 0.22; transform: scale(1); }
           50% { opacity: 0.38; transform: scale(1.08); }
+        }
+        @keyframes atmosFlash {
+          0%, 92%, 100% { opacity: 0; }
+          94% { opacity: 0.22; }
+          96% { opacity: 0.05; }
+          98% { opacity: 0.16; }
         }
       `}</style>
 
@@ -154,6 +161,31 @@ export const AtmosphereBackground: React.FC = () => {
         </>
       )}
 
+      {festival === 'navratri' && (
+        <>
+          <div
+            className="atmos-anim absolute -top-10 -right-10 w-52 h-52 rounded-full bg-fuchsia-400/25 blur-3xl"
+            style={{ animation: 'atmosPulse 5.5s ease-in-out infinite' }}
+          />
+          {festivalDots.map((p, i) => {
+            const colors = ['bg-fuchsia-300/80', 'bg-amber-300/80', 'bg-rose-300/80', 'bg-orange-300/80'];
+            return (
+              <span
+                key={i}
+                className={`atmos-anim absolute rounded-full ${colors[i % colors.length]}`}
+                style={{
+                  left: `${p.left}%`,
+                  top: `${p.top}%`,
+                  width: `${p.size + 2}px`,
+                  height: `${p.size + 2}px`,
+                  animation: `atmosTwinkle ${p.duration}s ease-in-out ${p.delay}s infinite`,
+                }}
+              />
+            );
+          })}
+        </>
+      )}
+
       {(festival === 'independence-day' || festival === 'republic-day') && (
         <div className="absolute inset-x-0 top-0 h-1.5 flex opacity-70">
           <div className="flex-1 bg-orange-400/70" />
@@ -163,22 +195,32 @@ export const AtmosphereBackground: React.FC = () => {
       )}
 
       {/* Weather / Time-of-day atmosphere */}
-      {!festival && (weather === 'sunny' || (timeOfDay === 'morning' && weather !== 'rain')) && (
-        <div
-          className="atmos-anim absolute -top-14 -right-14 w-56 h-56 rounded-full bg-amber-300/30 blur-3xl"
-          style={{ animation: 'atmosPulse 6s ease-in-out infinite' }}
-        />
+      {!festival && (weather === 'sunny' || ((timeOfDay === 'morning' || timeOfDay === 'afternoon') && !weather)) && (
+        <>
+          <div
+            className="atmos-anim absolute -top-14 -right-14 w-56 h-56 rounded-full bg-amber-300/30 blur-3xl"
+            style={{ animation: 'atmosPulse 6s ease-in-out infinite' }}
+          />
+          <div
+            className="atmos-anim absolute -top-4 -right-4 w-28 h-28 rounded-full bg-yellow-100/25 blur-2xl"
+            style={{ animation: 'atmosPulse 4.8s ease-in-out 0.6s infinite' }}
+          />
+        </>
       )}
 
       {!festival && (weather === 'clear-night' || timeOfDay === 'night') && (
         <>
-          {/* Moonlight halo + subtle crescent moon */}
+          {/* Layered moonlight glow + softly lit crescent moon */}
           <div
-            className="atmos-anim absolute -top-6 -right-4 w-36 h-36 rounded-full bg-indigo-200/20 blur-3xl"
-            style={{ animation: 'atmosPulse 7s ease-in-out infinite' }}
+            className="atmos-anim absolute -top-10 -right-8 w-44 h-44 rounded-full bg-indigo-200/30 blur-3xl"
+            style={{ animation: 'atmosPulse 6s ease-in-out infinite' }}
+          />
+          <div
+            className="atmos-anim absolute top-0 right-1 w-20 h-20 rounded-full bg-white/25 blur-2xl"
+            style={{ animation: 'atmosPulse 4.5s ease-in-out 0.8s infinite' }}
           />
           <svg
-            className="absolute top-3.5 right-4 w-8 h-8 text-indigo-100/75 drop-shadow-[0_0_10px_rgba(224,231,255,0.65)]"
+            className="absolute top-3.5 right-4 w-9 h-9 text-amber-50/90 drop-shadow-[0_0_14px_rgba(224,231,255,0.95)]"
             viewBox="0 0 24 24"
             fill="currentColor"
           >
@@ -202,6 +244,12 @@ export const AtmosphereBackground: React.FC = () => {
 
       {!festival && (weather === 'rain' || weather === 'thunder') && (
         <>
+          {weather === 'thunder' && (
+            <div
+              className="atmos-anim absolute inset-0 bg-indigo-100"
+              style={{ animation: 'atmosFlash 7s ease-in-out infinite' }}
+            />
+          )}
           {raindrops.map((p, i) => (
             <span
               key={i}
@@ -235,10 +283,18 @@ export const AtmosphereBackground: React.FC = () => {
       )}
 
       {!festival && (weather === 'cloudy' || weather === 'fog') && (
-        <div
-          className="atmos-anim absolute top-2 w-60 h-16 rounded-full bg-slate-300/25 blur-2xl"
-          style={{ animation: 'atmosDrift 24s linear infinite' }}
-        />
+        <>
+          <div
+            className="atmos-anim absolute top-2 w-60 h-16 rounded-full bg-slate-300/25 blur-2xl"
+            style={{ animation: 'atmosDrift 24s linear infinite' }}
+          />
+          {weather === 'fog' && (
+            <div
+              className="atmos-anim absolute bottom-0 inset-x-0 h-16 bg-gradient-to-t from-slate-200/25 via-slate-300/10 to-transparent blur-xl"
+              style={{ animation: 'atmosPulse 7s ease-in-out infinite' }}
+            />
+          )}
+        </>
       )}
     </div>
   );
