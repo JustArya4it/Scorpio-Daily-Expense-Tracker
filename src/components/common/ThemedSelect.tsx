@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
@@ -29,6 +29,15 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [menuLeft, setMenuLeft] = useState<number>(8);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !rect || !menuRef.current) return;
+    const w = menuRef.current.offsetWidth;
+    const clampedLeft = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
+    setMenuLeft(clampedLeft);
+  }, [open, rect]);
 
   const selected = options.find(o => o.value === value);
   const displayText = selected ? selected.displayLabel ?? selected.label : placeholder;
@@ -51,9 +60,10 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
         <>
           <div className="fixed inset-0 z-[9990]" onClick={() => setOpen(false)} />
           <div
+            ref={menuRef}
             style={{
               position: 'fixed',
-              left: Math.max(8, Math.min(rect.left, window.innerWidth - 160 - 8)),
+              left: menuLeft,
               top:
                 window.innerHeight - rect.bottom >= 180
                   ? rect.bottom + 4
