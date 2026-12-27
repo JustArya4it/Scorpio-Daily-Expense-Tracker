@@ -133,15 +133,6 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={handleRotate90}
-              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Rotate 90° clockwise"
-              aria-label="Rotate image"
-            >
-              <RotateCw className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
               onClick={onCancel}
               className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               title="Cancel and retake"
@@ -254,22 +245,33 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-800 bg-slate-950/60">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
           <button
             type="button"
-            onClick={() => onSkip(imageUrl)}
-            className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200"
+            onClick={handleRotate90}
+            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+            title="Rotate 90° clockwise"
+            aria-label="Rotate image"
           >
-            Use Original
+            <RotateCw className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={handleApplyCrop}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Check className="w-3.5 h-3.5" />
-            Crop &amp; Use
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onSkip(imageUrl)}
+              className="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+            >
+              Use Original
+            </button>
+            <button
+              type="button"
+              onClick={handleApplyCrop}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              <Check className="w-3.5 h-3.5" />
+              Crop &amp; Use
+            </button>
+          </div>
         </div>
       </div>
     </div>
