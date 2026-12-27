@@ -32,6 +32,7 @@ import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { ReceiptDiscrepancyBadge } from '../components/common/ReceiptDiscrepancyBadge';
 import { ThemedSelect } from '../components/common/ThemedSelect';
+import { ThemedDatePicker } from '../components/common/ThemedDatePicker';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
@@ -1046,12 +1047,10 @@ export const Expenses: React.FC = () => {
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Date *
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <ThemedDatePicker
                     value={date}
-                    onChange={e => setDate(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    onChange={setDate}
+                    buttonClassName="py-2.5 text-xs font-medium"
                   />
                 </div>
               </div>
@@ -1128,13 +1127,10 @@ export const Expenses: React.FC = () => {
                       <label className="text-[11px] font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-200">
                         Expected Return Date *
                       </label>
-                      <input
-                        type="date"
-                        required
-                        min={date}
+                      <ThemedDatePicker
                         value={returnDate}
-                        onChange={e => setReturnDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        onChange={setReturnDate}
+                        buttonClassName="py-2 text-xs bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-800"
                       />
                     </div>
                   </div>

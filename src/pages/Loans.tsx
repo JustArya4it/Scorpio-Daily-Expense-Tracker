@@ -20,6 +20,7 @@ import { formatCurrency, formatDate, calculateEMI, getTodayDateString } from '..
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { ThemedSelect } from '../components/common/ThemedSelect';
+import { ThemedDatePicker } from '../components/common/ThemedDatePicker';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
 
@@ -518,12 +519,10 @@ export const Loans: React.FC = () => {
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Start Date
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <ThemedDatePicker
                     value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                    onChange={setStartDate}
+                    buttonClassName="py-2 text-xs"
                   />
                 </div>
 
@@ -604,12 +603,10 @@ export const Loans: React.FC = () => {
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                     Payment Date
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <ThemedDatePicker
                     value={emiDate}
-                    onChange={e => setEmiDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                    onChange={setEmiDate}
+                    buttonClassName="py-2 text-xs"
                   />
                 </div>
               </div>
