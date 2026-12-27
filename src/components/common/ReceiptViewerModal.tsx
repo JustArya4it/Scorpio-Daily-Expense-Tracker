@@ -197,7 +197,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         {/* Image Display */}
         <div className={`${isImageCollapsed ? 'shrink-0 py-2 px-4' : 'flex-1 min-h-0 overflow-hidden p-3'} relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950`}>
           {!isImageCollapsed && (
-            <div className="relative w-full flex-1 min-h-0 flex flex-col">
+            <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
               <button
                 type="button"
                 onClick={handleDownload}
@@ -246,7 +246,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 transform: `rotate(${rotation}deg)`,
                 width: `${zoom * 100}%`,
               }}
-              className="max-w-none h-auto block mx-auto rounded-lg transition-transform duration-150"
+              className="max-w-none h-auto block mx-auto transition-transform duration-150"
             />
               </div>
             </div>
