@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
 export interface ThemedSelectOption {
@@ -46,9 +47,9 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
         <span className="truncate">{displayText}</span>
         <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
       </button>
-      {open && rect && (
+      {open && rect && createPortal(
         <>
-          <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-[9990]" onClick={() => setOpen(false)} />
           <div
             style={{
               position: 'fixed',
@@ -63,7 +64,7 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
                   : undefined,
               minWidth: Math.max(rect.width, 150),
             }}
-            className="z-[100] max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1"
+            className="z-[9999] max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1"
           >
             {options.map(opt => (
               <button
@@ -83,7 +84,8 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
               </button>
             ))}
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   );

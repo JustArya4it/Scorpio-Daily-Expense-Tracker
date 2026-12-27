@@ -34,6 +34,7 @@ import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { CategorySettingsSection } from '../components/settings/CategorySettingsSection';
 import { getGeminiApiKey, setGeminiApiKey } from '../utils/itemRecognition';
+import { ThemedSelect } from '../components/common/ThemedSelect';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
 import { UserAvatar } from '../components/common/UserAvatar';
@@ -632,10 +633,9 @@ export const Settings: React.FC = () => {
 
         {installedUpiApps.length > 0 ? (
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <select
+            <ThemedSelect
               value={defaultUpiPref?.packageName || ''}
-              onChange={(e) => {
-                const pkg = e.target.value;
+              onChange={(pkg) => {
                 if (!pkg) {
                   saveDefaultUpiApp(user.email, null);
                   setDefaultUpiPref(null);
@@ -655,15 +655,16 @@ export const Settings: React.FC = () => {
                   type: 'success'
                 });
               }}
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="">Always Ask (Choose UPI App every time)</option>
-              {installedUpiApps.map((app) => (
-                <option key={app.packageName} value={app.packageName}>
-                  {app.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Always Ask (Choose UPI App every time)' },
+                ...installedUpiApps.map((app) => ({
+                  value: app.packageName,
+                  label: app.label,
+                })),
+              ]}
+              className="flex-1"
+              buttonClassName="!py-2.5 !text-xs !font-semibold"
+            />
 
             {defaultUpiPref && (
               <button

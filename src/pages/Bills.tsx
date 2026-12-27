@@ -26,6 +26,7 @@ import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment }
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { ThemedSelect } from '../components/common/ThemedSelect';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
@@ -918,15 +919,15 @@ export const Bills: React.FC = () => {
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Bill Type
                   </label>
-                  <select
+                  <ThemedSelect
                     value={billType}
-                    onChange={e => setBillType(e.target.value as BillType)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-medium focus:outline-none"
-                  >
-                    {getCategoriesForGroup(user?.email || 'guest', 'bills', BILL_TYPES).map(bt => (
-                      <option key={bt} value={bt}>{bt}</option>
-                    ))}
-                  </select>
+                    onChange={v => setBillType(v as BillType)}
+                    options={getCategoriesForGroup(user?.email || 'guest', 'bills', BILL_TYPES).map(bt => ({
+                      value: bt,
+                      label: bt,
+                    }))}
+                    buttonClassName="!py-2.5 !text-xs !font-medium"
+                  />
                 </div>
               </div>
 
@@ -1193,16 +1194,17 @@ export const Bills: React.FC = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">Payment Mode</label>
-                  <select
+                  <ThemedSelect
                     value={paymentMode}
-                    onChange={e => setPaymentMode(e.target.value as PaymentMode)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  >
-                    <option value="UPI">UPI</option>
-                    <option value="NetBanking">NetBanking</option>
-                    <option value="Card">Debit Card</option>
-                    <option value="Cash">Cash</option>
-                  </select>
+                    onChange={v => setPaymentMode(v as PaymentMode)}
+                    options={[
+                      { value: 'UPI', label: 'UPI' },
+                      { value: 'NetBanking', label: 'NetBanking' },
+                      { value: 'Card', label: 'Debit Card' },
+                      { value: 'Cash', label: 'Cash' },
+                    ]}
+                    buttonClassName="!text-xs"
+                  />
                 </div>
               </div>
 
