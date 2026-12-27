@@ -239,7 +239,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 transform: `rotate(${rotation}deg)`,
                 width: zoom > 1 ? `${zoom * 100}%` : undefined,
               }}
-              className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[45vh] max-h-full object-contain' : 'max-h-full max-w-full object-contain'} rounded-lg transition-transform duration-150`}
+              className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[42vh] max-h-[42vh] object-contain' : 'max-h-[42vh] max-w-full w-auto h-auto object-contain'} rounded-lg transition-transform duration-150`}
             />
               </div>
             </div>
