@@ -25,20 +25,12 @@ const ScrollManager: React.FC = () => {
   const isRestoringRef = useRef<boolean>(false);
 
   useEffect(() => {
-    const mainEl = document.querySelector('main');
     const onScroll = () => {
       if (isRestoringRef.current) return;
-      const top = mainEl ? mainEl.scrollTop : window.scrollY;
-      positionsRef.current[currentPathRef.current] = top;
+      positionsRef.current[currentPathRef.current] = window.scrollY;
     };
-    if (mainEl) {
-      mainEl.addEventListener('scroll', onScroll, { passive: true });
-    }
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      if (mainEl) {
-        mainEl.removeEventListener('scroll', onScroll);
-      }
       window.removeEventListener('scroll', onScroll);
     };
   }, []);
@@ -48,12 +40,9 @@ const ScrollManager: React.FC = () => {
     currentPathRef.current = pathname;
     const saved = positionsRef.current[pathname] ?? 0;
     const applyScroll = () => {
+      window.scrollTo({ top: saved, left: 0, behavior: 'auto' });
       const mainEl = document.querySelector('main');
-      if (mainEl) {
-        mainEl.scrollTop = saved;
-      } else {
-        window.scrollTo(0, saved);
-      }
+      if (mainEl) mainEl.scrollTop = 0;
     };
     applyScroll();
     const raf = requestAnimationFrame(applyScroll);
