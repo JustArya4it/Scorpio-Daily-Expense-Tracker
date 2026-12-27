@@ -44,9 +44,9 @@ interface ReceiptViewerModalProps {
 export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl, onDeleteReceipt, expectedTotal }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
-  const [imageHeight, setImageHeight] = useState(220);
+  const [imageHeight, setImageHeight] = useState(440);
   const dragStartYRef = React.useRef<number | null>(null);
-  const dragStartHeightRef = React.useRef<number>(220);
+  const dragStartHeightRef = React.useRef<number>(440);
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
