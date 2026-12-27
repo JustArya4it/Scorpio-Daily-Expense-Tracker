@@ -195,9 +195,9 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className={`${isImageCollapsed ? 'shrink-0 py-2 px-4' : 'flex-1 overflow-auto p-4'} relative flex flex-col items-center justify-center gap-3 bg-slate-100 dark:bg-slate-950`}>
+        <div className={`${isImageCollapsed ? 'shrink-0 py-2 px-4' : 'flex-1 min-h-0 overflow-hidden p-3'} relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950`}>
           {!isImageCollapsed && (
-            <div className="relative w-full">
+            <div className="relative w-full flex-1 min-h-0 flex flex-col">
               <button
                 type="button"
                 onClick={handleDownload}
@@ -208,7 +208,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 <Download className="w-4 h-4" />
               </button>
               <div
-                className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
+                className={`w-full flex-1 min-h-0 overflow-auto touch-pan-x touch-pan-y ${
                   zoom > 1 ? 'block' : 'flex items-center justify-center'
                 }`}
             onTouchStart={e => {
