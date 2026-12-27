@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { X, ZoomIn, ZoomOut, Plus, Trash2, Check, Pencil } from 'lucide-react';
+import { X, ZoomIn, ZoomOut, Plus, Trash2, Check, Pencil, ScanText, Loader2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { ThemedSelect } from './ThemedSelect';
 
@@ -78,6 +78,9 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
   const [isEditingBox, setIsEditingBox] = useState(false);
   const [draftRule, setDraftRule] = useState<OcrRuleEntry | null>(null);
   const [isNewDraft, setIsNewDraft] = useState(false);
+  const [isTestingOcr, setIsTestingOcr] = useState(false);
+  const [ocrTestResult, setOcrTestResult] = useState<string | null>(null);
+  const [ocrTestError, setOcrTestError] = useState<string | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const imgWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -142,10 +145,50 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
     setIsEditingBox(true);
   };
 
+  const handleRunBoxOcr = async () => {
+    if (!draftRule?.box || isTestingOcr) return;
+    setIsTestingOcr(true);
+    setOcrTestResult(null);
+    setOcrTestError(null);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to load receipt image'));
+        el.src = imageDataUrl;
+      });
+      const sx = Math.max(0, (draftRule.box.x / 100) * img.naturalWidth);
+      const sy = Math.max(0, (draftRule.box.y / 100) * img.naturalHeight);
+      const sw = Math.max(1, (draftRule.box.w / 100) * img.naturalWidth);
+      const sh = Math.max(1, (draftRule.box.h / 100) * img.naturalHeight);
+
+      const scale = sw < 300 || sh < 80 ? 2 : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(sw * scale);
+      canvas.height = Math.round(sh * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas not supported');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+      const Tesseract = await import('tesseract.js');
+      const result = await Tesseract.recognize(canvas, 'eng');
+      const text = (result?.data?.text || '').replace(/\s+/g, ' ').trim();
+      setOcrTestResult(text || '');
+    } catch (err) {
+      setOcrTestError(err instanceof Error ? err.message : 'OCR failed');
+    } finally {
+      setIsTestingOcr(false);
+    }
+  };
+
   const handleCancelEdit = () => {
     setDraftRule(null);
     setIsNewDraft(false);
     setIsEditingBox(false);
+    setOcrTestResult(null);
+    setOcrTestError(null);
   };
 
   const handleConfirmEdit = () => {
@@ -162,6 +205,8 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
     setDraftRule(null);
     setIsNewDraft(false);
     setIsEditingBox(false);
+    setOcrTestResult(null);
+    setOcrTestError(null);
   };
 
   const handleDeleteSelected = () => {
@@ -455,22 +500,67 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2">
+            {(ocrTestResult !== null || ocrTestError) && (
+              <div
+                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] border ${
+                  ocrTestError
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                    : ocrTestResult
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
+                }`}
+              >
+                <span className="truncate">
+                  {ocrTestError
+                    ? ocrTestError
+                    : ocrTestResult
+                    ? `Read: "${ocrTestResult}"`
+                    : 'No text detected in this box.'}
+                </span>
+                {ocrTestResult && (
+                  <button
+                    type="button"
+                    onClick={() => setDraftRule(prev => (prev ? { ...prev, keyword: ocrTestResult } : prev))}
+                    className="shrink-0 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold"
+                  >
+                    Use
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={handleCancelEdit}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={handleRunBoxOcr}
+                disabled={isTestingOcr || !draftRule.box}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50"
               >
-                Cancel
+                {isTestingOcr ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ScanText className="w-3.5 h-3.5" />
+                )}
+                {isTestingOcr ? 'Reading...' : 'Run OCR'}
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmEdit}
-                disabled={!draftRule.keyword.trim()}
-                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-40"
-              >
-                Done
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmEdit}
+                  disabled={!draftRule.keyword.trim()}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-40"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         )}
