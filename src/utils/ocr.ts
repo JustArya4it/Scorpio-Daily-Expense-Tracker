@@ -44,7 +44,9 @@ export async function performOCR(imageSource: File | string, onProgress?: (progr
  */
 export function normalizeOcrCurrencyText(text: string): string {
   if (!text) return '';
-  return text.replace(/(^|[\s(:=\-])(?:[zZ¥£€])\s*(?=[0-9])/g, '$1₹ ');
+  return text
+    .replace(/(^|[\s(:=\-])(?:[zZ¥£€])\s*(?=[0-9])/g, '$1₹ ')
+    .replace(/(^|[\s(:=\-])2\s+(?=[0-9])/g, '$1₹ ');
 }
 
 /**
