@@ -28,7 +28,7 @@ export const ReceiptDiscrepancyBadge: React.FC<ReceiptDiscrepancyBadgeProps> = (
       title={`Sum of items across ${receipts.length} receipt(s) is ₹${itemsSum.toFixed(0)}, expected ₹${expectedTotal.toFixed(0)}`}
     >
       <AlertTriangle className="w-3 h-3 shrink-0" />
-      Items ₹{itemsSum.toFixed(0)} ≠ ₹{expectedTotal.toFixed(0)}
+      Items ₹{itemsSum.toFixed(0)}
     </span>
   );
 };
