@@ -44,9 +44,9 @@ interface ReceiptViewerModalProps {
 export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl, onDeleteReceipt, expectedTotal }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
-  const [imageHeight, setImageHeight] = useState(440);
+  const [imageHeightVh, setImageHeightVh] = useState(35);
   const dragStartYRef = React.useRef<number | null>(null);
-  const dragStartHeightRef = React.useRef<number>(440);
+  const dragStartHeightVhRef = React.useRef<number>(35);
   const [items, setItems] = useState<ReceiptItemTag[]>(receipt?.detectedItems || []);
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
@@ -189,7 +189,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* Image Display */}
         <div
-          style={{ height: imageHeight }}
+          style={{ height: `${imageHeightVh}vh` }}
           className="shrink-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950"
         >
           <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
@@ -311,13 +311,12 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           aria-label="Resize image area"
           onTouchStart={e => {
             dragStartYRef.current = e.touches[0].clientY;
-            dragStartHeightRef.current = imageHeight;
+            dragStartHeightVhRef.current = imageHeightVh;
           }}
           onTouchMove={e => {
             if (dragStartYRef.current === null) return;
-            const delta = e.touches[0].clientY - dragStartYRef.current;
-            const maxH = Math.floor(window.innerHeight * 0.7);
-            setImageHeight(Math.max(0, Math.min(maxH, dragStartHeightRef.current + delta)));
+            const deltaVh = ((e.touches[0].clientY - dragStartYRef.current) / window.innerHeight) * 100;
+            setImageHeightVh(Math.max(0, Math.min(70, dragStartHeightVhRef.current + deltaVh)));
           }}
           onTouchEnd={() => {
             dragStartYRef.current = null;
@@ -325,12 +324,11 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
           onMouseDown={e => {
             e.preventDefault();
             dragStartYRef.current = e.clientY;
-            dragStartHeightRef.current = imageHeight;
+            dragStartHeightVhRef.current = imageHeightVh;
             const onMove = (ev: MouseEvent) => {
               if (dragStartYRef.current === null) return;
-              const delta = ev.clientY - dragStartYRef.current;
-              const maxH = Math.floor(window.innerHeight * 0.7);
-              setImageHeight(Math.max(0, Math.min(maxH, dragStartHeightRef.current + delta)));
+              const deltaVh = ((ev.clientY - dragStartYRef.current) / window.innerHeight) * 100;
+              setImageHeightVh(Math.max(0, Math.min(70, dragStartHeightVhRef.current + deltaVh)));
             };
             const onUp = () => {
               dragStartYRef.current = null;
