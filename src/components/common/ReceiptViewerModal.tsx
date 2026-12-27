@@ -222,7 +222,16 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
                 const dy = e.touches[0].clientY - e.touches[1].clientY;
                 const dist = Math.hypot(dx, dy);
-                const nextZoom = Math.max(0.3, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
+                const container = e.currentTarget;
+                const img = container.querySelector('img');
+                let minZoom = 1;
+                if (img && img.naturalWidth > 0 && img.naturalHeight > 0 && container.clientWidth > 0 && container.clientHeight > 0) {
+                  const fullWidthHeight = container.clientWidth * (img.naturalHeight / img.naturalWidth);
+                  if (fullWidthHeight > container.clientHeight) {
+                    minZoom = container.clientHeight / fullWidthHeight;
+                  }
+                }
+                const nextZoom = Math.max(minZoom, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
                 setZoom(nextZoom);
               }
             }}
