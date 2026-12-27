@@ -989,7 +989,14 @@ export const Expenses: React.FC = () => {
                 {editingExpense ? 'Edit Expense' : 'Add Daily Expense'}
               </h3>
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setEditingExpense(null);
+                  setAmount('');
+                  setNotes('');
+                  setPaidTo('');
+                  setReceipts([]);
+                }}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-5 h-5" />
@@ -1264,7 +1271,14 @@ export const Expenses: React.FC = () => {
               <div className="shrink-0 px-6 py-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => {
+                  setIsModalOpen(false);
+                  setEditingExpense(null);
+                  setAmount('');
+                  setNotes('');
+                  setPaidTo('');
+                  setReceipts([]);
+                }}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   Cancel
