@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Sun, Moon, Cloud, CloudRain, CloudLightning, CloudFog, Snowflake, Sparkles } from 'lucide-react';
 import { fetchAtmosphere, getTimeOfDay, isAtmosphereEnabled, type AtmosphereState } from '../../utils/weatherAtmosphere';
 
 const TIME_GRADIENTS: Record<string, string> = {
@@ -36,13 +37,50 @@ export const AtmosphereBackground: React.FC = () => {
 
   if (!enabled) return null;
 
-  const { weather, festival, timeOfDay } = state;
+  const { weather, temperatureC, festival, timeOfDay } = state;
+
+  const badgeIcon = (() => {
+    if (festival) return <Sparkles className="w-3 h-3 text-amber-200" />;
+    switch (weather) {
+      case 'rain':
+        return <CloudRain className="w-3 h-3 text-sky-200" />;
+      case 'thunder':
+        return <CloudLightning className="w-3 h-3 text-amber-200" />;
+      case 'snow':
+        return <Snowflake className="w-3 h-3 text-sky-100" />;
+      case 'cloudy':
+        return <Cloud className="w-3 h-3 text-slate-200" />;
+      case 'fog':
+        return <CloudFog className="w-3 h-3 text-slate-200" />;
+      case 'clear-night':
+        return <Moon className="w-3 h-3 text-indigo-200" />;
+      default:
+        return timeOfDay === 'night'
+          ? <Moon className="w-3 h-3 text-indigo-200" />
+          : <Sun className="w-3 h-3 text-amber-200" />;
+    }
+  })();
+
+  const timeLabel = timeOfDay.charAt(0).toUpperCase() + timeOfDay.slice(1);
+  const festivalLabel = festival
+    ? festival.replace('-', ' ').replace(/\b\w/g, c => c.toUpperCase())
+    : null;
+  const badgeText = festivalLabel
+    ? festivalLabel
+    : temperatureC !== null
+    ? `${timeLabel} • ${Math.round(temperatureC)}°C`
+    : timeLabel;
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 overflow-hidden select-none z-0 bg-gradient-to-br ${TIME_GRADIENTS[timeOfDay] || ''} opacity-75 dark:opacity-60`}
+      className={`pointer-events-none absolute inset-0 overflow-hidden select-none z-0 bg-gradient-to-br ${TIME_GRADIENTS[timeOfDay] || ''} opacity-95`}
     >
+      {/* Compact status pill */}
+      <div className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-semibold text-white/95 shadow-sm">
+        {badgeIcon}
+        <span>{badgeText}</span>
+      </div>
       <style>{`
         @media (prefers-reduced-motion: reduce) {
           .atmos-anim { animation: none !important; }
