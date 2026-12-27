@@ -28,6 +28,7 @@ import {
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
+import { AtmosphereBackground } from '../components/common/AtmosphereBackground';
 
 export const Dashboard: React.FC = () => {
   const { db, incomingRequests } = useDatabase();
@@ -112,6 +113,7 @@ export const Dashboard: React.FC = () => {
     <div className="space-y-6">
       {/* Welcome Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-900 text-white shadow-xl shadow-emerald-900/10 relative overflow-hidden">
+        <AtmosphereBackground />
         <div className="relative z-10 space-y-2">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-semibold uppercase tracking-wider">
