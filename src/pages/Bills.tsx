@@ -36,6 +36,7 @@ import { AutoTextarea } from '../components/common/AutoTextarea';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { UpiPaySection, UpiSmsQuickFill, type UpiNotice } from '../components/common/UpiPaymentWidgets';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
+import { scheduleBillReminder, cancelBillReminder } from '../utils/notifications';
 import type { ParsedBankOrUpiDetails, ParsedUpiUri } from '../utils/upiParser';
 
 const BILL_TYPES: BillType[] = [
@@ -238,6 +239,7 @@ export const Bills: React.FC = () => {
     };
 
     if (editingBill?.id) {
+      const nextStatus = markAsAlreadyPaid ? 'Paid' : editingBill.status === 'Paid' ? 'Pending' : editingBill.status;
       await updateBill(editingBill.id, {
         billerName: billerName.trim(),
         billType,
@@ -247,18 +249,34 @@ export const Bills: React.FC = () => {
         dueDate,
         totalDue: parsedTotal,
         minDue: minDue ? parseFloat(minDue) : undefined,
-        status: markAsAlreadyPaid ? 'Paid' : editingBill.status === 'Paid' ? 'Pending' : editingBill.status,
+        status: nextStatus,
         paymentDate: markAsAlreadyPaid ? (editingBill.paymentDate || today) : undefined,
         paymentMode: markAsAlreadyPaid ? newBillPaymentMode : undefined,
         notes: notes.trim() || undefined,
         receipts
+      });
+      void scheduleBillReminder({
+        id: editingBill.id,
+        title: billerName.trim(),
+        totalDue: parsedTotal,
+        dueDate,
+        status: nextStatus,
       });
       setEditingBill(null);
       setIsModalOpen(false);
       return;
     }
 
-    await db.bills.add(record);
+    const newId = await db.bills.add(record);
+    if (newId !== undefined) {
+      void scheduleBillReminder({
+        id: newId,
+        title: record.billerName,
+        totalDue: record.totalDue,
+        dueDate: record.dueDate,
+        status: record.status,
+      });
+    }
     scheduleAutoSync();
     setIsModalOpen(false);
     return true;
@@ -325,6 +343,7 @@ export const Bills: React.FC = () => {
       const existing = await db.bills.get(id);
       if (existing) recordDeletedKey('bills', existing.createdAt);
       await db.bills.delete(id);
+      void cancelBillReminder(id);
       scheduleAutoSync();
     }
   };

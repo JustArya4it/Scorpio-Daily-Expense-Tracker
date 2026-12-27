@@ -27,6 +27,7 @@ import { ThemedDatePicker } from '../components/common/ThemedDatePicker';
 import { TagInput } from '../components/common/TagInput';
 import { PeriodFilter } from '../components/common/PeriodFilter';
 import { createInitialPeriod, isDateInPeriod, type PeriodFilterState } from '../utils/period';
+import { scheduleDepositReminder, cancelDepositReminder } from '../utils/notifications';
 
 export const Deposits: React.FC = () => {
   const { db, scheduleAutoSync } = useDatabase();
@@ -47,6 +48,7 @@ export const Deposits: React.FC = () => {
   const [maturityDate, setMaturityDate] = useState('');
   const [expectedMaturityValue, setExpectedMaturityValue] = useState('');
   const [autoRenewal, setAutoRenewal] = useState(false);
+  const [enableMaturityAlert, setEnableMaturityAlert] = useState(true);
   const [notes, setNotes] = useState('');
   const [certificates, setCertificates] = useState<ReceiptAttachment[]>([]);
 
@@ -121,7 +123,18 @@ export const Deposits: React.FC = () => {
       updatedAt: now
     };
 
-    await db.deposits.add(record);
+    const newId = await db.deposits.add(record);
+    if (enableMaturityAlert && newId !== undefined) {
+      void scheduleDepositReminder({
+        id: newId,
+        bankName: record.bankName,
+        type: record.type,
+        principalAmount: record.depositAmount,
+        maturityAmount: record.expectedMaturityValue,
+        maturityDate: record.maturityDate,
+        status: record.status,
+      });
+    }
     scheduleAutoSync();
     setIsModalOpen(false);
   };
@@ -130,6 +143,7 @@ export const Deposits: React.FC = () => {
     if (!id) return;
     if (confirm('Delete this deposit record?')) {
       await db.deposits.delete(id);
+      void cancelDepositReminder(id);
       scheduleAutoSync();
     }
   };
@@ -184,6 +198,7 @@ export const Deposits: React.FC = () => {
             setMaturityDate('');
             setExpectedMaturityValue('');
             setAutoRenewal(false);
+            setEnableMaturityAlert(true);
             setNotes('');
             setCertificates([]);
             setIsModalOpen(true);
@@ -566,17 +581,31 @@ export const Deposits: React.FC = () => {
                   />
                 </div>
 
-                <div className="pt-4 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="autoRenewal"
-                    checked={autoRenewal}
-                    onChange={e => setAutoRenewal(e.target.checked)}
-                    className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
-                  />
-                  <label htmlFor="autoRenewal" className="text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
-                    Auto-Renew on Maturity
-                  </label>
+                <div className="pt-4 flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="autoRenewal"
+                      checked={autoRenewal}
+                      onChange={e => setAutoRenewal(e.target.checked)}
+                      className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                    />
+                    <label htmlFor="autoRenewal" className="text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+                      Auto-Renew on Maturity
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="enableMaturityAlert"
+                      checked={enableMaturityAlert}
+                      onChange={e => setEnableMaturityAlert(e.target.checked)}
+                      className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500"
+                    />
+                    <label htmlFor="enableMaturityAlert" className="text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+                      Enable Maturity Alert
+                    </label>
+                  </div>
                 </div>
               </div>
 
