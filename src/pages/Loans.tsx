@@ -12,7 +12,9 @@ import {
   FileCheck,
   ChevronDown,
   ChevronUp,
-  User
+  User,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { useDatabase } from '../context/DatabaseContext';
 import type { LoanRecord, EMILog, PaymentMode, ReceiptAttachment } from '../types';
@@ -32,6 +34,7 @@ export const Loans: React.FC = () => {
 
   // Add Loan Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isModalMaximized, setIsModalMaximized] = useState(false);
   const [loanName, setLoanName] = useState('');
   const [lender, setLender] = useState('');
   const [tag, setTag] = useState('');
@@ -384,16 +387,26 @@ export const Loans: React.FC = () => {
 
       {/* Add Loan Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className={`fixed inset-0 z-50 flex items-center justify-center ${isModalMaximized ? 'p-0' : 'p-4'} bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn`}>
+          <div className={`relative w-full bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col ${isModalMaximized ? 'h-screen max-w-none max-h-none rounded-none' : 'max-w-lg rounded-3xl max-h-[92vh]'}`}>
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">Add Loan Account</h3>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsModalMaximized(m => !m)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  title={isModalMaximized ? 'Restore' : 'Maximize'}
+                >
+                  {isModalMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+                <button
+                  onClick={() => { setIsAddModalOpen(false); setIsModalMaximized(false); }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleCreateLoan} className="p-6 overflow-y-auto space-y-4">

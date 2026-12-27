@@ -18,7 +18,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Pencil,
-  CopyPlus
+  CopyPlus,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getCategoriesForGroup, getDefaultCategory } from '../utils/customCategories';
@@ -63,6 +65,7 @@ export const HealthTracker: React.FC = () => {
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalMaximized, setIsModalMaximized] = useState(false);
 
   useEffect(() => {
     const checkQuickAdd = () => {
@@ -661,27 +664,38 @@ export const HealthTracker: React.FC = () => {
 
       {/* Add Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="relative isolate w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+        <div className={`fixed inset-0 z-50 flex items-center justify-center ${isModalMaximized ? 'p-0' : 'p-4'} bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn`}>
+          <div className={`relative isolate w-full bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col ${isModalMaximized ? 'h-screen max-w-none max-h-none rounded-none' : 'max-w-lg rounded-3xl max-h-[90vh]'}`}>
             
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
               <div className="flex items-center gap-2">
                 <HeartPulse className="w-5 h-5 text-rose-500" />
                 <h3 className="font-bold text-base text-slate-900 dark:text-white">Log Health & Medical Bill</h3>
               </div>
-              <button
-                onClick={() => {
-                  setIsModalOpen(false);
-                  setEditingHealth(null);
-                  setAmount('');
-                  setNotes('');
-                  setPaidTo('');
-                  setReceipts([]);
-                }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsModalMaximized(m => !m)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  title={isModalMaximized ? 'Restore' : 'Maximize'}
+                >
+                  {isModalMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+                <button
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setIsModalMaximized(false);
+                    setEditingHealth(null);
+                    setAmount('');
+                    setNotes('');
+                    setPaidTo('');
+                    setReceipts([]);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
