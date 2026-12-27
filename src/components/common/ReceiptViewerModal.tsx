@@ -148,20 +148,20 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center ${isMaximized ? 'p-0' : 'p-4'} bg-black/80 backdrop-blur-sm animate-fadeIn`}>
-      <div className={`relative w-full bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden flex flex-col ${isMaximized ? 'h-screen max-w-none max-h-none rounded-none' : 'max-w-3xl rounded-2xl max-h-[90vh]'}`}>
+      <div className={`relative w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col ${isMaximized ? 'h-screen max-w-none max-h-none rounded-none' : 'max-w-3xl rounded-2xl max-h-[90vh]'}`}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-950/60">
-          <div>
-            <h3 className="text-sm font-semibold truncate max-w-xs sm:max-w-md">{receipt.name}</h3>
-            <p className="text-[11px] text-slate-400">
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold truncate">{receipt.name}</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Uploaded {new Date(receipt.uploadedAt).toLocaleDateString()}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setIsMaximized(m => !m)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
               title={isMaximized ? 'Restore' : 'Maximize'}
             >
               {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -170,7 +170,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               <button
                 type="button"
                 onClick={onDeleteReceipt}
-                className="p-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/50 transition"
+                className="p-2 rounded-lg text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
                 title="Delete receipt image"
               >
                 <Trash2 className="w-4 h-4" />
@@ -178,14 +178,14 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             )}
             <button
               onClick={handleDownload}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
               title="Download image"
             >
               <Download className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -235,14 +235,14 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             <button
               type="button"
               onClick={() => setIsImageCollapsed(c => !c)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm"
             >
               {isImageCollapsed ? 'Show Image' : 'Hide Image'}
             </button>
             <button
               type="button"
               onClick={() => setIsOcrOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/30 text-emerald-400 text-xs font-semibold hover:bg-emerald-600/50 transition border border-emerald-500/30"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-600/50 transition border border-emerald-300 dark:border-emerald-500/30"
             >
               <Sparkles className="w-3.5 h-3.5" />
               OCR
@@ -251,7 +251,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               type="button"
               onClick={handleRotate90}
               disabled={rotating}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition border border-slate-700 disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm disabled:opacity-50"
             >
               {rotating ? 'Rotating...' : 'Rotate 90°'}
             </button>
@@ -260,7 +260,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 type="button"
                 onClick={handleRunGemini}
                 disabled={recognizing}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600/30 text-amber-300 text-xs font-semibold hover:bg-amber-600/50 transition border border-amber-500/30 disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-600/30 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-100 dark:hover:bg-amber-600/50 transition border border-amber-300 dark:border-amber-500/30 disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {recognizing ? 'Identifying...' : 'Gemini'}
@@ -288,7 +288,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 }
               }}
               disabled={resetting}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/30 text-indigo-300 text-xs font-semibold hover:bg-indigo-600/50 transition border border-indigo-500/30 disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-600/50 transition border border-indigo-300 dark:border-indigo-500/30 disabled:opacity-50"
               title="Clear detected items and re-scan OCR"
             >
               {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -303,17 +303,6 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" /> Identified Items &amp; Quantities
             </span>
-            {typeof expectedTotal === 'number' && expectedTotal > 0 && (() => {
-              const itemsSum = items.reduce((acc, it) => acc + (parseFloat(it.amount || '') || 0), 0);
-              const hasAnyAmt = items.some(it => (parseFloat(it.amount || '') || 0) > 0);
-              if (!hasAnyAmt || Math.abs(itemsSum - expectedTotal) < 0.01) return null;
-              return (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-[10px] font-semibold text-amber-300">
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
-                  Items ₹{itemsSum.toFixed(0)} ≠ ₹{expectedTotal.toFixed(0)}
-                </span>
-              );
-            })()}
           </div>
           {items.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -343,7 +332,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                         next[idx] = { ...item, quantity: e.target.value };
                         updateItemsState(next);
                       }}
-                      className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                      className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                     />
                     <UnitSelect
                       value={(item as { unit?: string }).unit || ''}
@@ -363,7 +352,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                         next[idx] = { ...item, amount: e.target.value };
                         updateItemsState(next);
                       }}
-                      className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                      className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
@@ -414,7 +403,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               value={newItemLabel}
               onChange={e => setNewItemLabel(e.target.value)}
               placeholder="Item type (e.g. Tomato)"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
             />
             <div className="flex items-center gap-1.5">
               <input
@@ -422,7 +411,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 value={newItemQty}
                 onChange={e => setNewItemQty(e.target.value)}
                 placeholder="Qty"
-                className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                className="w-16 min-w-0 px-2 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
               />
               <UnitSelect value={newItemUnit} onChange={setNewItemUnit} />
               <input
@@ -431,7 +420,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 value={newItemAmount}
                 onChange={e => setNewItemAmount(e.target.value)}
                 placeholder="₹ Amt"
-                className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                className="w-20 min-w-0 px-2 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
               />
               <button
                 type="button"
@@ -465,20 +454,20 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* OCR Text Drawer if available */}
         {receipt.ocrText && (
-          <div className="p-4 border-t border-slate-800 bg-slate-900 space-y-2">
+          <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-emerald-400" /> Recognized OCR Content
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Recognized OCR Content
               </span>
               <button
                 onClick={handleCopy}
-                className="flex items-center gap-1 text-xs text-emerald-400 hover:underline"
+                className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
               >
                 {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 {copied ? 'Copied' : 'Copy Text'}
               </button>
             </div>
-            <p className="text-xs text-slate-300 font-mono bg-slate-950 p-2.5 rounded-lg max-h-24 overflow-y-auto leading-relaxed border border-slate-800">
+            <p className="text-xs text-slate-700 dark:text-slate-300 font-mono bg-white dark:bg-slate-950 p-2.5 rounded-lg max-h-24 overflow-y-auto leading-relaxed border border-slate-200 dark:border-slate-800">
               {receipt.ocrText}
             </p>
           </div>

@@ -573,9 +573,12 @@ export const HealthTracker: React.FC = () => {
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-base text-slate-900 dark:text-white">
-                    {formatCurrency(item.amount)}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-base text-slate-900 dark:text-white">
+                      {formatCurrency(item.amount)}
+                    </span>
+                    <ReceiptDiscrepancyBadge receipts={item.receipts} expectedTotal={item.amount} />
+                  </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -638,7 +641,6 @@ export const HealthTracker: React.FC = () => {
               {item.receipts && item.receipts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                   <span className="text-[11px] font-semibold text-slate-400">Prescriptions & Bills:</span>
-                  <ReceiptDiscrepancyBadge receipts={item.receipts} expectedTotal={item.amount} />
                   {item.receipts.map(r => (
                     <button
                       key={r.id}
