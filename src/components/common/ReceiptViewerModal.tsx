@@ -193,7 +193,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className={`${isImageCollapsed ? 'shrink-0 py-2.5' : 'flex-1 overflow-auto p-4'} flex flex-col items-center justify-center gap-3 bg-slate-950`}>
+        <div className={`${isImageCollapsed ? 'shrink-0 py-2.5' : 'flex-1 overflow-auto p-4'} flex flex-col items-center justify-center gap-3 bg-slate-100 dark:bg-slate-950`}>
           {!isImageCollapsed && (
             <div
               className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
@@ -298,10 +298,10 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Detected Items & Quantity Tagging */}
-        <div className={`px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2 overflow-y-auto ${isImageCollapsed ? 'flex-1 min-h-0' : 'max-h-40'}`}>
+        <div className={`px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-2 overflow-y-auto ${isImageCollapsed ? 'flex-1 min-h-0' : 'max-h-40'}`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-indigo-400" /> Identified Items &amp; Quantities
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" /> Identified Items &amp; Quantities
             </span>
             {typeof expectedTotal === 'number' && expectedTotal > 0 && (() => {
               const itemsSum = items.reduce((acc, it) => acc + (parseFloat(it.amount || '') || 0), 0);
@@ -320,7 +320,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               {items.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="w-full p-2 rounded-lg bg-slate-800 border border-slate-700 text-xs space-y-1.5"
+                  className="w-full p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5"
                 >
                   <input
                     type="text"
@@ -331,7 +331,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                       next[idx] = { ...item, label: e.target.value };
                       updateItemsState(next);
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   />
                   <div className="flex items-center gap-1.5">
                     <input

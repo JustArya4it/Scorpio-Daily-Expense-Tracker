@@ -1310,6 +1310,22 @@ export const Expenses: React.FC = () => {
               await updateExpense(owner.id, { receipts: updatedReceipts, updatedAt: new Date().toISOString() });
             }
           }}
+          expectedTotal={
+            expenses?.find(exp =>
+              (exp.receipts || []).some(r => r.id === viewingReceipt.id)
+            )?.amount
+          }
+          onDeleteReceipt={async () => {
+            if (!viewingReceipt) return;
+            const owner = expenses?.find(exp =>
+              (exp.receipts || []).some(r => r.id === viewingReceipt.id)
+            );
+            if (owner?.id) {
+              const updatedReceipts = (owner.receipts || []).filter(r => r.id !== viewingReceipt.id);
+              await updateExpense(owner.id, { receipts: updatedReceipts, updatedAt: new Date().toISOString() });
+            }
+            setViewingReceipt(null);
+          }}
         />
       )}
 

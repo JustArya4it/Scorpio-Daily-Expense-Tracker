@@ -53,7 +53,7 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
           <div
             style={{
               position: 'fixed',
-              left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 160) - 8)),
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - 160 - 8)),
               top:
                 window.innerHeight - rect.bottom >= 180
                   ? rect.bottom + 4
@@ -62,9 +62,10 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
                 window.innerHeight - rect.bottom < 180
                   ? window.innerHeight - rect.top + 4
                   : undefined,
-              minWidth: Math.max(rect.width, 150),
+              minWidth: Math.min(rect.width, window.innerWidth - 16),
+              maxWidth: window.innerWidth - 16,
             }}
-            className="z-[9999] max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1"
+            className="z-[9999] w-max max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1"
           >
             {options.map(opt => (
               <button
