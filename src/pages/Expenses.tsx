@@ -30,6 +30,7 @@ import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatt
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { ReceiptDiscrepancyBadge } from '../components/common/ReceiptDiscrepancyBadge';
 import { ThemedSelect } from '../components/common/ThemedSelect';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
@@ -956,6 +957,7 @@ export const Expenses: React.FC = () => {
               {item.receipts && item.receipts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                   <span className="text-[11px] font-semibold text-slate-400">Receipts:</span>
+                  <ReceiptDiscrepancyBadge receipts={item.receipts} expectedTotal={item.amount} />
                   {item.receipts.map(r => (
                     <button
                       key={r.id}

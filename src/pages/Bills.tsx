@@ -26,6 +26,7 @@ import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment }
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
+import { ReceiptDiscrepancyBadge } from '../components/common/ReceiptDiscrepancyBadge';
 import { ThemedSelect } from '../components/common/ThemedSelect';
 import { TagInput } from '../components/common/TagInput';
 import { AutoTextarea } from '../components/common/AutoTextarea';
@@ -811,6 +812,7 @@ export const Bills: React.FC = () => {
                   {bill.receipts && bill.receipts.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5 items-center">
                       <span className="text-[11px] text-slate-400">Bills & Receipts:</span>
+                      <ReceiptDiscrepancyBadge receipts={bill.receipts} expectedTotal={bill.totalDue} />
                       {bill.receipts.map(r => (
                         <button
                           key={r.id}
