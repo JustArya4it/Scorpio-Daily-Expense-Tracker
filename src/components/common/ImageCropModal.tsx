@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Crop, X, Check } from 'lucide-react';
+import { Crop, X, Check, RotateCw } from 'lucide-react';
 
 interface ImageCropModalProps {
   imageUrl: string | null;
@@ -97,17 +97,59 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     onCropComplete(out.toDataURL('image/jpeg', 0.9));
   };
 
+  const handleRotate90 = () => {
+    const img = imgRef.current;
+    if (!img) return;
+    const out = document.createElement('canvas');
+    out.width = img.height;
+    out.height = img.width;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    const rotatedUrl = out.toDataURL('image/jpeg', 0.92);
+    const nextImg = new Image();
+    nextImg.onload = () => {
+      imgRef.current = nextImg;
+      setXPct(5);
+      setYPct(5);
+      setWPct(90);
+      setHPct(90);
+      setLoaded(l => !l);
+      setTimeout(() => setLoaded(true), 0);
+    };
+    nextImg.src = rotatedUrl;
+  };
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg bg-slate-900 text-white rounded-2xl border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <Crop className="w-4 h-4 text-indigo-400" />
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/30 dark:bg-black/80 backdrop-blur-sm">
+      <div className="w-full max-w-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Crop className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
             <h3 className="text-sm font-bold truncate">Crop Image {fileName ? `— ${fileName}` : ''}</h3>
           </div>
-          <button onClick={onCancel} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleRotate90}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              title="Rotate 90° clockwise"
+              aria-label="Rotate image"
+            >
+              <RotateCw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              title="Cancel and retake"
+              aria-label="Cancel crop"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-4 overflow-y-auto space-y-3">
