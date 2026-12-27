@@ -186,7 +186,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className="flex-1 min-h-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950">
+        <div className="flex-[2] min-h-0 overflow-hidden p-3 relative flex flex-col items-center gap-2 bg-slate-100 dark:bg-slate-950">
           <div className="relative w-full flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
               <button
                 type="button"
@@ -300,7 +300,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Detected Items & Quantity Tagging */}
-        <div className={`px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-2 overflow-y-auto ${isImageCollapsed ? 'flex-1 min-h-0' : 'max-h-40'}`}>
+        <div className="flex-1 min-h-0 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-2 overflow-y-auto">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" /> Identified Items &amp; Quantities
@@ -456,8 +456,8 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* OCR Text Drawer if available */}
         {receipt.ocrText && (
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="flex-[0.7] min-h-0 flex flex-col p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 space-y-2">
+            <div className="flex items-center justify-between shrink-0">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Recognized OCR Content
               </span>
@@ -469,7 +469,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 {copied ? 'Copied' : 'Copy Text'}
               </button>
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-300 font-mono bg-white dark:bg-slate-950 p-2.5 rounded-lg max-h-24 overflow-y-auto leading-relaxed border border-slate-200 dark:border-slate-800">
+            <p className="flex-1 min-h-0 text-xs text-slate-700 dark:text-slate-300 font-mono bg-white dark:bg-slate-950 p-2.5 rounded-lg overflow-y-auto leading-relaxed border border-slate-200 dark:border-slate-800">
               {receipt.ocrText}
             </p>
           </div>
