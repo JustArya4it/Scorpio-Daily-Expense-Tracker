@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, AlertTriangle } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
@@ -186,30 +186,52 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
         </div>
 
         {/* Image Display */}
-        <div className={`${isImageCollapsed ? 'shrink-0 py-2.5 px-4' : 'flex-1 overflow-auto p-4'} flex flex-col items-center justify-center gap-3 bg-slate-100 dark:bg-slate-950`}>
-          <div className="w-full flex items-center justify-between gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsImageCollapsed(c => !c)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm"
-            >
-              {isImageCollapsed ? 'Show Image' : 'Hide Image'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm"
-              title="Download image"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download
-            </button>
-          </div>
-          {!isImageCollapsed && (
-            <div
-              className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
-                zoom > 1 ? 'block' : 'flex items-center justify-center'
-              }`}
+        <div className={`${isImageCollapsed ? 'shrink-0 py-2 px-4' : 'flex-1 overflow-auto p-4'} relative flex flex-col items-center justify-center gap-3 bg-slate-100 dark:bg-slate-950`}>
+          {isImageCollapsed ? (
+            <div className="w-full flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setIsImageCollapsed(false)}
+                className="p-2 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm"
+                title="Show Image"
+                aria-label="Show Image"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="p-2 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition border border-slate-300 dark:border-slate-700 shadow-sm"
+                title="Download image"
+                aria-label="Download image"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="relative w-full">
+              <button
+                type="button"
+                onClick={() => setIsImageCollapsed(true)}
+                className="absolute top-2 left-2 z-20 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 backdrop-blur-sm transition shadow-md"
+                title="Hide Image"
+                aria-label="Hide Image"
+              >
+                <EyeOff className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="absolute top-2 right-2 z-20 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 backdrop-blur-sm transition shadow-md"
+                title="Download image"
+                aria-label="Download image"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+              <div
+                className={`w-full min-h-[14rem] max-h-[55vh] overflow-auto touch-pan-x touch-pan-y ${
+                  zoom > 1 ? 'block' : 'flex items-center justify-center'
+                }`}
             onTouchStart={e => {
               if (e.touches.length === 2) {
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -240,7 +262,8 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               }}
               className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[45vh] max-h-full object-contain' : 'max-h-[50vh] max-w-full object-contain'} rounded-lg transition-transform duration-150`}
             />
-          </div>
+              </div>
+            </div>
           )}
           <div className="shrink-0 flex flex-wrap items-center justify-center gap-2 relative z-10">
             <button
