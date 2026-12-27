@@ -222,7 +222,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
                 const dy = e.touches[0].clientY - e.touches[1].clientY;
                 const dist = Math.hypot(dx, dy);
-                const nextZoom = Math.max(1, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
+                const nextZoom = Math.max(0.3, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
                 setZoom(nextZoom);
               }
             }}
@@ -235,9 +235,9 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               alt={receipt.name}
               style={{
                 transform: `rotate(${rotation}deg)`,
-                width: zoom > 1 ? `${zoom * 100}%` : '100%',
+                width: `${zoom * 100}%`,
               }}
-              className={`${zoom > 1 ? 'max-w-none h-auto' : 'w-full h-auto'} block rounded-lg transition-transform duration-150`}
+              className="max-w-none h-auto block mx-auto rounded-lg transition-transform duration-150"
             />
               </div>
             </div>
