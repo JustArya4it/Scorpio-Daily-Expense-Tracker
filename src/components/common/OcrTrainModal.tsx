@@ -12,7 +12,7 @@ export interface OcrBox {
 
 export interface OcrRuleEntry {
   keyword: string;
-  field: 'amount' | 'paidTo' | 'notes';
+  field: 'amount' | 'paidTo' | 'paidFrom' | 'notes' | 'date' | 'time';
   box?: OcrBox;
 }
 
@@ -36,6 +36,9 @@ type DragMode = 'move' | 'nw' | 'ne' | 'sw' | 'se';
 const FIELD_OPTIONS = [
   { value: 'amount', label: 'Amount (₹)' },
   { value: 'paidTo', label: 'Paid To / Store' },
+  { value: 'paidFrom', label: 'Payer' },
+  { value: 'date', label: 'Date' },
+  { value: 'time', label: 'Time' },
   { value: 'notes', label: 'Notes / Description' },
 ];
 
@@ -467,13 +470,13 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
         {/* Bottom Editor Panel */}
         {isEditingBox && draftRule && (
           <div className="shrink-0 p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
+            <div className="grid grid-cols-[1fr_auto] gap-2 items-start">
+              <textarea
+                rows={2}
                 value={draftRule.keyword}
                 onChange={e => setDraftRule(prev => (prev ? { ...prev, keyword: e.target.value } : prev))}
                 placeholder="Text in box..."
-                className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white resize-none"
               />
               <ThemedSelect
                 value={draftRule.field}
