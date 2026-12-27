@@ -21,48 +21,83 @@ import { BugLogs } from './pages/BugLogs';
 const ScrollManager: React.FC = () => {
   const { pathname } = useLocation();
   const positionsRef = useRef<Record<string, number>>({});
-  const prevPathRef = useRef<string>(pathname);
+  const currentPathRef = useRef<string>(pathname);
 
   useEffect(() => {
-    const prev = prevPathRef.current;
     const mainEl = document.querySelector('main');
-    if (prev !== pathname) {
-      positionsRef.current[prev] = mainEl ? mainEl.scrollTop : window.scrollY;
-      prevPathRef.current = pathname;
-      const saved = positionsRef.current[pathname] ?? 0;
-      requestAnimationFrame(() => {
-        if (mainEl) {
-          mainEl.scrollTop = saved;
-        } else {
-          window.scrollTo(0, saved);
-        }
-      });
+    const onScroll = () => {
+      const top = mainEl ? mainEl.scrollTop : window.scrollY;
+      positionsRef.current[currentPathRef.current] = top;
+    };
+    if (mainEl) {
+      mainEl.addEventListener('scroll', onScroll, { passive: true });
     }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (mainEl) {
+        mainEl.removeEventListener('scroll', onScroll);
+      }
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    currentPathRef.current = pathname;
+    const saved = positionsRef.current[pathname] ?? 0;
+    const applyScroll = () => {
+      const mainEl = document.querySelector('main');
+      if (mainEl) {
+        mainEl.scrollTop = saved;
+      } else {
+        window.scrollTo(0, saved);
+      }
+    };
+    applyScroll();
+    const raf = requestAnimationFrame(applyScroll);
+    const t = setTimeout(applyScroll, 80);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
   }, [pathname]);
 
   useEffect(() => {
+    const resetModalScroll = (el: HTMLElement) => {
+      const run = () => {
+        el.scrollTop = 0;
+        el.querySelectorAll<HTMLElement>('[class*="overflow-y-auto"], [class*="overflow-auto"]').forEach(c => {
+          c.scrollTop = 0;
+        });
+      };
+      run();
+      requestAnimationFrame(run);
+      setTimeout(run, 50);
+    };
+
     const observer = new MutationObserver(mutations => {
       for (const m of mutations) {
-        m.addedNodes.forEach(node => {
-          if (node instanceof HTMLElement) {
-            const modals = node.matches('.fixed.inset-0')
-              ? [node]
-              : Array.from(node.querySelectorAll<HTMLElement>('.fixed.inset-0'));
-            modals.forEach(el => {
-              const resetScroll = () => {
-                el.scrollTop = 0;
-                el.querySelectorAll<HTMLElement>('[class*="overflow-y-auto"], [class*="overflow-auto"]').forEach(c => {
-                  c.scrollTop = 0;
-                });
-              };
-              resetScroll();
-              requestAnimationFrame(resetScroll);
-            });
+        if (m.type === 'childList') {
+          m.addedNodes.forEach(node => {
+            if (node instanceof HTMLElement) {
+              const modals = node.matches('.fixed.inset-0')
+                ? [node]
+                : Array.from(node.querySelectorAll<HTMLElement>('.fixed.inset-0'));
+              modals.forEach(resetModalScroll);
+            }
+          });
+        } else if (m.type === 'attributes' && m.target instanceof HTMLElement && m.target.matches('.fixed.inset-0')) {
+          if (!m.target.classList.contains('hidden') && m.target.style.display !== 'none') {
+            resetModalScroll(m.target);
           }
-        });
+        }
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    });
     return () => observer.disconnect();
   }, []);
 
