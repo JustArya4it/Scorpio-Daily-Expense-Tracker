@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Copy, Check, Download, FileText, Sparkles, Tag, Plus, Trash2, Loader2, Maximize2, Minimize2, AlertTriangle } from 'lucide-react';
 import type { ReceiptAttachment, ReceiptItemTag } from '../../types';
 import { getGeminiApiKey, recognizeProductTypesFromImage } from '../../utils/itemRecognition';
 import { OCRModal } from './OCRModal';
@@ -37,9 +37,11 @@ interface ReceiptViewerModalProps {
   onClose: () => void;
   onUpdateItems?: (items: ReceiptItemTag[]) => void;
   onUpdateDataUrl?: (dataUrl: string) => void;
+  onDeleteReceipt?: () => void;
+  expectedTotal?: number;
 }
 
-export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl }) => {
+export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt, onClose, onUpdateItems, onUpdateDataUrl, onDeleteReceipt, expectedTotal }) => {
   const [copied, setCopied] = useState(false);
   const [isOcrOpen, setIsOcrOpen] = useState(false);
   const [isImageCollapsed, setIsImageCollapsed] = useState(false);
@@ -164,6 +166,16 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
             >
               {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
+            {onDeleteReceipt && (
+              <button
+                type="button"
+                onClick={onDeleteReceipt}
+                className="p-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/50 transition"
+                title="Delete receipt image"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={handleDownload}
               className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
@@ -287,10 +299,21 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
 
         {/* Detected Items & Quantity Tagging */}
         <div className={`px-4 py-3 border-t border-slate-800 bg-slate-900/90 space-y-2 overflow-y-auto ${isImageCollapsed ? 'flex-1 min-h-0' : 'max-h-40'}`}>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-400" /> Identified Items &amp; Quantities
             </span>
+            {typeof expectedTotal === 'number' && expectedTotal > 0 && (() => {
+              const itemsSum = items.reduce((acc, it) => acc + (parseFloat(it.amount || '') || 0), 0);
+              const hasAnyAmt = items.some(it => (parseFloat(it.amount || '') || 0) > 0);
+              if (!hasAnyAmt || Math.abs(itemsSum - expectedTotal) < 0.01) return null;
+              return (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-[10px] font-semibold text-amber-300">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  Items ₹{itemsSum.toFixed(0)} ≠ ₹{expectedTotal.toFixed(0)}
+                </span>
+              );
+            })()}
           </div>
           {items.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
