@@ -79,6 +79,7 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
   const [draftRule, setDraftRule] = useState<OcrRuleEntry | null>(null);
   const [isNewDraft, setIsNewDraft] = useState(false);
 
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const imgWrapperRef = useRef<HTMLDivElement | null>(null);
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(1);
@@ -94,7 +95,26 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
   const handleAddBox = () => {
     if (hasBlankBox) return;
     const existingBoxes = rules.map(r => r.box).filter((b): b is OcrBox => Boolean(b));
-    const newBox = findNonOverlappingBox(existingBoxes);
+    let newBox: OcrBox;
+    const sc = scrollContainerRef.current;
+    const wrapper = imgWrapperRef.current;
+    if (sc && wrapper && wrapper.offsetWidth > 0 && wrapper.offsetHeight > 0) {
+      const w = 28;
+      const h = 10;
+      const centerX = ((sc.scrollLeft + sc.clientWidth / 2) / wrapper.offsetWidth) * 100 - w / 2;
+      const centerY = ((sc.scrollTop + sc.clientHeight / 2) / wrapper.offsetHeight) * 100 - h / 2;
+      const clamped: OcrBox = {
+        x: Math.max(2, Math.min(98 - w, centerX)),
+        y: Math.max(2, Math.min(98 - h, centerY)),
+        w,
+        h,
+      };
+      newBox = !existingBoxes.some(e => boxesOverlap(clamped, e))
+        ? clamped
+        : findNonOverlappingBox(existingBoxes);
+    } else {
+      newBox = findNonOverlappingBox(existingBoxes);
+    }
     const newRule: OcrRuleEntry = {
       keyword: '',
       field: 'amount',
@@ -299,6 +319,7 @@ export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
 
         {/* Zoomable Image Area */}
         <div
+          ref={scrollContainerRef}
           className="flex-1 min-h-0 overflow-auto p-3 bg-slate-100 dark:bg-slate-950 block"
           onTouchStart={e => {
             if (e.touches.length === 2) {
