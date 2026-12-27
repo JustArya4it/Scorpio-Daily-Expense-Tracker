@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { X, ZoomIn, ZoomOut, Plus, Trash2, Check } from 'lucide-react';
+import { X, ZoomIn, ZoomOut, Plus, Trash2, Check, Pencil } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { ThemedSelect } from './ThemedSelect';
 
 export interface OcrBox {
   x: number;
@@ -30,376 +31,430 @@ interface OcrTrainModalProps {
   onClose: () => void;
 }
 
-type DragMode = 'draw' | 'move' | 'nw' | 'ne' | 'sw' | 'se';
+type DragMode = 'move' | 'nw' | 'ne' | 'sw' | 'se';
+
+const FIELD_OPTIONS = [
+  { value: 'amount', label: 'Amount (₹)' },
+  { value: 'paidTo', label: 'Paid To / Store' },
+  { value: 'notes', label: 'Notes / Description' },
+];
+
+function boxesOverlap(a: OcrBox, b: OcrBox): boolean {
+  return !(
+    a.x + a.w <= b.x ||
+    b.x + b.w <= a.x ||
+    a.y + a.h <= b.y ||
+    b.y + b.h <= a.y
+  );
+}
+
+function findNonOverlappingBox(existing: OcrBox[]): OcrBox {
+  const w = 28;
+  const h = 10;
+  const candidates: OcrBox[] = [];
+  for (let y = 10; y <= 85; y += 12) {
+    for (let x = 8; x <= 68; x += 16) {
+      candidates.push({ x, y, w, h });
+    }
+  }
+  for (const c of candidates) {
+    if (!existing.some(e => boxesOverlap(c, e))) {
+      return c;
+    }
+  }
+  return { x: 10, y: 10, w, h };
+}
 
 export const OcrTrainModal: React.FC<OcrTrainModalProps> = ({
   imageDataUrl,
   ocrLines,
   initialRules = [],
   onSave,
-  onClose
+  onClose,
 }) => {
   const [zoom, setZoom] = useState(1);
-  const [box, setBox] = useState<OcrBox | null>(null);
   const [rules, setRules] = useState<OcrRuleEntry[]>(initialRules);
-  const [keyword, setKeyword] = useState('');
-  const [field, setField] = useState<'amount' | 'paidTo' | 'notes'>('amount');
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [isEditingBox, setIsEditingBox] = useState(false);
+  const [draftRule, setDraftRule] = useState<OcrRuleEntry | null>(null);
+  const [isNewDraft, setIsNewDraft] = useState(false);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const dragStateRef = useRef<{
+  const imgWrapperRef = useRef<HTMLDivElement | null>(null);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
+  const dragRef = useRef<{
     mode: DragMode;
     startX: number;
     startY: number;
     origBox: OcrBox;
   } | null>(null);
-  const pinchDistRef = useRef<number | null>(null);
-  const pinchZoomRef = useRef<number>(1);
 
-  const overlapsExisting = (candidate: OcrBox) =>
-    rules.some(r => {
-      if (!r.box) return false;
-      return (
-        candidate.x < r.box.x + r.box.w &&
-        candidate.x + candidate.w > r.box.x &&
-        candidate.y < r.box.y + r.box.h &&
-        candidate.y + candidate.h > r.box.y
-      );
-    });
+  const hasBlankBox = isNewDraft && draftRule !== null && !draftRule.keyword.trim();
 
-  const getPct = (clientX: number, clientY: number) => {
-    const el = containerRef.current;
-    if (!el) return { x: 0, y: 0 };
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-    return { x, y };
+  const handleAddBox = () => {
+    if (hasBlankBox) return;
+    const existingBoxes = rules.map(r => r.box).filter((b): b is OcrBox => Boolean(b));
+    const newBox = findNonOverlappingBox(existingBoxes);
+    const newRule: OcrRuleEntry = {
+      keyword: '',
+      field: 'amount',
+      box: newBox,
+    };
+    setSelectedIdx(null);
+    setDraftRule(newRule);
+    setIsNewDraft(true);
+    setIsEditingBox(true);
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchDistRef.current = Math.hypot(dx, dy);
-      pinchZoomRef.current = zoom;
+  const handleSelectExisting = (idx: number) => {
+    if (isEditingBox) return;
+    setSelectedIdx(idx);
+    setDraftRule(null);
+    setIsNewDraft(false);
+  };
+
+  const handleStartEdit = () => {
+    if (selectedIdx === null) return;
+    const r = rules[selectedIdx];
+    if (!r) return;
+    setDraftRule({ ...r, box: r.box ? { ...r.box } : { x: 10, y: 10, w: 28, h: 10 } });
+    setIsNewDraft(false);
+    setIsEditingBox(true);
+  };
+
+  const handleCancelEdit = () => {
+    setDraftRule(null);
+    setIsNewDraft(false);
+    setIsEditingBox(false);
+  };
+
+  const handleConfirmEdit = () => {
+    if (!draftRule) return;
+    const trimmed = draftRule.keyword.trim();
+    if (!trimmed) return;
+    const finalRule: OcrRuleEntry = { ...draftRule, keyword: trimmed };
+    if (isNewDraft) {
+      setRules(prev => [...prev, finalRule]);
+      setSelectedIdx(rules.length);
+    } else if (selectedIdx !== null) {
+      setRules(prev => prev.map((r, i) => (i === selectedIdx ? finalRule : r)));
     }
+    setDraftRule(null);
+    setIsNewDraft(false);
+    setIsEditingBox(false);
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinchDistRef.current) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      const next = Math.max(1, Math.min(4, pinchZoomRef.current * (dist / pinchDistRef.current)));
-      setZoom(next);
+  const handleDeleteSelected = () => {
+    if (isNewDraft) {
+      handleCancelEdit();
+      return;
     }
+    if (selectedIdx === null) return;
+    setRules(prev => prev.filter((_, i) => i !== selectedIdx));
+    setSelectedIdx(null);
+    setDraftRule(null);
+    setIsEditingBox(false);
   };
 
-  const handleTouchEnd = () => {
-    pinchDistRef.current = null;
-  };
-
-  const startBoxAction = (mode: DragMode, e: React.PointerEvent) => {
+  const startBoxDrag = (e: React.PointerEvent, mode: DragMode) => {
+    if (!isEditingBox || !draftRule?.box) return;
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const pt = getPct(e.clientX, e.clientY);
-    if (mode === 'draw') {
-      const init = { x: pt.x, y: pt.y, w: 0, h: 0 };
-      setBox(init);
-      dragStateRef.current = { mode: 'draw', startX: pt.x, startY: pt.y, origBox: init };
-    } else if (box) {
-      dragStateRef.current = { mode, startX: pt.x, startY: pt.y, origBox: { ...box } };
-    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      origBox: { ...draftRule.box },
+    };
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
-    const st = dragStateRef.current;
-    if (!st) return;
-    const pt = getPct(e.clientX, e.clientY);
-    const dx = pt.x - st.startX;
-    const dy = pt.y - st.startY;
-    const o = st.origBox;
-    let next: OcrBox | null = null;
+  const handleBoxPointerMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    const wrapper = imgWrapperRef.current;
+    if (!drag || !wrapper || !draftRule) return;
+    const rect = wrapper.getBoundingClientRect();
+    const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
+    const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
+    const minSize = 6;
+    const { x, y, w, h } = drag.origBox;
+    let next: OcrBox = { x, y, w, h };
 
-    if (st.mode === 'draw') {
-      next = {
-        x: Math.min(st.startX, pt.x),
-        y: Math.min(st.startY, pt.y),
-        w: Math.abs(dx),
-        h: Math.abs(dy)
-      };
-    } else if (st.mode === 'move') {
-      next = {
-        x: Math.max(0, Math.min(100 - o.w, o.x + dx)),
-        y: Math.max(0, Math.min(100 - o.h, o.y + dy)),
-        w: o.w,
-        h: o.h
-      };
-    } else if (st.mode === 'se') {
-      next = {
-        ...o,
-        w: Math.max(4, Math.min(100 - o.x, o.w + dx)),
-        h: Math.max(4, Math.min(100 - o.y, o.h + dy))
-      };
-    } else if (st.mode === 'sw') {
-      const newX = Math.max(0, Math.min(o.x + o.w - 4, o.x + dx));
-      next = {
-        x: newX,
-        y: o.y,
-        w: o.w + (o.x - newX),
-        h: Math.max(4, Math.min(100 - o.y, o.h + dy))
-      };
-    } else if (st.mode === 'ne') {
-      const newY = Math.max(0, Math.min(o.y + o.h - 4, o.y + dy));
-      next = {
-        x: o.x,
-        y: newY,
-        w: Math.max(4, Math.min(100 - o.x, o.w + dx)),
-        h: o.h + (o.y - newY)
-      };
-    } else if (st.mode === 'nw') {
-      const newX = Math.max(0, Math.min(o.x + o.w - 4, o.x + dx));
-      const newY = Math.max(0, Math.min(o.y + o.h - 4, o.y + dy));
-      next = {
-        x: newX,
-        y: newY,
-        w: o.w + (o.x - newX),
-        h: o.h + (o.y - newY)
-      };
+    if (drag.mode === 'move') {
+      next.x = Math.max(0, Math.min(100 - w, x + dxPct));
+      next.y = Math.max(0, Math.min(100 - h, y + dyPct));
+    } else if (drag.mode === 'se') {
+      next.w = Math.max(minSize, Math.min(100 - x, w + dxPct));
+      next.h = Math.max(minSize, Math.min(100 - y, h + dyPct));
+    } else if (drag.mode === 'nw') {
+      const nx = Math.max(0, Math.min(x + w - minSize, x + dxPct));
+      const ny = Math.max(0, Math.min(y + h - minSize, y + dyPct));
+      next = { x: nx, y: ny, w: w + (x - nx), h: h + (y - ny) };
+    } else if (drag.mode === 'ne') {
+      const ny = Math.max(0, Math.min(y + h - minSize, y + dyPct));
+      next = { x, y: ny, w: Math.max(minSize, Math.min(100 - x, w + dxPct)), h: h + (y - ny) };
+    } else if (drag.mode === 'sw') {
+      const nx = Math.max(0, Math.min(x + w - minSize, x + dxPct));
+      next = { x: nx, y, w: w + (x - nx), h: Math.max(minSize, Math.min(100 - y, h + dyPct)) };
     }
 
-    if (next && !overlapsExisting(next)) {
-      setBox(next);
-    }
+    setDraftRule(prev => (prev ? { ...prev, box: next } : prev));
   };
 
-  const handlePointerUp = () => {
-    dragStateRef.current = null;
+  const endBoxDrag = () => {
+    dragRef.current = null;
   };
 
-  const handleAddRule = () => {
-    const trimmed = keyword.trim();
-    if (!trimmed && (!box || box.w < 2 || box.h < 2)) return;
-    setRules(prev => [
-      ...prev,
-      {
-        keyword: trimmed || `${field} area`,
-        field,
-        box: box && box.w >= 2 && box.h >= 2 ? { ...box } : undefined
-      }
-    ]);
-    setKeyword('');
-    setBox(null);
-  };
-
-  const content = (
-    <div className="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex flex-col">
-      {/* Header */}
-      <div className="shrink-0 flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800 text-white">
-        <h3 className="text-sm font-bold">Train Receipt OCR</h3>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setZoom(z => Math.max(1, +(z - 0.5).toFixed(1)))}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
-            title="Zoom out"
-          >
-            <ZoomOut className="w-4 h-4" />
-          </button>
-          <span className="text-[11px] font-semibold w-10 text-center">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            onClick={() => setZoom(z => Math.min(4, +(z + 0.5).toFixed(1)))}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
-            title="Zoom in"
-          >
-            <ZoomIn className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Scrollable/Pinch-zoomable Image Area */}
-      <div
-        className="flex-1 overflow-auto p-3 flex items-start justify-center bg-slate-950 touch-pan-x touch-pan-y"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div
-          ref={containerRef}
-          style={{ width: `${zoom * 100}%` }}
-          className="relative max-w-none select-none cursor-crosshair touch-none"
-          onPointerDown={e => startBoxAction('draw', e)}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-        >
-          <img
-            src={imageDataUrl}
-            alt="Train receipt"
-            className="w-full h-auto block rounded-lg pointer-events-none"
-            draggable={false}
-          />
-
-          {/* Existing saved rule boxes */}
-          {rules.map((r, i) =>
-            r.box ? (
-              <div
-                key={i}
-                className="absolute border-2 border-emerald-400 bg-emerald-400/15 pointer-events-none rounded"
-                style={{
-                  left: `${r.box.x}%`,
-                  top: `${r.box.y}%`,
-                  width: `${r.box.w}%`,
-                  height: `${r.box.h}%`
-                }}
-              >
-                <span className="absolute -top-5 left-0 text-[10px] font-bold bg-emerald-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">
-                  {r.field}
-                </span>
-              </div>
-            ) : null
-          )}
-
-          {/* Active resizable bounding box with 4 corner handles */}
-          {box && box.w >= 1 && box.h >= 1 && (
-            <div
-              onPointerDown={e => startBoxAction('move', e)}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              className="absolute border-2 border-amber-400 bg-amber-400/20 cursor-move"
-              style={{
-                left: `${box.x}%`,
-                top: `${box.y}%`,
-                width: `${box.w}%`,
-                height: `${box.h}%`
-              }}
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-4 bg-slate-900/30 dark:bg-black/70 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-2xl h-[92vh] bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold truncate">Train Receipt OCR</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Zoom freely, then tap + Add Box to map a field
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSave(rules)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
             >
-              {(['nw', 'ne', 'sw', 'se'] as const).map(corner => {
-                const posClass =
-                  corner === 'nw'
-                    ? '-top-2 -left-2 cursor-nwse-resize'
-                    : corner === 'ne'
-                    ? '-top-2 -right-2 cursor-nesw-resize'
-                    : corner === 'sw'
-                    ? '-bottom-2 -left-2 cursor-nesw-resize'
-                    : '-bottom-2 -right-2 cursor-nwse-resize';
-                return (
+              <Check className="w-3.5 h-3.5" />
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Toolbar */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setZoom(z => Math.max(1, +(z - 0.5).toFixed(2)))}
+              disabled={zoom <= 1}
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+              title="Zoom out"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <span className="text-[11px] font-semibold w-10 text-center text-slate-600 dark:text-slate-300">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom(z => Math.min(4, +(z + 0.5).toFixed(2)))}
+              disabled={zoom >= 4}
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+              title="Zoom in"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleAddBox}
+              disabled={hasBlankBox || isEditingBox}
+              title={hasBlankBox ? 'Fill or delete the blank box first' : 'Add a new bounding box'}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-40 transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Box
+            </button>
+
+            {selectedIdx !== null && !isEditingBox && (
+              <button
+                type="button"
+                onClick={handleStartEdit}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-600/20 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-xs font-semibold hover:bg-amber-100 transition"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Edit
+              </button>
+            )}
+
+            {(selectedIdx !== null || isNewDraft) && (
+              <button
+                type="button"
+                onClick={handleDeleteSelected}
+                className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 transition"
+                title="Delete selected box"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Zoomable Image Area */}
+        <div
+          className="flex-1 min-h-0 overflow-auto p-3 bg-slate-100 dark:bg-slate-950 block"
+          onTouchStart={e => {
+            if (e.touches.length === 2) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              pinchStartDistRef.current = Math.hypot(dx, dy);
+              pinchStartZoomRef.current = zoom;
+            }
+          }}
+          onTouchMove={e => {
+            if (e.touches.length === 2 && pinchStartDistRef.current) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const dist = Math.hypot(dx, dy);
+              setZoom(Math.max(1, Math.min(4, pinchStartZoomRef.current * (dist / pinchStartDistRef.current))));
+            }
+          }}
+          onTouchEnd={() => {
+            pinchStartDistRef.current = null;
+          }}
+        >
+          <div
+            ref={imgWrapperRef}
+            style={{ width: `${zoom * 100}%` }}
+            className="relative mx-auto select-none"
+            onPointerMove={handleBoxPointerMove}
+            onPointerUp={endBoxDrag}
+            onPointerCancel={endBoxDrag}
+          >
+            <img
+              src={imageDataUrl}
+              alt="Receipt to train"
+              className="w-full h-auto block rounded-lg pointer-events-none"
+              draggable={false}
+            />
+
+            {/* Saved / locked bounding boxes */}
+            {rules.map((r, idx) => {
+              if (!r.box) return null;
+              if (isEditingBox && !isNewDraft && selectedIdx === idx) return null;
+              const isSelected = selectedIdx === idx && !isEditingBox;
+              return (
+                <div
+                  key={`${r.field}_${idx}`}
+                  onClick={e => {
+                    e.stopPropagation();
+                    handleSelectExisting(idx);
+                  }}
+                  style={{
+                    left: `${r.box.x}%`,
+                    top: `${r.box.y}%`,
+                    width: `${r.box.w}%`,
+                    height: `${r.box.h}%`,
+                  }}
+                  className={`absolute rounded border-2 transition cursor-pointer ${
+                    isSelected
+                      ? 'border-amber-500 bg-amber-400/25 shadow-lg z-20'
+                      : 'border-emerald-500 bg-emerald-400/15 z-10'
+                  }`}
+                >
+                  <span className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-slate-900/85 text-white text-[9px] font-bold uppercase whitespace-nowrap">
+                    {r.field}: {r.keyword}
+                  </span>
+                </div>
+              );
+            })}
+
+            {/* Active editable bounding box */}
+            {isEditingBox && draftRule?.box && (
+              <div
+                onPointerDown={e => startBoxDrag(e, 'move')}
+                style={{
+                  left: `${draftRule.box.x}%`,
+                  top: `${draftRule.box.y}%`,
+                  width: `${draftRule.box.w}%`,
+                  height: `${draftRule.box.h}%`,
+                }}
+                className="absolute z-30 border-2 border-indigo-500 bg-indigo-500/20 rounded cursor-move touch-none"
+              >
+                {(['nw', 'ne', 'sw', 'se'] as const).map(corner => (
                   <div
                     key={corner}
-                    onPointerDown={e => startBoxAction(corner, e)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={handlePointerUp}
-                    className={`absolute w-4 h-4 rounded-full bg-amber-400 border-2 border-slate-950 shadow ${posClass}`}
+                    onPointerDown={e => startBoxDrag(e, corner)}
+                    className={`absolute w-4 h-4 bg-indigo-600 border-2 border-white rounded-full shadow ${
+                      corner === 'nw'
+                        ? '-top-2 -left-2 cursor-nwse-resize'
+                        : corner === 'ne'
+                        ? '-top-2 -right-2 cursor-nesw-resize'
+                        : corner === 'sw'
+                        ? '-bottom-2 -left-2 cursor-nesw-resize'
+                        : '-bottom-2 -right-2 cursor-nwse-resize'
+                    }`}
                   />
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Form */}
-      <div className="shrink-0 bg-slate-900 border-t border-slate-800 p-4 space-y-3 text-white max-h-[45vh] overflow-y-auto">
-        <p className="text-[11px] text-slate-400">
-          Pinch or use +/- to zoom. Drag to draw a box, drag its 4 corner dots to resize, then map a field below.
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <select
-            value={field}
-            onChange={e => setField(e.target.value as 'amount' | 'paidTo' | 'notes')}
-            className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white"
-          >
-            <option value="amount">Amount</option>
-            <option value="paidTo">Pay To / Recipient</option>
-            <option value="notes">Notes</option>
-          </select>
-          <input
-            type="text"
-            value={keyword}
-            onChange={e => setKeyword(e.target.value)}
-            placeholder="Keyword / label (optional)"
-            className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white placeholder-slate-400"
-          />
-          <button
-            type="button"
-            onClick={handleAddRule}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Box Rule
-          </button>
-        </div>
-
-        {ocrLines.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {ocrLines.slice(0, 8).map((line, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setKeyword(line)}
-                className="text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 truncate max-w-[180px]"
-              >
-                {line}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {rules.length > 0 && (
-          <div className="space-y-1.5">
-            {rules.map((r, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-800/70 border border-slate-700 text-xs"
-              >
-                <span>
-                  <strong className="text-emerald-400 uppercase text-[10px] mr-2">{r.field}</strong>
-                  {r.keyword}
-                  {r.box && (
-                    <span className="text-slate-400 text-[10px] ml-2">
-                      ({Math.round(r.box.w)}%×{Math.round(r.box.h)}%)
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setRules(prev => prev.filter((_, i) => i !== idx))}
-                  className="p-1 text-slate-400 hover:text-red-400"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                ))}
               </div>
-            ))}
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Editor Panel */}
+        {isEditingBox && draftRule && (
+          <div className="shrink-0 p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={draftRule.keyword}
+                onChange={e => setDraftRule(prev => (prev ? { ...prev, keyword: e.target.value } : prev))}
+                placeholder="Text in box..."
+                className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+              <ThemedSelect
+                value={draftRule.field}
+                onChange={v =>
+                  setDraftRule(prev => (prev ? { ...prev, field: v as OcrRuleEntry['field'] } : prev))
+                }
+                options={FIELD_OPTIONS}
+                buttonClassName="py-2 text-xs"
+              />
+            </div>
+
+            {ocrLines.length > 0 && (
+              <div className="flex gap-1 overflow-x-auto pb-1">
+                {ocrLines.slice(0, 8).map((line, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setDraftRule(prev => (prev ? { ...prev, keyword: line } : prev))}
+                    className="shrink-0 px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-700 dark:text-slate-200"
+                  >
+                    {line}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmEdit}
+                disabled={!draftRule.keyword.trim()}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-40"
+              >
+                Done
+              </button>
+            </div>
           </div>
         )}
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => onSave(rules)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white"
-          >
-            <Check className="w-3.5 h-3.5" />
-            Save Training
-          </button>
-        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
-
-  return createPortal(content, document.body);
 };
