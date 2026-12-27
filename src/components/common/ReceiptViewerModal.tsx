@@ -208,9 +208,7 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
                 <Download className="w-4 h-4" />
               </button>
               <div
-                className={`w-full flex-1 min-h-0 overflow-auto touch-pan-x touch-pan-y ${
-                  zoom > 1 ? 'block' : 'flex items-center justify-center'
-                }`}
+                className="w-full flex-1 min-h-0 overflow-auto touch-pan-x touch-pan-y block"
             onTouchStart={e => {
               if (e.touches.length === 2) {
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -237,9 +235,9 @@ export const ReceiptViewerModal: React.FC<ReceiptViewerModalProps> = ({ receipt,
               alt={receipt.name}
               style={{
                 transform: `rotate(${rotation}deg)`,
-                width: zoom > 1 ? `${zoom * 100}%` : undefined,
+                width: zoom > 1 ? `${zoom * 100}%` : '100%',
               }}
-              className={`${zoom > 1 ? 'max-w-none h-auto' : rotation % 180 !== 0 ? 'max-w-[42vh] max-h-[42vh] object-contain' : 'max-h-[42vh] max-w-full w-auto h-auto object-contain'} rounded-lg transition-transform duration-150`}
+              className={`${zoom > 1 ? 'max-w-none h-auto' : 'w-full h-auto'} block rounded-lg transition-transform duration-150`}
             />
               </div>
             </div>
