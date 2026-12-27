@@ -29,6 +29,49 @@ export function getTimeOfDay(date: Date = new Date()): TimeOfDay {
 
 const CACHE_KEY = 'scorpio_weather_atmosphere_v1';
 const CACHE_TTL_MS = 30 * 60 * 1000;
+const ENABLED_KEY = 'scorpio_atmosphere_enabled_v1';
+const CITY_KEY = 'scorpio_weather_city_v1';
+
+export function getWeatherCity(): string {
+  try {
+    return localStorage.getItem(CITY_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setWeatherCity(city: string): void {
+  try {
+    const trimmed = city.trim();
+    if (trimmed) {
+      localStorage.setItem(CITY_KEY, trimmed);
+    } else {
+      localStorage.removeItem(CITY_KEY);
+    }
+    localStorage.removeItem(CACHE_KEY);
+    window.dispatchEvent(new Event('scorpio:atmosphere-toggle'));
+  } catch {
+    // ignore
+  }
+}
+
+export function isAtmosphereEnabled(): boolean {
+  try {
+    const val = localStorage.getItem(ENABLED_KEY);
+    return val === null ? true : val === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function setAtmosphereEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(ENABLED_KEY, enabled ? 'true' : 'false');
+    window.dispatchEvent(new Event('scorpio:atmosphere-toggle'));
+  } catch {
+    // ignore
+  }
+}
 
 interface CachedWeather {
   timestamp: number;
@@ -83,17 +126,31 @@ export async function fetchAtmosphere(): Promise<AtmosphereState> {
   }
 
   try {
-    const coords = await new Promise<{ lat: number; lon: number }>((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new Error('Geolocation unavailable'));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-        err => reject(err),
-        { timeout: 6000, maximumAge: 600000 }
+    const savedCity = getWeatherCity();
+    let coords: { lat: number; lon: number };
+
+    if (savedCity) {
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(savedCity)}&count=1`
       );
-    });
+      if (!geoRes.ok) throw new Error('City lookup failed');
+      const geoData = await geoRes.json();
+      const first = geoData?.results?.[0];
+      if (!first) throw new Error('City not found');
+      coords = { lat: Number(first.latitude), lon: Number(first.longitude) };
+    } else {
+      coords = await new Promise<{ lat: number; lon: number }>((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('Geolocation unavailable'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          err => reject(err),
+          { timeout: 6000, maximumAge: 600000 }
+        );
+      });
+    }
 
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat.toFixed(
       3

@@ -34,6 +34,12 @@ import { formatDateTime } from '../utils/formatters';
 import { BudgetSummaryCard } from '../components/common/BudgetSummaryCard';
 import { CategorySettingsSection } from '../components/settings/CategorySettingsSection';
 import { getGeminiApiKey, setGeminiApiKey } from '../utils/itemRecognition';
+import {
+  isAtmosphereEnabled,
+  setAtmosphereEnabled,
+  getWeatherCity,
+  setWeatherCity,
+} from '../utils/weatherAtmosphere';
 import { ThemedSelect } from '../components/common/ThemedSelect';
 import { BudgetDrawerModal, type BudgetEditTarget } from '../components/common/BudgetDrawerModal';
 import { AppLockSetupModal, type AppLockModalMode } from '../components/common/AppLockSetupModal';
@@ -61,8 +67,8 @@ export const Settings: React.FC = () => {
   const [isCustomizingLayout, setIsCustomizingLayout] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
     general: false,
-    sync: false,
-    security: false,
+    sync: true,
+    security: true,
     advanced: true,
     danger: true
   });
@@ -116,6 +122,9 @@ export const Settings: React.FC = () => {
   };
   const [geminiKey, setGeminiKey] = useState(() => getGeminiApiKey());
   const [geminiSaved, setGeminiSaved] = useState(false);
+  const [atmosphereEnabled, setAtmosphereEnabledState] = useState(() => isAtmosphereEnabled());
+  const [weatherCity, setWeatherCityState] = useState(() => getWeatherCity());
+  const [weatherCitySaved, setWeatherCitySaved] = useState(false);
   const [budgetTarget, setBudgetTarget] = useState<BudgetEditTarget | null>(null);
   const [appLockModal, setAppLockModal] = useState<{ open: boolean; mode: AppLockModalMode }>({
     open: false,
@@ -307,6 +316,66 @@ export const Settings: React.FC = () => {
         <h3 className="font-bold text-sm uppercase tracking-wider text-slate-500 flex items-center gap-2">
           <Monitor className="w-4 h-4 text-emerald-500" /> Theme & Typography (Plus Jakarta Sans)
         </h3>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div>
+            <p className="font-bold text-xs text-slate-900 dark:text-white">
+              Dashboard Weather & Festival Animations
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Subtle background weather, time-of-day, and festival effects on the Financial Health Overview card.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !atmosphereEnabled;
+              setAtmosphereEnabledState(next);
+              setAtmosphereEnabled(next);
+            }}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+              atmosphereEnabled
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {atmosphereEnabled ? 'Enabled' : 'Disabled'}
+          </button>
+        </div>
+        {atmosphereEnabled && (
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="text"
+              value={weatherCity}
+              onChange={e => setWeatherCityState(e.target.value)}
+              placeholder="City (leave blank for auto GPS)"
+              className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setWeatherCity(weatherCity);
+                setWeatherCitySaved(true);
+                setTimeout(() => setWeatherCitySaved(false), 1800);
+              }}
+              className="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+            >
+              {weatherCitySaved ? 'Saved' : 'Save'}
+            </button>
+            {weatherCity && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWeatherCityState('');
+                  setWeatherCity('');
+                }}
+                className="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                title="Use automatic GPS location"
+              >
+                Use GPS
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="space-y-3">
           <p className="text-xs text-slate-500">

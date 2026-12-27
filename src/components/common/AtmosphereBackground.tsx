@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchAtmosphere, getTimeOfDay, type AtmosphereState } from '../../utils/weatherAtmosphere';
+import { fetchAtmosphere, getTimeOfDay, isAtmosphereEnabled, type AtmosphereState } from '../../utils/weatherAtmosphere';
 
 const TIME_GRADIENTS: Record<string, string> = {
   morning: 'from-amber-200/20 via-orange-100/10 to-transparent dark:from-amber-500/10 dark:via-orange-400/5',
@@ -9,6 +9,7 @@ const TIME_GRADIENTS: Record<string, string> = {
 };
 
 export const AtmosphereBackground: React.FC = () => {
+  const [enabled, setEnabled] = useState<boolean>(() => isAtmosphereEnabled());
   const [state, setState] = useState<AtmosphereState>({
     weather: null,
     temperatureC: null,
@@ -17,6 +18,13 @@ export const AtmosphereBackground: React.FC = () => {
   });
 
   useEffect(() => {
+    const onToggle = () => setEnabled(isAtmosphereEnabled());
+    window.addEventListener('scorpio:atmosphere-toggle', onToggle);
+    return () => window.removeEventListener('scorpio:atmosphere-toggle', onToggle);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
     let active = true;
     void fetchAtmosphere().then(res => {
       if (active) setState(res);
@@ -24,7 +32,9 @@ export const AtmosphereBackground: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [enabled]);
+
+  if (!enabled) return null;
 
   const { weather, festival, timeOfDay } = state;
 
