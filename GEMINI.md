@@ -26,3 +26,5 @@
 
 ## Debug Snapshot Sync
 - Whenever the user uploads a screenshot to `G:\My Drive\Radha Sharma\Debug Snapshot`, **move** it (`Move-Item`) to `d:\Scorpio Daily Expense Tracker\Debug Snapshot\` (creating the folder if needed) before inspecting it.
+- Verify the file's real image format from its header bytes (`.png`, `.jpg`, `.webp`) and ensure it has the proper extension.
+- Rename each moved snapshot to `<module-name>-YYYYMMDD-HHmmss.<ext>` (e.g., `dashboard-20261228-175146.png`) based on the app module/screen shown in the screenshot, so files identify the module and sort chronologically.

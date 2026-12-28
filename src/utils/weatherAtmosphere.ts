@@ -78,8 +78,9 @@ export function getNightProgress(date: Date = new Date()): number | null {
 export function getArcPosition(progress: number, peakHeightPct: number): { leftPct: number; topPct: number } {
   const clamped = Math.max(0, Math.min(1, progress));
   return {
-    leftPct: 8 + clamped * 84,
-    topPct: 86 - Math.sin(clamped * Math.PI) * peakHeightPct,
+    leftPct: 10 + clamped * 80,
+    // Keep the arc in the upper sky (above the Dashboard action buttons)
+    topPct: 54 - Math.sin(clamped * Math.PI) * (peakHeightPct * 0.56),
   };
 }
 

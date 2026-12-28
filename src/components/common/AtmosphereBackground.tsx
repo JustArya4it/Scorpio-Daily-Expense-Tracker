@@ -78,8 +78,8 @@ export const AtmosphereBackground: React.FC = () => {
           .atmos-anim { animation: none !important; will-change: auto; }
         }
         @keyframes atmosTwinkle {
-          0%, 100% { transform: scale(0.85); opacity: 0.35; }
-          50% { transform: scale(1.25); opacity: 0.95; }
+          0%, 100% { transform: scale(0.85); opacity: 0.2; }
+          50% { transform: scale(1.15); opacity: 0.65; }
         }
         @keyframes atmosPulse {
           0%, 100% { opacity: 0.25; transform: scale(1); }

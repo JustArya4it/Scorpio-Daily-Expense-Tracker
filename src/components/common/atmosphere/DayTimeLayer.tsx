@@ -40,12 +40,12 @@ export const DayTimeLayer: React.FC<DayTimeLayerProps> = ({
 }) => {
   const stars = useMemo<StarParticle[]>(
     () =>
-      Array.from({ length: 16 }, () => ({
-        left: Math.round(4 + Math.random() * 92),
-        top: Math.round(6 + Math.random() * 68),
-        size: 1.5 + Math.random() * 2,
+      Array.from({ length: 14 }, () => ({
+        left: Math.round(6 + Math.random() * 88),
+        top: Math.round(4 + Math.random() * 44),
+        size: 1.2 + Math.random() * 1.6,
         delay: +(Math.random() * 4).toFixed(2),
-        duration: +(2.4 + Math.random() * 3.2).toFixed(2),
+        duration: +(2.6 + Math.random() * 3.4).toFixed(2),
       })),
     []
   );
