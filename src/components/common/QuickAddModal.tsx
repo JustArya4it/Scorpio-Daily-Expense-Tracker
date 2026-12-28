@@ -39,8 +39,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
     if (!input.trim()) return;
     const parsed = parseVoiceExpense(input);
     const updated: string[] = [];
-    if (parsed.category) {
+    if (parsed.group) {
       setGroup(parsed.group);
+      updated.push('group');
+    }
+    if (parsed.category) {
       setCategory(parsed.category);
       updated.push('category');
     }

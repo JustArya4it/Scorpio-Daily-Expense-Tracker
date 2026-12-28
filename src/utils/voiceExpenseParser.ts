@@ -1,7 +1,7 @@
 import { getTodayDateString } from './formatters';
 
 export interface ParsedVoiceEntry {
-  group: 'expenses' | 'bills' | 'health';
+  group?: 'expenses' | 'bills' | 'health';
   amount?: string;
   date: string;
   category?: string;
@@ -54,22 +54,29 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     date = d.toISOString().split('T')[0];
   }
 
-  // Extract amount
+  // Extract amount (supports commas like 1,000 or 1,25,000)
   let amount: string | undefined;
   const amountMatch =
-    text.match(/(?:₹|rs\.?|inr|rupees?)\s*([0-9]+(?:\.[0-9]{1,2})?)/i) ||
-    text.match(/\b([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i) ||
-    text.match(/\b([0-9]+(?:\.[0-9]{1,2})?)\b/);
+    text.match(/(?:₹|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i) ||
+    text.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i) ||
+    text.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
   if (amountMatch?.[1]) {
-    amount = amountMatch[1];
+    amount = amountMatch[1].replace(/,/g, '');
   }
 
   // Detect group + category
-  let group: 'expenses' | 'bills' | 'health' = 'expenses';
+  let group: 'expenses' | 'bills' | 'health' | undefined;
   let category: string | undefined;
+  if (/\b(?:health|medical)\b/.test(lower)) {
+    group = 'health';
+  } else if (/\b(?:bills?)\b/.test(lower)) {
+    group = 'bills';
+  } else if (/\b(?:expenses?|spending)\b/.test(lower)) {
+    group = 'expenses';
+  }
   for (const item of CATEGORY_KEYWORDS) {
     if (item.keywords.some(kw => lower.includes(kw))) {
-      group = item.group;
+      group = group || item.group;
       category = item.category;
       break;
     }
