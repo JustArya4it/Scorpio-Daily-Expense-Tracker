@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDeviceParallax } from '../../hooks/useDeviceParallax';
 import {
   detectFestival,
+  detectSeason,
   fetchAtmosphere,
   getTimeOfDay,
   isAtmosphereEnabled,
@@ -113,6 +114,21 @@ export const AtmosphereBackground: React.FC = () => {
           50% { transform: translate(var(--sway, 14px), 110px); }
           100% { transform: translate(calc(var(--sway, 14px) * -0.6), 235px); opacity: 0; }
         }
+        @keyframes atmosPetalDrift {
+          0%   { transform: translate(0px, -16px) rotate(0deg) scaleX(1); opacity: 0; }
+          10%  { opacity: 0.85; }
+          25%  { transform: translate(calc(var(--dx, 100px) * 0.22), 42px) rotate(35deg) scaleX(0.45); }
+          50%  { transform: translate(calc(var(--dx, 100px) * 0.48), 98px) rotate(-20deg) scaleX(1); }
+          75%  { transform: translate(calc(var(--dx, 100px) * 0.74), 152px) rotate(28deg) scaleX(0.5); }
+          90%  { opacity: 0.78; }
+          100% { transform: translate(var(--dx, 100px), 210px) rotate(-15deg) scaleX(0.9); opacity: 0; }
+        }
+        @keyframes atmosBreezeStreak {
+          0% { transform: translateX(-120%); opacity: 0; }
+          25% { opacity: 0.45; }
+          75% { opacity: 0.35; }
+          100% { transform: translateX(260%); opacity: 0; }
+        }
         @keyframes atmosFlash {
           0%, 82%, 100% { opacity: 0; }
           84% { opacity: 0.34; }
@@ -173,13 +189,16 @@ export const AtmosphereBackground: React.FC = () => {
       {/* Layer 1: Day Time (seasonal arc sun & cratered moon, stars, shooting stars) */}
       <DayTimeLayer date={now} timeOfDay={timeOfDay} dimCelestial={dimCelestial} />
 
-      {/* Layer 2: Weather (wind + gyroscope clouds/fog, 3-depth rain, thunder, temp-scaled snow) */}
+      {/* Layer 2: Weather + 6 Indian Seasons (Ritus) */}
       <WeatherLayer
         weather={weather}
         temperatureC={temperatureC}
         windSpeedKmh={windSpeedKmh}
         windDirectionDeg={windDirectionDeg}
+        precipitationMm={state.precipitationMm}
         parallax={parallax}
+        season={detectSeason(now)}
+        timeOfDay={timeOfDay}
       />
 
       {/* Layer 3: Festivities (additive celebration overlays) */}

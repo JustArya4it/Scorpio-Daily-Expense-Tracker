@@ -103,6 +103,28 @@ export function getTimeOfDay(date: Date = new Date()): TimeOfDay {
   return 'evening';
 }
 
+export type SeasonKind =
+  | 'vasanta'  // Spring (Mar-Apr)
+  | 'grishma'  // Summer (May-Jun)
+  | 'varsha'   // Monsoon (Jul-Aug)
+  | 'sharad'   // Autumn (Sep-Oct)
+  | 'hemanta'  // Pre-winter (Nov-Dec)
+  | 'shishira'; // Winter (Jan-Feb)
+
+export function detectSeason(date: Date = new Date()): SeasonKind {
+  const m = date.getMonth() + 1; // 1-12
+  if (m === 3 || m === 4) return 'vasanta';
+  if (m === 5 || m === 6) return 'grishma';
+  if (m === 7 || m === 8) return 'varsha';
+  if (m === 9 || m === 10) return 'sharad';
+  if (m === 11 || m === 12) return 'hemanta';
+  return 'shishira';
+}
+
+export function isSpringSeason(date: Date = new Date()): boolean {
+  return detectSeason(date) === 'vasanta';
+}
+
 const CACHE_KEY = 'scorpio_weather_atmosphere_v2';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const ENABLED_KEY = 'scorpio_atmosphere_enabled_v1';
