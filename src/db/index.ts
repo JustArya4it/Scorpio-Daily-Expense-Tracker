@@ -140,9 +140,11 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
   const bugReports = getBugReports();
   let ocrRules: any[] = [];
   let trainedReceipts: any[] = [];
+  let voiceFeedback: any[] = [];
   try {
     ocrRules = JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
     trainedReceipts = JSON.parse(localStorage.getItem('scorpio_trained_receipts_v1') || '[]');
+    voiceFeedback = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]');
   } catch {
     // ignore
   }
@@ -159,7 +161,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     ...(hasFamilyCfg ? { familyConfig: familyCfg } : {}),
     ...(bugReports.length > 0 ? { bugReports } : {}),
     ...(ocrRules.length > 0 ? { ocrRules } : {}),
-    ...(trainedReceipts.length > 0 ? { trainedReceipts } : {})
+    ...(trainedReceipts.length > 0 ? { trainedReceipts } : {}),
+    ...(voiceFeedback.length > 0 ? { voiceFeedback } : {})
   } as ExportDataPayload;
 }
 
@@ -223,6 +226,24 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
         }
       }
       localStorage.setItem('scorpio_custom_ocr_rules', JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+  }
+  const incomingVoiceFeedback = (payload as any).voiceFeedback as Array<{ transcript: string; createdAt: string }> | undefined;
+  if (incomingVoiceFeedback?.length) {
+    try {
+      const localFb = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]') as Array<{ transcript: string; createdAt: string }>;
+      const seen = new Set(localFb.map(f => `${f.createdAt}:${f.transcript}`));
+      const merged = [...localFb];
+      for (const f of incomingVoiceFeedback) {
+        const key = `${f.createdAt}:${f.transcript}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(f);
+        }
+      }
+      localStorage.setItem('scorpio_voice_feedback_v1', JSON.stringify(merged.slice(-100)));
     } catch {
       // ignore
     }

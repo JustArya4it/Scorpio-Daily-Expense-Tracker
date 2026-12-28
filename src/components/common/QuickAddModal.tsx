@@ -34,6 +34,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
+  const recognitionRef = React.useRef<any>(null);
+
+  const stopVoiceCapture = () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+    setListening(false);
+  };
 
   const applyParsedVoice = (input: string) => {
     if (!input.trim()) return;
@@ -63,6 +74,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   };
 
   const startVoiceCapture = () => {
+    if (listening) {
+      stopVoiceCapture();
+      setVoiceHint('Stopped listening.');
+      return;
+    }
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
       setVoiceHint('Voice not supported on this device—type above and tap Fill.');
@@ -71,29 +87,61 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
     try {
       const rec = new SpeechRec();
       rec.lang = 'en-IN';
+      rec.continuous = true;
       rec.interimResults = false;
       rec.maxAlternatives = 1;
+      recognitionRef.current = rec;
       setListening(true);
-      setVoiceHint('Listening… speak amount, category, or payee');
+      setVoiceHint('Listening… keep speaking, or say "save" or "stop".');
       rec.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        const lastIdx = event.results.length - 1;
+        const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
+        if (!transcript) return;
+        const lower = transcript.toLowerCase();
+        if (/\b(?:stop|cancel)\b/.test(lower)) {
+          stopVoiceCapture();
+          setVoiceHint('Stopped listening.');
+          return;
+        }
+        if (/\bsave(?:\s+entry)?\b/.test(lower)) {
+          stopVoiceCapture();
+          setVoiceHint('Saving entry…');
+          const form = document.querySelector('form') as HTMLFormElement | null;
+          form?.requestSubmit();
+          return;
+        }
         setVoiceText(transcript);
         applyParsedVoice(transcript);
       };
       rec.onerror = () => {
-        setVoiceHint('Could not hear clearly—try again or type above.');
-        setListening(false);
+        setVoiceHint('Could not hear clearly—still listening or tap mic to stop.');
       };
-      rec.onend = () => setListening(false);
+      rec.onend = () => {
+        if (recognitionRef.current) {
+          try {
+            rec.start();
+          } catch {
+            setListening(false);
+            recognitionRef.current = null;
+          }
+        } else {
+          setListening(false);
+        }
+      };
       rec.start();
     } catch {
       setListening(false);
+      recognitionRef.current = null;
       setVoiceHint('Voice unavailable—type above and tap Fill.');
     }
   };
 
   useEffect(() => {
-    if (isOpen && autoStartVoice) {
+    if (!isOpen) {
+      stopVoiceCapture();
+      return;
+    }
+    if (autoStartVoice) {
       const t = setTimeout(() => startVoiceCapture(), 200);
       return () => clearTimeout(t);
     }
@@ -246,9 +294,33 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               </button>
             </div>
             {voiceHint && (
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
-                {voiceHint}
-              </p>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                  {voiceHint}
+                </p>
+                {voiceText.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        const prev = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]');
+                        prev.push({
+                          transcript: voiceText,
+                          parsed: { group, amount, category, paidTo, date },
+                          createdAt: new Date().toISOString()
+                        });
+                        localStorage.setItem('scorpio_voice_feedback_v1', JSON.stringify(prev.slice(-100)));
+                      } catch {
+                        // ignore
+                      }
+                      setVoiceHint('Flagged as wrong — saved for review.');
+                    }}
+                    className="text-[10px] font-bold text-rose-500 hover:text-rose-600 shrink-0 underline"
+                  >
+                    Wrong?
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -361,7 +433,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                   setDate(getTodayDateString());
                   setVoiceText('');
                   setVoiceHint(null);
-                  setListening(false);
+                  stopVoiceCapture();
                   sessionStorage.removeItem('scorpio_quick_add_draft');
                   onClose();
                 }}
