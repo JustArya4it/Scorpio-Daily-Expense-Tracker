@@ -79,6 +79,16 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           onCommand?.('expand');
           return;
         }
+        if (/\b(?:open\s+)?camera\b/.test(lower)) {
+          setHint('Opening camera…');
+          window.dispatchEvent(new CustomEvent('scorpio:voice-camera'));
+          return;
+        }
+        if (/\b(?:open\s+)?gallery\b/.test(lower)) {
+          setHint('Opening gallery…');
+          window.dispatchEvent(new CustomEvent('scorpio:voice-gallery'));
+          return;
+        }
         if (/\bsave(?:\s+entry)?\b/.test(lower)) {
           stop();
           setHint('Saving entry…');

@@ -146,22 +146,31 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     }
   }
 
-  // Extract paidTo ("at Swiggy", "to Apollo", "paid to Ramesh")
+  // Extract paidTo ("paid to Ramesh", "recipient Amazon", "at Swiggy", "to Apollo")
   let paidTo: string | undefined;
-  const paidToMatch = text.match(/\b(?:paid\s+to|to|at|from)\s+([A-Za-z][A-Za-z0-9 &'.-]{1,30}?)(?=\s+(?:for|via|by|using|on|in|yesterday|today)\b|$)/i);
+  const paidToMatch = text.match(/\b(?:paid\s+to|recipient(?:\s+is)?|to|at|from)\s+([A-Za-z][A-Za-z0-9 &'.-]{1,30}?)(?=\s+(?:for|to\s+whom|tag|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (paidToMatch?.[1]) {
     paidTo = paidToMatch[1].trim();
   }
 
-  // Extract tag ("for whom": "for Mom", "for Rahul", "for Self")
+  // Extract tag ("for whom Mom", "to whom Dad", "tag Family", "for Rahul")
   let tag: string | undefined;
-  const forMatch = text.match(/\bfor\s+([A-Za-z][A-Za-z0-9 ]{1,20}?)(?=\s+(?:at|to|via|by|using|on|in|yesterday|today)\b|$)/i);
+  const forMatch = text.match(/\b(?:for\s+whom|to\s+whom|tag(?:\s+is)?|for)\s+([A-Za-z][A-Za-z0-9 ]{1,20}?)(?=\s+(?:at|to|paid\s+to|recipient|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (forMatch?.[1]) {
     const candidate = forMatch[1].trim();
     const skipWords = ['lunch', 'dinner', 'breakfast', 'food', 'groceries', 'grocery', 'rent', 'electricity', 'bill', 'medicine', 'medicines', 'doctor', 'movie', 'shopping', 'fuel', 'petrol', 'cab', 'auto', 'uber', 'ola', 'recharge'];
     if (!skipWords.includes(candidate.toLowerCase())) {
       tag = candidate;
     }
+  }
+
+  // Extract notes / description explicitly when spoken
+  let notes: string | undefined;
+  const notesMatch = text.match(/\b(?:notes?|description)(?:\s+is)?\s+(.+)$/i);
+  if (notesMatch?.[1]) {
+    notes = notesMatch[1].trim();
+  } else {
+    notes = text || undefined;
   }
 
   return {
@@ -172,6 +181,6 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     paymentMode,
     paidTo,
     tag,
-    notes: text || undefined
+    notes
   };
 }

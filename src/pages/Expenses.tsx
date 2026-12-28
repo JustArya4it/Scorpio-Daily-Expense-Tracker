@@ -623,8 +623,8 @@ export const Expenses: React.FC = () => {
                 : summaryGroupBy === 'paymentMode'
                 ? item.paymentMode
                 : summaryGroupBy === 'paidTo'
-                ? item.paidTo || 'Unspecified'
-                : item.tag || 'Untagged';
+                ? (item.paidTo || '').trim() || 'Unspecified'
+                : (item.tag || '').trim() || 'Untagged';
             if (!acc[key]) acc[key] = { count: 0, total: 0 };
             acc[key].count += 1;
             acc[key].total += item.amount;
@@ -802,8 +802,8 @@ export const Expenses: React.FC = () => {
                     : summaryGroupBy === 'paymentMode'
                     ? item.paymentMode
                     : summaryGroupBy === 'paidTo'
-                    ? item.paidTo || 'Unspecified'
-                    : item.tag || 'Untagged';
+                    ? (item.paidTo || '').trim() || 'Unspecified'
+                    : (item.tag || '').trim() || 'Untagged';
                 return !deselectedSummaryKeys.has(key);
               })
             : filteredExpenses

@@ -141,10 +141,12 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
   let ocrRules: any[] = [];
   let trainedReceipts: any[] = [];
   let voiceFeedback: any[] = [];
+  let customTags: string[] = [];
   try {
     ocrRules = JSON.parse(localStorage.getItem('scorpio_custom_ocr_rules') || '[]');
     trainedReceipts = JSON.parse(localStorage.getItem('scorpio_trained_receipts_v1') || '[]');
     voiceFeedback = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]');
+    customTags = JSON.parse(localStorage.getItem('scorpio_custom_tags_v1') || '[]');
   } catch {
     // ignore
   }
@@ -162,7 +164,8 @@ export async function exportUserPayload(userEmail: string): Promise<ExportDataPa
     ...(bugReports.length > 0 ? { bugReports } : {}),
     ...(ocrRules.length > 0 ? { ocrRules } : {}),
     ...(trainedReceipts.length > 0 ? { trainedReceipts } : {}),
-    ...(voiceFeedback.length > 0 ? { voiceFeedback } : {})
+    ...(voiceFeedback.length > 0 ? { voiceFeedback } : {}),
+    ...(customTags.length > 0 ? { customTags } : {})
   } as ExportDataPayload;
 }
 
@@ -244,6 +247,16 @@ export async function importUserPayload(userEmail: string, payload: ExportDataPa
         }
       }
       localStorage.setItem('scorpio_voice_feedback_v1', JSON.stringify(merged.slice(-100)));
+    } catch {
+      // ignore
+    }
+  }
+  const incomingTags = (payload as any).customTags as string[] | undefined;
+  if (incomingTags?.length) {
+    try {
+      const localTags = JSON.parse(localStorage.getItem('scorpio_custom_tags_v1') || '[]') as string[];
+      const merged = Array.from(new Set([...localTags, ...incomingTags]));
+      localStorage.setItem('scorpio_custom_tags_v1', JSON.stringify(merged));
     } catch {
       // ignore
     }
