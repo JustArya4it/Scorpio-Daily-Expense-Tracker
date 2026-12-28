@@ -42,26 +42,81 @@ const PAYMENT_MODES: Array<{ mode: string; keywords: string[] }> = [
   { mode: 'UPI', keywords: ['upi', 'gpay', 'google pay', 'phonepe', 'paytm', 'bhim'] }
 ];
 
+const MONTHS: Record<string, number> = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+  apr: 3, april: 3, may: 4, jun: 5, june: 5,
+  jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+};
+
+function toIsoDate(y: number, m: number, d: number): string {
+  const dt = new Date(y, m, d);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
 export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   const text = rawInput.trim();
   const lower = text.toLowerCase();
 
-  // Default to today
+  // Detect explicit date first so date digits aren't misread as amount
   let date = getTodayDateString();
+  let hasExplicitDate = false;
+  let cleanedForAmount = text;
+
+  const now = new Date();
   if (/\byesterday\b/.test(lower)) {
-    const d = new Date();
+    const d = new Date(now);
     d.setDate(d.getDate() - 1);
-    date = d.toISOString().split('T')[0];
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+  } else if (/\btoday\b/.test(lower)) {
+    date = getTodayDateString();
+    hasExplicitDate = true;
+  } else {
+    const isoMatch = text.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/);
+    const dmyMatch = text.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/);
+    const dayMonthMatch = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(20\d{2}))?\b/i);
+    const monthDayMatch = text.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2}))?\b/i);
+
+    if (isoMatch) {
+      date = toIsoDate(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      hasExplicitDate = true;
+      cleanedForAmount = cleanedForAmount.replace(isoMatch[0], ' ');
+    } else if (dmyMatch) {
+      date = toIsoDate(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]));
+      hasExplicitDate = true;
+      cleanedForAmount = cleanedForAmount.replace(dmyMatch[0], ' ');
+    } else if (dayMonthMatch) {
+      const m = MONTHS[dayMonthMatch[2].toLowerCase()];
+      const y = dayMonthMatch[3] ? Number(dayMonthMatch[3]) : now.getFullYear();
+      date = toIsoDate(y, m, Number(dayMonthMatch[1]));
+      hasExplicitDate = true;
+      cleanedForAmount = cleanedForAmount.replace(dayMonthMatch[0], ' ');
+    } else if (monthDayMatch) {
+      const m = MONTHS[monthDayMatch[1].toLowerCase()];
+      const y = monthDayMatch[3] ? Number(monthDayMatch[3]) : now.getFullYear();
+      date = toIsoDate(y, m, Number(monthDayMatch[2]));
+      hasExplicitDate = true;
+      cleanedForAmount = cleanedForAmount.replace(monthDayMatch[0], ' ');
+    }
   }
 
   // Extract amount (supports commas like 1,000 or 1,25,000)
+  // Avoid grabbing bare numbers from a "date ..." command
   let amount: string | undefined;
-  const amountMatch =
-    text.match(/(?:₹|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i) ||
-    text.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i) ||
-    text.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
-  if (amountMatch?.[1]) {
-    amount = amountMatch[1].replace(/,/g, '');
+  const amountExplicit =
+    cleanedForAmount.match(/(?:amount(?:\s+is)?|₹|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i) ||
+    cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i);
+  if (amountExplicit?.[1]) {
+    amount = amountExplicit[1].replace(/,/g, '');
+  } else if (!hasExplicitDate && !/\bdate\b/.test(lower)) {
+    const bareMatch = cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
+    if (bareMatch?.[1]) {
+      amount = bareMatch[1].replace(/,/g, '');
+    }
   }
 
   // Detect group + category

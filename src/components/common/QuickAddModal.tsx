@@ -66,7 +66,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setPaidTo(parsed.paidTo);
       updated.push('payee');
     }
-    if (parsed.date && /\byesterday\b/i.test(input)) {
+    if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(input)) {
       setDate(parsed.date);
       updated.push('date');
     }
@@ -101,6 +101,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
         if (/\b(?:stop|cancel)\b/.test(lower)) {
           stopVoiceCapture();
           setVoiceHint('Stopped listening.');
+          return;
+        }
+        if (/\bexpand(?:\s+this|\s+the)?(?:\s+form)?\b/.test(lower)) {
+          stopVoiceCapture();
+          sessionStorage.setItem(
+            'scorpio_quick_add_draft',
+            JSON.stringify({ group, amount, category, paidTo, date, voiceActive: true })
+          );
+          navigate(`/${group}?quickAdd=1`);
+          window.dispatchEvent(new CustomEvent('scorpio:quickadd-expand', { detail: { group } }));
+          requestAnimationFrame(() => onClose());
           return;
         }
         if (/\bsave(?:\s+entry)?\b/.test(lower)) {
@@ -139,6 +150,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   useEffect(() => {
     if (!isOpen) {
       stopVoiceCapture();
+      setAmount('');
+      setPaidTo('');
+      setCategory('');
+      setDate(getTodayDateString());
+      setVoiceText('');
+      setVoiceHint(null);
       return;
     }
     if (autoStartVoice) {
@@ -271,33 +288,20 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               >
                 {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               </button>
-              <input
-                type="text"
-                value={voiceText}
-                onChange={e => setVoiceText(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    applyParsedVoice(voiceText);
-                  }
-                }}
-                placeholder='e.g. "250 lunch at Swiggy"'
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              <button
-                type="button"
-                onClick={() => applyParsedVoice(voiceText)}
-                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shrink-0"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Fill
-              </button>
-            </div>
-            {voiceHint && (
-              <div className="flex items-center justify-between gap-2 px-1">
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  {voiceHint}
-                </p>
+              <div className="relative flex-1 min-w-0">
+                <textarea
+                  rows={2}
+                  value={voiceText}
+                  onChange={e => setVoiceText(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      applyParsedVoice(voiceText);
+                    }
+                  }}
+                  placeholder='e.g. "250 lunch at Swiggy"'
+                  className="w-full px-3 py-2 pr-14 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                />
                 {voiceText.trim() && (
                   <button
                     type="button"
@@ -315,12 +319,25 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                       }
                       setVoiceHint('Flagged as wrong — saved for review.');
                     }}
-                    className="text-[10px] font-bold text-rose-500 hover:text-rose-600 shrink-0 underline"
+                    className="absolute right-2 bottom-2 px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100"
                   >
                     Wrong?
                   </button>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => applyParsedVoice(voiceText)}
+                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Fill
+              </button>
+            </div>
+            {voiceHint && (
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
+                {voiceHint}
+              </p>
             )}
           </div>
 
