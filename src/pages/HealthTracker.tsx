@@ -30,6 +30,7 @@ import type { ExpenseRecord, HealthSubCategory, PaymentMode, ReceiptAttachment }
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { exportExpensesToExcel, exportExpensesToCSV } from '../utils/exportData';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { VoiceEntryBar } from '../components/common/VoiceEntryBar';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { ReceiptDiscrepancyBadge } from '../components/common/ReceiptDiscrepancyBadge';
 import { ThemedSelect } from '../components/common/ThemedSelect';
@@ -700,6 +701,24 @@ export const HealthTracker: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+              <VoiceEntryBar
+                active={isModalOpen}
+                snapshot={{ group: 'health', amount, healthSubCategory, paymentMode, paidTo, date, notes }}
+                onApply={(parsed, raw) => {
+                  const updated: string[] = [];
+                  if (parsed.amount) { setAmount(parsed.amount); updated.push('amount'); }
+                  if (parsed.category) { setHealthSubCategory(parsed.category as HealthSubCategory); updated.push('category'); }
+                  if (parsed.paymentMode) { setPaymentMode(parsed.paymentMode as any); updated.push('paymentMode'); }
+                  if (parsed.paidTo) { setPaidTo(parsed.paidTo); updated.push('payee'); }
+                  if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(raw)) {
+                    setDate(parsed.date);
+                    updated.push('date');
+                  }
+                  if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
+                  if (updated.length === 0 && raw.trim()) { setNotes(raw.trim()); updated.push('notes'); }
+                  return updated;
+                }}
+              />
               {modalNotice && (
                 <div
                   className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${

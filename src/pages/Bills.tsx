@@ -27,6 +27,7 @@ import { recordDeletedKey } from '../db';
 import type { BillRecord, BillType, BillStatus, PaymentMode, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { VoiceEntryBar } from '../components/common/VoiceEntryBar';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { ReceiptDiscrepancyBadge } from '../components/common/ReceiptDiscrepancyBadge';
 import { ThemedSelect } from '../components/common/ThemedSelect';
@@ -920,6 +921,23 @@ export const Bills: React.FC = () => {
 
             <form onSubmit={handleCreateBill} className="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+              <VoiceEntryBar
+                active={isModalOpen}
+                snapshot={{ group: 'bills', totalDue, billType, billerName, dueDate, notes }}
+                onApply={(parsed, raw) => {
+                  const updated: string[] = [];
+                  if (parsed.amount) { setTotalDue(parsed.amount); updated.push('amount'); }
+                  if (parsed.category) { setBillType(parsed.category as BillType); updated.push('billType'); }
+                  if (parsed.paidTo) { setBillerName(parsed.paidTo); updated.push('biller'); }
+                  if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(raw)) {
+                    setDueDate(parsed.date);
+                    updated.push('dueDate');
+                  }
+                  if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
+                  if (updated.length === 0 && raw.trim()) { setNotes(raw.trim()); updated.push('notes'); }
+                  return updated;
+                }}
+              />
               {modalNotice && (
                 <div
                   className={`p-3 rounded-2xl text-xs font-semibold flex items-start gap-2 border ${

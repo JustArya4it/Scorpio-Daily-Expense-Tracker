@@ -21,6 +21,7 @@ import { useDatabase } from '../context/DatabaseContext';
 import type { DepositRecord, DepositType, DepositStatus, ReceiptAttachment } from '../types';
 import { formatCurrency, formatDate, calculateFDMaturity, getTodayDateString } from '../utils/formatters';
 import { ReceiptUploader } from '../components/common/ReceiptUploader';
+import { VoiceEntryBar } from '../components/common/VoiceEntryBar';
 import { ReceiptViewerModal } from '../components/common/ReceiptViewerModal';
 import { ThemedSelect } from '../components/common/ThemedSelect';
 import { ThemedDatePicker } from '../components/common/ThemedDatePicker';
@@ -457,6 +458,20 @@ export const Deposits: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreateDeposit} className="p-6 overflow-y-auto space-y-4">
+              <VoiceEntryBar
+                active={isModalOpen}
+                snapshot={{ type, bankName, depositAmount, tag }}
+                onApply={(parsed, raw) => {
+                  const updated: string[] = [];
+                  const lower = raw.toLowerCase();
+                  if (/\bfd\b|\bfixed\s+deposit\b/.test(lower)) { setType('FD'); updated.push('type (FD)'); }
+                  else if (/\brd\b|\brecurring\s+deposit\b/.test(lower)) { setType('RD'); updated.push('type (RD)'); }
+                  if (parsed.amount) { setDepositAmount(parsed.amount); updated.push('amount'); }
+                  if (parsed.paidTo) { setBankName(parsed.paidTo); updated.push('bankName'); }
+                  if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
+                  return updated;
+                }}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
