@@ -1,54 +1,58 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { fetchAtmosphere, getTimeOfDay, isAtmosphereEnabled, type AtmosphereState } from '../../utils/weatherAtmosphere';
-
-const TIME_GRADIENTS: Record<string, string> = {
-  morning:
-    'from-amber-300/30 via-orange-200/15 to-transparent dark:from-amber-500/20 dark:via-orange-400/10',
-  afternoon:
-    'from-sky-300/20 via-transparent to-amber-200/15 dark:from-sky-500/15 dark:via-transparent',
-  evening:
-    'from-orange-400/30 via-rose-300/15 to-indigo-400/25 dark:from-orange-600/25 dark:via-rose-600/15 dark:to-indigo-600/20',
-  night:
-    'from-indigo-950/65 via-slate-900/50 to-transparent dark:from-indigo-950/75 dark:via-slate-950/55',
-};
-
-interface Particle {
-  left: number;
-  top: number;
-  size: number;
-  delay: number;
-  duration: number;
-}
-
-function makeParticles(count: number, maxTop = 85): Particle[] {
-  return Array.from({ length: count }, () => ({
-    left: Math.round(4 + Math.random() * 92),
-    top: Math.round(6 + Math.random() * maxTop),
-    size: 1 + Math.round(Math.random() * 2),
-    delay: +(Math.random() * 4).toFixed(2),
-    duration: +(2.6 + Math.random() * 3.4).toFixed(2),
-  }));
-}
+import React, { useEffect, useState } from 'react';
+import { useDeviceParallax } from '../../hooks/useDeviceParallax';
+import {
+  detectFestival,
+  fetchAtmosphere,
+  getTimeOfDay,
+  isAtmosphereEnabled,
+  type AtmosphereState,
+} from '../../utils/weatherAtmosphere';
+import { DayTimeLayer } from './atmosphere/DayTimeLayer';
+import { FestivityLayer } from './atmosphere/FestivityLayer';
+import { WeatherLayer } from './atmosphere/WeatherLayer';
 
 export const AtmosphereBackground: React.FC = () => {
   const [enabled, setEnabled] = useState<boolean>(() => isAtmosphereEnabled());
-  const [state, setState] = useState<AtmosphereState>({
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [state, setState] = useState<AtmosphereState>(() => ({
     weather: null,
     temperatureC: null,
-    festival: null,
+    windSpeedKmh: null,
+    windDirectionDeg: null,
+    precipitationMm: null,
+    festival: detectFestival(),
     timeOfDay: getTimeOfDay(),
-  });
+  }));
 
-  const stars = useMemo(() => makeParticles(14, 82), []);
-  const raindrops = useMemo(() => makeParticles(14, 20), []);
-  const festivalDots = useMemo(() => makeParticles(10, 80), []);
+  const parallax = useDeviceParallax(enabled);
 
+  // Listen to Settings toggle / city changes and re-fetch immediately
   useEffect(() => {
-    const onToggle = () => setEnabled(isAtmosphereEnabled());
+    const onToggle = () => {
+      setEnabled(isAtmosphereEnabled());
+      setRefreshTick(t => t + 1);
+    };
     window.addEventListener('scorpio:atmosphere-toggle', onToggle);
     return () => window.removeEventListener('scorpio:atmosphere-toggle', onToggle);
   }, []);
 
+  // Refresh clock every minute so sun/moon arc & time-of-day stay live
+  useEffect(() => {
+    if (!enabled) return;
+    const id = window.setInterval(() => {
+      const current = new Date();
+      setNow(current);
+      setState(prev => ({
+        ...prev,
+        timeOfDay: getTimeOfDay(current),
+        festival: detectFestival(current),
+      }));
+    }, 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [enabled]);
+
+  // Fetch live weather (30-min cache inside fetchAtmosphere)
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -58,244 +62,128 @@ export const AtmosphereBackground: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [enabled]);
+  }, [enabled, refreshTick]);
 
   if (!enabled) return null;
 
-  const { weather, festival, timeOfDay } = state;
+  const { weather, temperatureC, windSpeedKmh, windDirectionDeg, festival, timeOfDay } = state;
+  const dimCelestial =
+    weather !== null && weather !== 'sunny' && weather !== 'clear-night';
 
   return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 overflow-hidden select-none z-0 bg-gradient-to-br ${TIME_GRADIENTS[timeOfDay] || ''}`}
-    >
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden select-none z-0">
       <style>{`
-        .atmos-anim { will-change: transform; }
+        .atmos-anim { will-change: transform, opacity; }
         @media (prefers-reduced-motion: reduce) {
           .atmos-anim { animation: none !important; will-change: auto; }
         }
         @keyframes atmosTwinkle {
-          0%, 100% { transform: scale(0.9); opacity: 0.35; }
+          0%, 100% { transform: scale(0.85); opacity: 0.35; }
           50% { transform: scale(1.25); opacity: 0.95; }
         }
-        @keyframes atmosFall {
-          0% { transform: translateY(-20px); opacity: 0; }
-          15% { opacity: 0.75; }
-          100% { transform: translateY(220px); opacity: 0; }
-        }
-        @keyframes atmosDrift {
-          0% { transform: translateX(-20%); }
-          100% { transform: translateX(120%); }
-        }
         @keyframes atmosPulse {
-          0%, 100% { opacity: 0.22; transform: scale(1); }
-          50% { opacity: 0.38; transform: scale(1.08); }
+          0%, 100% { opacity: 0.25; transform: scale(1); }
+          50% { opacity: 0.45; transform: scale(1.08); }
+        }
+        @keyframes atmosCelestialPulse {
+          0%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(1); }
+          50% { opacity: 0.58; transform: translate(-50%, -50%) scale(1.08); }
+        }
+        @keyframes atmosShootingStar {
+          0%, 74%, 100% { transform: translate(0, 0) rotate(24deg) scaleX(0.2); opacity: 0; }
+          76% { opacity: 1; transform: translate(0, 0) rotate(24deg) scaleX(1); }
+          83% { transform: translate(240px, 105px) rotate(24deg) scaleX(0.9); opacity: 0; }
+        }
+        @keyframes atmosCloudDriftR {
+          0% { transform: translateX(-40%); }
+          100% { transform: translateX(140%); }
+        }
+        @keyframes atmosCloudDriftL {
+          0% { transform: translateX(140%); }
+          100% { transform: translateX(-40%); }
+        }
+        @keyframes atmosRainFall {
+          0% { transform: translate(0, -28px) rotate(var(--tilt, 12deg)); opacity: 0; }
+          12% { opacity: var(--alpha, 0.75); }
+          100% { transform: translate(var(--dx, 36px), 235px) rotate(var(--tilt, 12deg)); opacity: 0; }
+        }
+        @keyframes atmosSnowFall {
+          0% { transform: translate(0, -16px); opacity: 0; }
+          15% { opacity: 0.9; }
+          50% { transform: translate(var(--sway, 14px), 110px); }
+          100% { transform: translate(calc(var(--sway, 14px) * -0.6), 235px); opacity: 0; }
         }
         @keyframes atmosFlash {
-          0%, 92%, 100% { opacity: 0; }
-          94% { opacity: 0.22; }
-          96% { opacity: 0.05; }
-          98% { opacity: 0.16; }
+          0%, 82%, 100% { opacity: 0; }
+          84% { opacity: 0.34; }
+          86% { opacity: 0.04; }
+          88% { opacity: 0.24; }
+          91% { opacity: 0; }
+        }
+        @keyframes atmosBolt {
+          0%, 83%, 100% { opacity: 0; }
+          84.5% { opacity: 1; }
+          86% { opacity: 0.15; }
+          87.5% { opacity: 0.95; }
+          90% { opacity: 0; }
+        }
+        @keyframes atmosFloatUp {
+          0% { transform: translateY(18px) scale(0.9); opacity: 0; }
+          20% { opacity: 0.85; }
+          100% { transform: translateY(-190px) scale(1.1); opacity: 0; }
+        }
+        @keyframes atmosSkyShotBurst {
+          0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0; }
+          12% { opacity: 1; }
+          100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.6); opacity: 0; }
+        }
+        @keyframes atmosRocketTrail {
+          0% { transform: translateY(90px) scaleY(1); opacity: 0; }
+          35% { opacity: 0.9; }
+          100% { transform: translateY(0) scaleY(0.2); opacity: 0; }
+        }
+        @keyframes atmosGulalBloom {
+          0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0; }
+          22% { opacity: 0.55; }
+          100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+        }
+        @keyframes atmosGulalDust {
+          0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+          28% { opacity: 0.4; }
+          100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.6); opacity: 0; }
+        }
+        @keyframes atmosSpinSlow {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        @keyframes atmosFlyLR {
+          0% { transform: translate(-115%, 18px); opacity: 0; }
+          10% { opacity: 0.95; }
+          85% { opacity: 0.9; }
+          100% { transform: translate(125%, -22px); opacity: 0; }
+        }
+        @keyframes atmosFlyRL {
+          0% { transform: translate(125%, 18px) scaleX(-1); opacity: 0; }
+          10% { opacity: 0.95; }
+          85% { opacity: 0.9; }
+          100% { transform: translate(-115%, -22px) scaleX(-1); opacity: 0; }
         }
       `}</style>
 
-      {/* Festival overlay */}
-      {festival === 'diwali' && (
-        <>
-          <div
-            className="atmos-anim absolute -top-8 -right-8 w-48 h-48 rounded-full bg-amber-400/30 blur-3xl"
-            style={{ animation: 'atmosPulse 5s ease-in-out infinite' }}
-          />
-          {festivalDots.map((p, i) => (
-            <span
-              key={i}
-              className="atmos-anim absolute rounded-full bg-amber-300/90 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
-              style={{
-                left: `${p.left}%`,
-                top: `${p.top}%`,
-                width: `${p.size + 2}px`,
-                height: `${p.size + 2}px`,
-                animation: `atmosTwinkle ${p.duration}s ease-in-out ${p.delay}s infinite`,
-              }}
-            />
-          ))}
-        </>
-      )}
+      {/* Layer 1: Day Time (seasonal arc sun & cratered moon, stars, shooting stars) */}
+      <DayTimeLayer date={now} timeOfDay={timeOfDay} dimCelestial={dimCelestial} />
 
-      {(festival === 'holi' || festival === 'new-year') && (
-        <>
-          {festivalDots.map((p, i) => {
-            const colors = ['bg-pink-400/50', 'bg-amber-400/50', 'bg-emerald-400/50', 'bg-sky-400/50', 'bg-violet-400/50'];
-            return (
-              <span
-                key={i}
-                className={`atmos-anim absolute rounded-full ${colors[i % colors.length]}`}
-                style={{
-                  left: `${p.left}%`,
-                  top: `${p.top}%`,
-                  width: `${p.size + 4}px`,
-                  height: `${p.size + 4}px`,
-                  animation: `atmosTwinkle ${p.duration}s ease-in-out ${p.delay}s infinite`,
-                }}
-              />
-            );
-          })}
-        </>
-      )}
+      {/* Layer 2: Weather (wind + gyroscope clouds/fog, 3-depth rain, thunder, temp-scaled snow) */}
+      <WeatherLayer
+        weather={weather}
+        temperatureC={temperatureC}
+        windSpeedKmh={windSpeedKmh}
+        windDirectionDeg={windDirectionDeg}
+        parallax={parallax}
+      />
 
-      {festival === 'christmas' && (
-        <>
-          {raindrops.map((p, i) => (
-            <span
-              key={i}
-              className="atmos-anim absolute rounded-full bg-white/80"
-              style={{
-                left: `${p.left}%`,
-                top: `-12px`,
-                width: `${p.size + 2}px`,
-                height: `${p.size + 2}px`,
-                animation: `atmosFall ${p.duration + 3}s linear ${p.delay}s infinite`,
-              }}
-            />
-          ))}
-        </>
-      )}
-
-      {festival === 'navratri' && (
-        <>
-          <div
-            className="atmos-anim absolute -top-10 -right-10 w-52 h-52 rounded-full bg-fuchsia-400/25 blur-3xl"
-            style={{ animation: 'atmosPulse 5.5s ease-in-out infinite' }}
-          />
-          {festivalDots.map((p, i) => {
-            const colors = ['bg-fuchsia-300/80', 'bg-amber-300/80', 'bg-rose-300/80', 'bg-orange-300/80'];
-            return (
-              <span
-                key={i}
-                className={`atmos-anim absolute rounded-full ${colors[i % colors.length]}`}
-                style={{
-                  left: `${p.left}%`,
-                  top: `${p.top}%`,
-                  width: `${p.size + 2}px`,
-                  height: `${p.size + 2}px`,
-                  animation: `atmosTwinkle ${p.duration}s ease-in-out ${p.delay}s infinite`,
-                }}
-              />
-            );
-          })}
-        </>
-      )}
-
-      {(festival === 'independence-day' || festival === 'republic-day') && (
-        <div className="absolute inset-x-0 top-0 h-1.5 flex opacity-70">
-          <div className="flex-1 bg-orange-400/70" />
-          <div className="flex-1 bg-white/80" />
-          <div className="flex-1 bg-emerald-500/70" />
-        </div>
-      )}
-
-      {/* Weather / Time-of-day atmosphere */}
-      {!festival && (weather === 'sunny' || ((timeOfDay === 'morning' || timeOfDay === 'afternoon') && !weather)) && (
-        <>
-          <div
-            className="atmos-anim absolute -top-14 -right-14 w-56 h-56 rounded-full bg-amber-300/30 blur-3xl"
-            style={{ animation: 'atmosPulse 6s ease-in-out infinite' }}
-          />
-          <div
-            className="atmos-anim absolute -top-4 -right-4 w-28 h-28 rounded-full bg-yellow-100/25 blur-2xl"
-            style={{ animation: 'atmosPulse 4.8s ease-in-out 0.6s infinite' }}
-          />
-        </>
-      )}
-
-      {!festival && (weather === 'clear-night' || timeOfDay === 'night') && (
-        <>
-          {/* Layered moonlight glow + softly lit crescent moon */}
-          <div
-            className="atmos-anim absolute -top-10 -right-8 w-44 h-44 rounded-full bg-indigo-200/30 blur-3xl"
-            style={{ animation: 'atmosPulse 6s ease-in-out infinite' }}
-          />
-          <div
-            className="atmos-anim absolute top-0 right-1 w-20 h-20 rounded-full bg-white/25 blur-2xl"
-            style={{ animation: 'atmosPulse 4.5s ease-in-out 0.8s infinite' }}
-          />
-          <svg
-            className="absolute top-3.5 right-4 w-9 h-9 text-amber-50/90 drop-shadow-[0_0_14px_rgba(224,231,255,0.95)]"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-          {stars.map((p, i) => (
-            <span
-              key={i}
-              className="atmos-anim absolute rounded-full bg-indigo-100/90 shadow-[0_0_6px_rgba(224,231,255,0.9)]"
-              style={{
-                left: `${p.left}%`,
-                top: `${p.top}%`,
-                width: `${p.size + 1}px`,
-                height: `${p.size + 1}px`,
-                animation: `atmosTwinkle ${p.duration}s ease-in-out ${p.delay}s infinite`,
-              }}
-            />
-          ))}
-        </>
-      )}
-
-      {!festival && (weather === 'rain' || weather === 'thunder') && (
-        <>
-          {weather === 'thunder' && (
-            <div
-              className="atmos-anim absolute inset-0 bg-indigo-100"
-              style={{ animation: 'atmosFlash 7s ease-in-out infinite' }}
-            />
-          )}
-          {raindrops.map((p, i) => (
-            <span
-              key={i}
-              className="atmos-anim absolute w-px h-6 bg-sky-300/60 rotate-12"
-              style={{
-                left: `${p.left}%`,
-                top: '-18px',
-                animation: `atmosFall ${(p.duration * 0.45).toFixed(2)}s linear ${p.delay}s infinite`,
-              }}
-            />
-          ))}
-        </>
-      )}
-
-      {!festival && weather === 'snow' && (
-        <>
-          {raindrops.map((p, i) => (
-            <span
-              key={i}
-              className="atmos-anim absolute rounded-full bg-white/80"
-              style={{
-                left: `${p.left}%`,
-                top: '-12px',
-                width: `${p.size + 2}px`,
-                height: `${p.size + 2}px`,
-                animation: `atmosFall ${p.duration + 2.5}s linear ${p.delay}s infinite`,
-              }}
-            />
-          ))}
-        </>
-      )}
-
-      {!festival && (weather === 'cloudy' || weather === 'fog') && (
-        <>
-          <div
-            className="atmos-anim absolute top-2 w-60 h-16 rounded-full bg-slate-300/25 blur-2xl"
-            style={{ animation: 'atmosDrift 24s linear infinite' }}
-          />
-          {weather === 'fog' && (
-            <div
-              className="atmos-anim absolute bottom-0 inset-x-0 h-16 bg-gradient-to-t from-slate-200/25 via-slate-300/10 to-transparent blur-xl"
-              style={{ animation: 'atmosPulse 7s ease-in-out infinite' }}
-            />
-          )}
-        </>
-      )}
+      {/* Layer 3: Festivities (additive celebration overlays) */}
+      <FestivityLayer festival={festival} date={now} />
     </div>
   );
 };
