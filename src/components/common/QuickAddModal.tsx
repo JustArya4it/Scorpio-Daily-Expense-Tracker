@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2, Minimize2, Mic, MicOff, Sparkles } from 'lucide-react';
+import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
@@ -12,11 +13,12 @@ import type { ExpenseCategory, BillType, HealthSubCategory } from '../../types';
 interface QuickAddModalProps {
   isOpen: boolean;
   onClose: () => void;
+  autoStartVoice?: boolean;
 }
 
 type QuickGroup = 'expenses' | 'bills' | 'health';
 
-export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose }) => {
+export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, autoStartVoice = false }) => {
   const { db, scheduleAutoSync } = useDatabase();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -29,6 +31,70 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
   const [date, setDate] = useState(getTodayDateString());
   const [saving, setSaving] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [listening, setListening] = useState(false);
+  const [voiceHint, setVoiceHint] = useState<string | null>(null);
+
+  const applyParsedVoice = (input: string) => {
+    if (!input.trim()) return;
+    const parsed = parseVoiceExpense(input);
+    const updated: string[] = [];
+    if (parsed.category) {
+      setGroup(parsed.group);
+      setCategory(parsed.category);
+      updated.push('category');
+    }
+    if (parsed.amount) {
+      setAmount(parsed.amount);
+      updated.push('amount');
+    }
+    if (parsed.paidTo) {
+      setPaidTo(parsed.paidTo);
+      updated.push('payee');
+    }
+    if (parsed.date && /\byesterday\b/i.test(input)) {
+      setDate(parsed.date);
+      updated.push('date');
+    }
+    setVoiceHint(updated.length > 0 ? `Updated: ${updated.join(', ')}` : 'No matching fields found—try e.g. "250 lunch at Swiggy"');
+  };
+
+  const startVoiceCapture = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceHint('Voice not supported on this device—type above and tap Fill.');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+      setVoiceHint('Listening… speak amount, category, or payee');
+      rec.onresult = (event: any) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        setVoiceText(transcript);
+        applyParsedVoice(transcript);
+      };
+      rec.onerror = () => {
+        setVoiceHint('Could not hear clearly—try again or type above.');
+        setListening(false);
+      };
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceHint('Voice unavailable—type above and tap Fill.');
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && autoStartVoice) {
+      const t = setTimeout(() => startVoiceCapture(), 200);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen, autoStartVoice]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -139,6 +205,50 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose })
         </div>
 
         <form onSubmit={handleSave} className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+          {/* Voice / Smart Entry */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={startVoiceCapture}
+                className={`p-2.5 rounded-xl border transition shrink-0 ${
+                  listening
+                    ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'
+                }`}
+                title="Voice entry (or hold + button)"
+              >
+                {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+              <input
+                type="text"
+                value={voiceText}
+                onChange={e => setVoiceText(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyParsedVoice(voiceText);
+                  }
+                }}
+                placeholder='e.g. "250 lunch at Swiggy"'
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                onClick={() => applyParsedVoice(voiceText)}
+                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Fill
+              </button>
+            </div>
+            {voiceHint && (
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
+                {voiceHint}
+              </p>
+            )}
+          </div>
+
           {/* Group Selector */}
           <div className="grid grid-cols-3 gap-2">
             {([

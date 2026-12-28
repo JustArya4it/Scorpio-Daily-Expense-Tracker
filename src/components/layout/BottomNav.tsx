@@ -40,6 +40,9 @@ const MORE_TABS = [
 export const BottomNav: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickAddAutoVoice, setQuickAddAutoVoice] = useState(false);
+  const holdTimerRef = React.useRef<number | null>(null);
+  const heldRef = React.useRef(false);
 
   useEffect(() => {
     if (!showMoreMenu) return;
@@ -139,7 +142,28 @@ export const BottomNav: React.FC = () => {
           {/* Centered Floating Circle + Quick Add */}
           <button
             type="button"
-            onClick={() => setIsQuickAddOpen(true)}
+            onPointerDown={() => {
+            heldRef.current = false;
+            holdTimerRef.current = window.setTimeout(() => {
+              heldRef.current = true;
+              setQuickAddAutoVoice(true);
+              setIsQuickAddOpen(true);
+            }, 500);
+          }}
+          onPointerUp={() => {
+            if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+          }}
+          onPointerLeave={() => {
+            if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+          }}
+          onClick={() => {
+            if (heldRef.current) {
+              heldRef.current = false;
+              return;
+            }
+            setQuickAddAutoVoice(false);
+            setIsQuickAddOpen(true);
+          }}
             aria-label="Quick Add"
             title="Quick Add"
             className="-mt-6 w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center active:scale-95 transition border-2 border-white dark:border-slate-900"
@@ -185,7 +209,14 @@ export const BottomNav: React.FC = () => {
           </button>
         </div>
       </nav>
-      <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} />
+      <QuickAddModal
+        isOpen={isQuickAddOpen}
+        autoStartVoice={quickAddAutoVoice}
+        onClose={() => {
+          setIsQuickAddOpen(false);
+          setQuickAddAutoVoice(false);
+        }}
+      />
     </>
   );
 };
