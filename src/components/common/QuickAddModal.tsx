@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, ChevronDown, Maximize2, Minimize2, Mic, MicOff, Sparkles } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, MicOff, Sparkles } from 'lucide-react';
 import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
@@ -348,7 +348,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               }}
               className="px-3 py-2 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 flex items-center gap-1.5"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5" />
               Expand
             </button>
             <div className="flex items-center gap-2">
@@ -358,6 +358,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                   setAmount('');
                   setPaidTo('');
                   setCategory('');
+                  setDate(getTodayDateString());
+                  setVoiceText('');
+                  setVoiceHint(null);
+                  setListening(false);
                   sessionStorage.removeItem('scorpio_quick_add_draft');
                   onClose();
                 }}
