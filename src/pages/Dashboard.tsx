@@ -132,20 +132,6 @@ export const Dashboard: React.FC = () => {
         {/* Quick action buttons */}
         <div className="relative z-10 pt-4 flex flex-wrap gap-2.5">
           <Link
-            to="/expenses"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-xs hover:bg-emerald-50 transition shadow-sm"
-          >
-            <PlusCircle className="w-4 h-4 text-emerald-600" />
-            Add Expense
-          </Link>
-          <Link
-            to="/bills"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-xs transition border border-white/20"
-          >
-            <CreditCard className="w-4 h-4" />
-            Add Bill
-          </Link>
-          <Link
             to="/vault"
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold text-xs transition border border-white/20"
           >
