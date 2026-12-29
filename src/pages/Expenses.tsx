@@ -1066,7 +1066,10 @@ export const Expenses: React.FC = () => {
                     updated.push('date');
                   }
                   if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
-                  if (updated.length === 0 && raw.trim()) { setNotes(raw.trim()); updated.push('notes'); }
+                  if (parsed.notes && (!notes.trim() || /\b(?:notes?|description)\b/i.test(raw))) {
+                    setNotes(parsed.notes);
+                    updated.push('notes');
+                  }
                   if (updated.length > 0) setVoiceHighlight(updated);
                   return updated;
                 }}

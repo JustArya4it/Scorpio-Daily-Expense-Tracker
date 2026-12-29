@@ -155,9 +155,19 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   let amount: string | undefined;
   const UNIT_RE = '(?:kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
   const qtyMatch = cleanedForAmount.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*${UNIT_RE}\\b`, 'i'));
-  const unitPriceMatch = cleanedForAmount.match(
-    new RegExp(`(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*(?:per|/|a)\\s+${UNIT_RE}\\b`, 'i')
-  );
+  const unitPriceMatch =
+    cleanedForAmount.match(
+      new RegExp(`(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*(?:per|/|a)\\s+${UNIT_RE}\\b`, 'i')
+    ) ||
+    cleanedForAmount.match(
+      /(?:₹|rs\.?|inr|rupees?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:₹|rs\.?|inr|rupees?)?\s*each\b/i
+    ) ||
+    cleanedForAmount.match(
+      new RegExp(`(?:price|cost|rate)\\s+(?:of\\s+)?(?:one|1|a|per)\\s+${UNIT_RE}\\s+(?:is|was|=)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)`, 'i')
+    ) ||
+    cleanedForAmount.match(
+      new RegExp(`\\b(?:\\d+(?:\\.\\d+)?)\\s*${UNIT_RE}\\b[\\s\\w]{0,25}?\\b(?:at|@|for)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\b`, 'i')
+    );
   if (qtyMatch && unitPriceMatch) {
     const qty = parseFloat(qtyMatch[1]);
     const unitPrice = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
@@ -207,7 +217,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
 
   // Extract paidTo ("paid to Ramesh", "pay to Ramesh", "recipient Amazon", "at Swiggy", "to Apollo")
   let paidTo: string | undefined;
-  const paidToMatch = text.match(/\b(?:paid\s+to|pay\s+to|recipient(?:\s+is)?|to|at|from)\s+([A-Za-z][A-Za-z0-9 &'.-]{1,30}?)(?=\s+(?:for|to\s+whom|tag|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
+  const paidToMatch = text.match(/\b(?:paid\s+to|pay\s+to|recipient(?:\s+is)?|to|at|from)\s+([A-Za-z][A-Za-z &'.-]{1,30}?)(?=\s+(?:\d[\d,.]*|rs\.?|inr|rupees?|for|to\s+whom|tag|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (paidToMatch?.[1]) {
     paidTo = paidToMatch[1].trim();
   }
