@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Sparkles } from 'lucide-react';
+import { Mic, MicOff, Sparkles, Info, X } from 'lucide-react';
 import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpenseParser';
+
+interface VoiceCartItem {
+  name: string;
+  qty: number;
+  unit?: string;
+  unitPrice: number;
+  total: number;
+}
 
 interface VoiceEntryBarProps {
   onApply: (parsed: ParsedVoiceEntry, rawText: string) => string[];
@@ -20,7 +28,11 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [cartItems, setCartItems] = useState<VoiceCartItem[]>([]);
+  const [showCartInfo, setShowCartInfo] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const cartRef = useRef<VoiceCartItem[]>([]);
+  cartRef.current = cartItems;
 
   const stop = () => {
     try {
@@ -35,7 +47,44 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
   const applyText = (input: string) => {
     if (!input.trim()) return;
     const parsed = parseVoiceExpense(input);
-    const updated = onApply(parsed, input);
+    const lower = input.toLowerCase();
+    let effectiveParsed = parsed;
+    if (parsed.itemName && parsed.qty && parsed.unitPrice) {
+      const next = [...cartRef.current];
+      const existingIdx = next.findIndex(
+        i => i.name.toLowerCase() === parsed.itemName!.toLowerCase()
+      );
+      const entry: VoiceCartItem = {
+        name: parsed.itemName,
+        qty: parsed.qty,
+        unit: parsed.unit,
+        unitPrice: parsed.unitPrice,
+        total: Math.round(parsed.qty * parsed.unitPrice * 100) / 100
+      };
+      if (existingIdx >= 0) next[existingIdx] = entry;
+      else next.push(entry);
+      cartRef.current = next;
+      setCartItems(next);
+      const sum = Math.round(next.reduce((s, i) => s + i.total, 0) * 100) / 100;
+      effectiveParsed = { ...parsed, amount: String(sum) };
+    } else if (cartRef.current.length > 0 && parsed.amount) {
+      const numVal = parseFloat(parsed.amount);
+      const matchIdx = cartRef.current.findIndex(i => lower.includes(i.name.toLowerCase()));
+      if (matchIdx >= 0 && numVal > 0) {
+        const next = [...cartRef.current];
+        const prev = next[matchIdx];
+        const isQtyCorrection = /\b(?:qty|quantity|bottles?|kgs?|packs?|pieces?)\b/.test(lower) && !/\b(?:price|cost|rate|rupees?|rs|inr|each|per)\b/.test(lower);
+        const updatedItem: VoiceCartItem = isQtyCorrection
+          ? { ...prev, qty: numVal, total: Math.round(numVal * prev.unitPrice * 100) / 100 }
+          : { ...prev, unitPrice: numVal, total: Math.round(prev.qty * numVal * 100) / 100 };
+        next[matchIdx] = updatedItem;
+        cartRef.current = next;
+        setCartItems(next);
+        const sum = Math.round(next.reduce((s, i) => s + i.total, 0) * 100) / 100;
+        effectiveParsed = { ...parsed, amount: String(sum) };
+      }
+    }
+    const updated = onApply(effectiveParsed, input);
     setHint(
       updated.length > 0
         ? `Updated: ${updated.join(', ')}`
@@ -165,6 +214,8 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
       stop();
       setVoiceText('');
       setHint(null);
+      setCartItems([]);
+      setShowCartInfo(false);
       return;
     }
     if (autoStart) {
@@ -239,9 +290,58 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
         </button>
       </div>
       {hint && (
-        <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
-          {hint}
-        </p>
+        <div className="flex items-center gap-1.5 px-1">
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+            {hint}
+          </p>
+          {cartItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowCartInfo(s => !s)}
+              className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition"
+              title="Show itemized calculation"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+      {showCartInfo && cartItems.length > 0 && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          onClick={() => setShowCartInfo(false)}
+        >
+          <div
+            className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 space-y-3"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Item Breakdown
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowCartInfo(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              {cartItems.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between text-slate-700 dark:text-slate-200">
+                  <span className="capitalize truncate">{item.name} ({item.qty}{item.unit ? ` ${item.unit}` : ''} × ₹{item.unitPrice})</span>
+                  <span className="font-semibold shrink-0 ml-2">₹{item.total}</span>
+                </div>
+              ))}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                <span>Total</span>
+                <span>₹{Math.round(cartItems.reduce((s, i) => s + i.total, 0) * 100) / 100}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

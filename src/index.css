@@ -24,6 +24,18 @@
     color-scheme: dark;
   }
 
+  /* Subtle, faded placeholders across all forms; hide on focus and restore on blur when empty */
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 0.45;
+    font-weight: 400;
+  }
+
+  input:focus::placeholder,
+  textarea:focus::placeholder {
+    opacity: 0;
+  }
+
   /* Lock background body scroll whenever any fixed overlay modal is open */
   body:has(.fixed.inset-0) {
     overflow: hidden !important;

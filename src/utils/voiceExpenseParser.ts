@@ -10,6 +10,10 @@ export interface ParsedVoiceEntry {
   paidTo?: string;
   notes?: string;
   tag?: string;
+  itemName?: string;
+  qty?: number;
+  unit?: string;
+  unitPrice?: number;
 }
 
 const CATEGORY_KEYWORDS: Array<{ group: 'expenses' | 'bills' | 'health'; category: string; keywords: string[] }> = [
@@ -72,8 +76,8 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     one: 1, two: 2, three: 3, four: 4, five: 5,
     six: 6, seven: 7, eight: 8, nine: 9, ten: 10
   };
-  const relBackMatch = lower.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+(?:ago|early|earlier|back|before)\b/);
-  const relFwdMatch = lower.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+(?:later|after|from\s+now)\b/);
+  const relBackMatch = lower.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week|month)s?\s+(?:ago|early|earlier|back|before)\b/);
+  const relFwdMatch = lower.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week|month)s?\s+(?:later|after|from\s+now)\b/);
 
   if (/\b(?:the\s+)?day\s+before\s+yesterday\b/.test(lower)) {
     const d = new Date(now);
@@ -92,16 +96,24 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     hasExplicitDate = true;
     cleanedForAmount = cleanedForAmount.replace(/\b(?:the\s+)?day\s+before\s+tomorrow\b/i, ' ');
   } else if (relBackMatch) {
-    const n = WORD_NUMS[relBackMatch[1]] ?? Number(relBackMatch[1]);
+    const nRaw = relBackMatch[1];
+    const n = nRaw === 'a' || nRaw === 'an' ? 1 : (WORD_NUMS[nRaw] ?? Number(nRaw));
+    const unit = relBackMatch[2];
     const d = new Date(now);
-    d.setDate(d.getDate() - n);
+    if (unit === 'week') d.setDate(d.getDate() - n * 7);
+    else if (unit === 'month') d.setMonth(d.getMonth() - n);
+    else d.setDate(d.getDate() - n);
     date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
     hasExplicitDate = true;
     cleanedForAmount = cleanedForAmount.replace(relBackMatch[0], ' ');
   } else if (relFwdMatch) {
-    const n = WORD_NUMS[relFwdMatch[1]] ?? Number(relFwdMatch[1]);
+    const nRaw = relFwdMatch[1];
+    const n = nRaw === 'a' || nRaw === 'an' ? 1 : (WORD_NUMS[nRaw] ?? Number(nRaw));
+    const unit = relFwdMatch[2];
     const d = new Date(now);
-    d.setDate(d.getDate() + n);
+    if (unit === 'week') d.setDate(d.getDate() + n * 7);
+    else if (unit === 'month') d.setMonth(d.getMonth() + n);
+    else d.setDate(d.getDate() + n);
     date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
     hasExplicitDate = true;
     cleanedForAmount = cleanedForAmount.replace(relFwdMatch[0], ' ');
@@ -154,7 +166,9 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   // Avoid grabbing bare numbers from a "date ..." command
   let amount: string | undefined;
   const UNIT_RE = '(?:kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
-  const qtyMatch = cleanedForAmount.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*${UNIT_RE}\\b`, 'i'));
+  const qtyMatch = cleanedForAmount.match(
+    new RegExp(`\\b(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+${UNIT_RE}\\b`, 'i')
+  );
   const unitPriceMatch =
     cleanedForAmount.match(
       new RegExp(`(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*(?:per|/|a)\\s+${UNIT_RE}\\b`, 'i')
@@ -166,14 +180,26 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
       new RegExp(`(?:price|cost|rate)\\s+(?:of\\s+)?(?:one|1|a|per)\\s+${UNIT_RE}\\s+(?:is|was|=)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)`, 'i')
     ) ||
     cleanedForAmount.match(
-      new RegExp(`\\b(?:\\d+(?:\\.\\d+)?)\\s*${UNIT_RE}\\b[\\s\\w]{0,25}?\\b(?:at|@|for)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\b`, 'i')
+      new RegExp(`\\b(?:\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+${UNIT_RE}\\b[\\s\\w]{0,25}?\\b(?:at|@|for)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\b`, 'i')
     );
+  let itemName: string | undefined;
+  let qty: number | undefined;
+  let unit: string | undefined;
+  let unitPrice: number | undefined;
   if (qtyMatch && unitPriceMatch) {
-    const qty = parseFloat(qtyMatch[1]);
-    const unitPrice = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
-    if (qty > 0 && unitPrice > 0) {
-      const total = Math.round(qty * unitPrice * 100) / 100;
+    const qtyRaw = qtyMatch[1].toLowerCase();
+    const q = WORD_NUMS[qtyRaw] ?? parseFloat(qtyRaw);
+    const p = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
+    if (q > 0 && p > 0) {
+      qty = q;
+      unitPrice = p;
+      const total = Math.round(q * p * 100) / 100;
       amount = String(total);
+      const unitWordMatch = qtyMatch[0].match(new RegExp(UNIT_RE, 'i'));
+      unit = unitWordMatch?.[0]?.toLowerCase();
+      const afterQty = cleanedForAmount.slice((qtyMatch.index ?? 0) + qtyMatch[0].length);
+      const ofItem = afterQty.match(/^\s+(?:of\s+)?([a-z][a-z ]{1,24}?)(?=\s+(?:at|@|for|price|cost|rate|was|is|each|per|\d|₹|rs\.?|inr|rupees?|,|$))/i);
+      itemName = ofItem?.[1]?.trim() || unit || 'item';
     }
   }
   const amountExplicit =
@@ -251,6 +277,10 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     paymentMode,
     paidTo,
     tag,
-    notes
+    notes,
+    itemName,
+    qty,
+    unit,
+    unitPrice
   };
 }

@@ -409,9 +409,9 @@ export const Loans: React.FC = () => {
               </div>
             </div>
 
-            <form onSubmit={handleCreateLoan} className="p-6 overflow-y-auto space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
+            <form onSubmit={handleCreateLoan} className="p-6 overflow-y-auto space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Loan Name *
                   </label>
@@ -421,11 +421,11 @@ export const Loans: React.FC = () => {
                     placeholder="e.g. Home Loan, Car Loan"
                     value={loanName}
                     onChange={e => setLoanName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Lender / Bank *
                   </label>
@@ -435,13 +435,13 @@ export const Loans: React.FC = () => {
                     placeholder="e.g. SBI, HDFC, ICICI"
                     value={lender}
                     onChange={e => setLender(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+                <div className="col-span-2 sm:col-span-1 space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Principal (₹) *
                   </label>
@@ -452,11 +452,11 @@ export const Loans: React.FC = () => {
                     placeholder="500000"
                     value={principal}
                     onChange={e => setPrincipal(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-bold focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-bold placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Rate (%) *
                   </label>
@@ -467,11 +467,11 @@ export const Loans: React.FC = () => {
                     placeholder="8.5"
                     value={interestRate}
                     onChange={e => setInterestRate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Months *
                   </label>
@@ -481,21 +481,21 @@ export const Loans: React.FC = () => {
                     placeholder="60"
                     value={tenureMonths}
                     onChange={e => setTenureMonths(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 items-end">
-                <div className="space-y-1">
-                  <div className="flex justify-between items-center">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center gap-2">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       Monthly EMI (₹) *
                     </label>
                     <button
                       type="button"
                       onClick={handleAutoCalcEMI}
-                      className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold"
+                      className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold whitespace-nowrap shrink-0"
                     >
                       Auto-Calc
                     </button>
@@ -507,13 +507,13 @@ export const Loans: React.FC = () => {
                     placeholder="10250"
                     value={emiAmount}
                     onChange={e => setEmiAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    EMI Due Day (1-31)
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    EMI Due Day (1–31)
                   </label>
                   <input
                     type="number"
@@ -522,32 +522,32 @@ export const Loans: React.FC = () => {
                     required
                     value={dueDayOfMonth}
                     onChange={e => setDueDayOfMonth(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 whitespace-nowrap">
                     Start Date
                   </label>
                   <ThemedDatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    buttonClassName="py-2 text-xs"
+                    buttonClassName="py-2.5 text-xs"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 whitespace-nowrap">
                     Notes
                   </label>
                   <AutoTextarea
-                    placeholder="Loan Account No., branch"
+                    placeholder="e.g. Account No., branch"
                     value={notes}
                     onChange={e => setNotes(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
