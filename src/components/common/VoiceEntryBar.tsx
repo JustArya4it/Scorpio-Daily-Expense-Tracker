@@ -54,6 +54,10 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
       setHint('Voice not supported on this device—type above and tap Fill.');
       return;
     }
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+      activeEl.blur();
+    }
     try {
       const rec = new SpeechRec();
       rec.lang = 'en-IN';

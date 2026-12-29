@@ -84,6 +84,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setVoiceHint('Voice not supported on this device—type above and tap Fill.');
       return;
     }
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+      activeEl.blur();
+    }
     try {
       const rec = new SpeechRec();
       rec.lang = 'en-IN';
@@ -399,7 +403,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 type="number"
                 step="0.01"
                 required
-                autoFocus
+                autoFocus={!autoStartVoice}
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
                 placeholder="0.00"

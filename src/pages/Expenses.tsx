@@ -84,6 +84,13 @@ export const Expenses: React.FC = () => {
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isModalMaximized, setIsModalMaximized] = useState(false);
+  const [voiceAutoStart, setVoiceAutoStart] = useState(false);
+
+  useEffect(() => {
+    if (!isModalOpen) {
+      setVoiceAutoStart(false);
+    }
+  }, [isModalOpen]);
 
   useEffect(() => {
     const checkQuickAdd = () => {
@@ -98,6 +105,7 @@ export const Expenses: React.FC = () => {
           if (draft.category) setCategory(draft.category as ExpenseCategory);
           if (draft.paidTo) setPaidTo(draft.paidTo);
           if (draft.date) setDate(draft.date);
+          setVoiceAutoStart(Boolean(draft.voiceActive));
           setEditingExpense(null);
           setIsModalOpen(true);
         }
@@ -1023,6 +1031,7 @@ export const Expenses: React.FC = () => {
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
               <VoiceEntryBar
                 active={isModalOpen}
+                autoStart={voiceAutoStart}
                 snapshot={{ group: 'expenses', amount, category, paymentMode, paidTo, date, notes }}
                 onApply={(parsed, raw) => {
                   const updated: string[] = [];
