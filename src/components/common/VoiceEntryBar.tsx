@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Sparkles, Info, X } from 'lucide-react';
+import { Mic, AudioLines, Loader2, RefreshCw, Sparkles, Info, X } from 'lucide-react';
 import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpenseParser';
 
 interface VoiceCartItem {
@@ -280,7 +280,15 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           }`}
           title={voiceStatus === 'parsing' ? 'Parsing…' : voiceStatus === 'waking' ? 'Restarting mic…' : listening ? 'Listening (tap to stop)' : 'Voice entry'}
         >
-          {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          {voiceStatus === 'parsing' ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : voiceStatus === 'waking' ? (
+            <RefreshCw className="w-4 h-4 animate-spin" />
+          ) : listening ? (
+            <AudioLines className="w-4 h-4" />
+          ) : (
+            <Mic className="w-4 h-4" />
+          )}
         </button>
         <div className="relative flex-1 min-w-0">
           <textarea

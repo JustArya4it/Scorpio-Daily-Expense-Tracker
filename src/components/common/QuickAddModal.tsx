@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, MicOff, Sparkles } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
@@ -33,9 +33,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [isMaximized, setIsMaximized] = useState(false);
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
   const recognitionRef = React.useRef<any>(null);
+  const statusTimerRef = React.useRef<any>(null);
   const draftRef = React.useRef({ group, amount, category, paidTo, date });
   draftRef.current = { group, amount, category, paidTo, date };
 
@@ -50,8 +52,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
     } catch {
       // ignore
     }
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
     recognitionRef.current = null;
     setListening(false);
+    setVoiceStatus('idle');
   };
 
   const applyParsedVoice = (input: string) => {
@@ -105,11 +112,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       rec.maxAlternatives = 1;
       recognitionRef.current = rec;
       setListening(true);
+      setVoiceStatus('listening');
       setVoiceHint('Listening… keep speaking, or say "save" or "stop".');
       rec.onresult = (event: any) => {
         const lastIdx = event.results.length - 1;
         const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
         if (!transcript) return;
+        setVoiceStatus('parsing');
+        if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+        statusTimerRef.current = setTimeout(() => {
+          if (recognitionRef.current) setVoiceStatus('listening');
+        }, 500);
         const lower = transcript.toLowerCase();
         if (/\bcancel\b/.test(lower)) {
           stopVoiceCapture();
@@ -328,13 +341,25 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 type="button"
                 onClick={startVoiceCapture}
                 className={`p-2.5 rounded-xl border transition shrink-0 ${
-                  listening
-                    ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                  voiceStatus === 'parsing'
+                    ? 'bg-amber-500 text-white border-amber-500 animate-pulse'
+                    : voiceStatus === 'waking'
+                    ? 'bg-sky-500 text-white border-sky-500 animate-pulse'
+                    : listening
+                    ? 'bg-emerald-600 text-white border-emerald-600 animate-pulse'
                     : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'
                 }`}
                 title="Voice entry (or hold + button)"
               >
-                {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                {voiceStatus === 'parsing' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : voiceStatus === 'waking' ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : listening ? (
+                  <AudioLines className="w-4 h-4" />
+                ) : (
+                  <Mic className="w-4 h-4" />
+                )}
               </button>
               <div className="relative flex-1 min-w-0">
                 <textarea
