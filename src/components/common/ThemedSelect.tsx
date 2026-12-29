@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
@@ -16,7 +16,15 @@ interface ThemedSelectProps {
   className?: string;
   buttonClassName?: string;
   disabled?: boolean;
+  voiceLabel?: string;
 }
+
+const getNearbyLabelText = (el: HTMLElement | null): string => {
+  if (!el) return '';
+  const container = el.closest('div')?.parentElement;
+  const label = container?.querySelector('label');
+  return (label?.textContent || '').replace(/[*():]/g, '').trim().toLowerCase();
+};
 
 export const ThemedSelect: React.FC<ThemedSelectProps> = ({
   value,
@@ -26,11 +34,13 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
   className = '',
   buttonClassName = '',
   disabled = false,
+  voiceLabel,
 }) => {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [menuLeft, setMenuLeft] = useState<number>(8);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !rect || !menuRef.current) return;
@@ -39,12 +49,73 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
     setMenuLeft(clampedLeft);
   }, [open, rect]);
 
+  useEffect(() => {
+    const win = window as any;
+    if (open) {
+      win.__scorpioOpenSelect = true;
+    } else if (win.__scorpioOpenSelect) {
+      win.__scorpioOpenSelect = false;
+    }
+    return () => {
+      if (open) win.__scorpioOpenSelect = false;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const handleOpenDropdown = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { query?: string; handled?: boolean; label?: string; count?: number };
+      if (!detail || detail.handled) return;
+      const query = (detail.query || '').trim().toLowerCase();
+      if (!query) return;
+      const btn = buttonRef.current;
+      if (!btn || btn.offsetParent === null) return;
+      const labelText = (voiceLabel || getNearbyLabelText(btn)).toLowerCase();
+      if (!labelText) return;
+      if (labelText === query || labelText.includes(query) || query.includes(labelText)) {
+        setRect(btn.getBoundingClientRect());
+        setOpen(true);
+        detail.handled = true;
+        detail.label = voiceLabel || labelText;
+        detail.count = options.length;
+      }
+    };
+    window.addEventListener('scorpio:voice-open-dropdown', handleOpenDropdown);
+    return () => window.removeEventListener('scorpio:voice-open-dropdown', handleOpenDropdown);
+  }, [disabled, options.length, voiceLabel]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePickOption = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { query?: string; handled?: boolean; picked?: string };
+      if (!detail || detail.handled) return;
+      const query = (detail.query || '').trim().toLowerCase();
+      if (!query) return;
+      const exact = options.find(
+        o => o.label.toLowerCase() === query || o.value.toLowerCase() === query
+      );
+      const partial = exact || options.find(
+        o => o.label.toLowerCase().includes(query) || query.includes(o.label.toLowerCase()) ||
+             o.value.toLowerCase().includes(query) || query.includes(o.value.toLowerCase())
+      );
+      if (partial) {
+        onChange(partial.value);
+        setOpen(false);
+        detail.handled = true;
+        detail.picked = partial.label;
+      }
+    };
+    window.addEventListener('scorpio:voice-pick-option', handlePickOption);
+    return () => window.removeEventListener('scorpio:voice-pick-option', handlePickOption);
+  }, [open, options, onChange]);
+
   const selected = options.find(o => o.value === value);
   const displayText = selected ? selected.displayLabel ?? selected.label : placeholder;
 
   return (
     <div className={`relative ${className}`}>
       <button
+        ref={buttonRef}
         type="button"
         disabled={disabled}
         onClick={e => {

@@ -95,6 +95,30 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           onCommand?.('save');
           return;
         }
+        // If a dropdown is currently open, try picking an option from it first
+        if ((window as any).__scorpioOpenSelect) {
+          const pickDetail: { query: string; handled?: boolean; picked?: string } = { query: lower };
+          window.dispatchEvent(new CustomEvent('scorpio:voice-pick-option', { detail: pickDetail }));
+          if (pickDetail.handled) {
+            setHint(`Selected: ${pickDetail.picked}`);
+            return;
+          }
+        }
+        // Try opening a dropdown when user says "open <field>" or a known dropdown field name
+        const openMatch = lower.match(/^(?:open|show|select|choose)\s+(.+)$/);
+        const dropdownQuery = openMatch
+          ? openMatch[1].trim()
+          : /^(category|bill type|health category|payment mode|status|deposit type|loan type|frequency|bank)$/.test(lower)
+          ? lower
+          : '';
+        if (dropdownQuery) {
+          const openDetail: { query: string; handled?: boolean; label?: string; count?: number } = { query: dropdownQuery };
+          window.dispatchEvent(new CustomEvent('scorpio:voice-open-dropdown', { detail: openDetail }));
+          if (openDetail.handled) {
+            setHint(`Opened ${openDetail.label} (${openDetail.count} options) — say an option to select.`);
+            return;
+          }
+        }
         setVoiceText(transcript);
         applyText(transcript);
       };

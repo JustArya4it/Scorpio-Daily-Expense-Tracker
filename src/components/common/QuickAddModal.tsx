@@ -121,6 +121,28 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
           form?.requestSubmit();
           return;
         }
+        if ((window as any).__scorpioOpenSelect) {
+          const pickDetail: { query: string; handled?: boolean; picked?: string } = { query: lower };
+          window.dispatchEvent(new CustomEvent('scorpio:voice-pick-option', { detail: pickDetail }));
+          if (pickDetail.handled) {
+            setVoiceHint(`Selected: ${pickDetail.picked}`);
+            return;
+          }
+        }
+        const openMatch = lower.match(/^(?:open|show|select|choose)\s+(.+)$/);
+        const dropdownQuery = openMatch
+          ? openMatch[1].trim()
+          : /^(category|bill type|health category|payment mode|status)$/.test(lower)
+          ? lower
+          : '';
+        if (dropdownQuery) {
+          const openDetail: { query: string; handled?: boolean; label?: string; count?: number } = { query: dropdownQuery };
+          window.dispatchEvent(new CustomEvent('scorpio:voice-open-dropdown', { detail: openDetail }));
+          if (openDetail.handled) {
+            setVoiceHint(`Opened ${openDetail.label} (${openDetail.count} options) — say an option to select.`);
+            return;
+          }
+        }
         setVoiceText(transcript);
         applyParsedVoice(transcript);
       };
@@ -427,9 +449,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
             <button
               type="button"
               onClick={() => {
+                const wasListening = listening;
+                stopVoiceCapture();
                 sessionStorage.setItem(
                   'scorpio_quick_add_draft',
-                  JSON.stringify({ group, amount, category, paidTo, date })
+                  JSON.stringify({ group, amount, category, paidTo, date, voiceActive: wasListening, voiceText })
                 );
                 navigate(`/${group}?quickAdd=1`);
                 window.dispatchEvent(new CustomEvent('scorpio:quickadd-expand', { detail: { group } }));
