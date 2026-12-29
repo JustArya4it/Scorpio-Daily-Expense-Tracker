@@ -85,10 +85,17 @@ export const Expenses: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isModalMaximized, setIsModalMaximized] = useState(false);
   const [voiceAutoStart, setVoiceAutoStart] = useState(false);
+  const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
+
+  const hlClass = (field: string) =>
+    voiceHighlight.includes(field)
+      ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-sm shadow-emerald-500/20 transition-all duration-300'
+      : 'transition-all duration-300';
 
   useEffect(() => {
     if (!isModalOpen) {
       setVoiceAutoStart(false);
+      setVoiceHighlight([]);
     }
   }, [isModalOpen]);
 
@@ -1033,18 +1040,29 @@ export const Expenses: React.FC = () => {
                 active={isModalOpen}
                 autoStart={voiceAutoStart}
                 snapshot={{ group: 'expenses', amount, category, paymentMode, paidTo, date, notes }}
+                onCommand={(cmd) => {
+                  if (cmd === 'save') {
+                    const form = document.querySelector('form') as HTMLFormElement | null;
+                    form?.requestSubmit();
+                  } else if (cmd === 'stop') {
+                    setVoiceAutoStart(false);
+                  } else if (cmd === 'fullscreen') {
+                    setIsModalMaximized(true);
+                  }
+                }}
                 onApply={(parsed, raw) => {
                   const updated: string[] = [];
                   if (parsed.amount) { setAmount(parsed.amount); updated.push('amount'); }
                   if (parsed.category) { setCategory(parsed.category as ExpenseCategory); updated.push('category'); }
                   if (parsed.paymentMode) { setPaymentMode(parsed.paymentMode as any); updated.push('paymentMode'); }
                   if (parsed.paidTo) { setPaidTo(parsed.paidTo); updated.push('payee'); }
-                  if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(raw)) {
+                  if (parsed.date && parsed.hasExplicitDate) {
                     setDate(parsed.date);
                     updated.push('date');
                   }
                   if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
                   if (updated.length === 0 && raw.trim()) { setNotes(raw.trim()); updated.push('notes'); }
+                  if (updated.length > 0) setVoiceHighlight(updated);
                   return updated;
                 }}
               />
@@ -1088,7 +1106,7 @@ export const Expenses: React.FC = () => {
                     placeholder="0.00"
                     value={amount}
                     onChange={e => setAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-base focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hlClass('amount')}`}
                   />
                 </div>
 
@@ -1099,7 +1117,7 @@ export const Expenses: React.FC = () => {
                   <ThemedDatePicker
                     value={date}
                     onChange={setDate}
-                    buttonClassName="py-2.5 text-xs font-medium"
+                    buttonClassName={`py-2.5 text-xs font-medium ${hlClass('date')}`}
                   />
                 </div>
               </div>
@@ -1117,7 +1135,7 @@ export const Expenses: React.FC = () => {
                       value: c,
                       label: c,
                     }))}
-                    buttonClassName="!py-2.5 !text-xs !font-medium"
+                    buttonClassName={`!py-2.5 !text-xs !font-medium ${hlClass('category')}`}
                   />
                 </div>
 
@@ -1129,7 +1147,7 @@ export const Expenses: React.FC = () => {
                     value={paymentMode}
                     onChange={v => setPaymentMode(v as PaymentMode)}
                     options={PAYMENT_MODES.map(m => ({ value: m, label: m }))}
-                    buttonClassName="!py-2.5 !text-xs !font-medium"
+                    buttonClassName={`!py-2.5 !text-xs !font-medium ${hlClass('paymentMode')}`}
                   />
                 </div>
               </div>

@@ -4,6 +4,7 @@ export interface ParsedVoiceEntry {
   group?: 'expenses' | 'bills' | 'health';
   amount?: string;
   date: string;
+  hasExplicitDate?: boolean;
   category?: string;
   paymentMode?: string;
   paidTo?: string;
@@ -67,18 +68,63 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   let cleanedForAmount = text;
 
   const now = new Date();
-  if (/\byesterday\b/.test(lower)) {
+  const WORD_NUMS: Record<string, number> = {
+    one: 1, two: 2, three: 3, four: 4, five: 5,
+    six: 6, seven: 7, eight: 8, nine: 9, ten: 10
+  };
+  const relBackMatch = lower.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+(?:ago|early|earlier|back|before)\b/);
+  const relFwdMatch = lower.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+(?:later|after|from\s+now)\b/);
+
+  if (/\b(?:the\s+)?day\s+before\s+yesterday\b/.test(lower)) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 2);
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\b(?:the\s+)?day\s+before\s+yesterday\b/i, ' ');
+  } else if (/\b(?:the\s+)?day\s+after\s+tomorrow\b/.test(lower)) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 2);
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\b(?:the\s+)?day\s+after\s+tomorrow\b/i, ' ');
+  } else if (/\b(?:the\s+)?day\s+before\s+tomorrow\b/.test(lower)) {
+    date = getTodayDateString();
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\b(?:the\s+)?day\s+before\s+tomorrow\b/i, ' ');
+  } else if (relBackMatch) {
+    const n = WORD_NUMS[relBackMatch[1]] ?? Number(relBackMatch[1]);
+    const d = new Date(now);
+    d.setDate(d.getDate() - n);
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(relBackMatch[0], ' ');
+  } else if (relFwdMatch) {
+    const n = WORD_NUMS[relFwdMatch[1]] ?? Number(relFwdMatch[1]);
+    const d = new Date(now);
+    d.setDate(d.getDate() + n);
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(relFwdMatch[0], ' ');
+  } else if (/\byesterday\b/.test(lower)) {
     const d = new Date(now);
     d.setDate(d.getDate() - 1);
     date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
     hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\byesterday\b/i, ' ');
+  } else if (/\btomorrow\b/.test(lower)) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    date = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
+    hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\btomorrow\b/i, ' ');
   } else if (/\btoday\b/.test(lower)) {
     date = getTodayDateString();
     hasExplicitDate = true;
+    cleanedForAmount = cleanedForAmount.replace(/\btoday\b/i, ' ');
   } else {
-    const isoMatch = text.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/);
-    const dmyMatch = text.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/);
-    const dayMonthMatch = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(20\d{2}))?\b/i);
+    const isoMatch = text.match(/\b(20\d{2})[-/.\s](\d{1,2})[-/.\s](\d{1,2})\b/);
+    const dmyMatch = text.match(/\b(\d{1,2})[-/.\s](\d{1,2})[-/.\s](20\d{2})\b/);
+    const dayMonthMatch = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s+(20\d{2}))?\b/i);
     const monthDayMatch = text.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2}))?\b/i);
 
     if (isoMatch) {
@@ -146,9 +192,9 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     }
   }
 
-  // Extract paidTo ("paid to Ramesh", "recipient Amazon", "at Swiggy", "to Apollo")
+  // Extract paidTo ("paid to Ramesh", "pay to Ramesh", "recipient Amazon", "at Swiggy", "to Apollo")
   let paidTo: string | undefined;
-  const paidToMatch = text.match(/\b(?:paid\s+to|recipient(?:\s+is)?|to|at|from)\s+([A-Za-z][A-Za-z0-9 &'.-]{1,30}?)(?=\s+(?:for|to\s+whom|tag|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
+  const paidToMatch = text.match(/\b(?:paid\s+to|pay\s+to|recipient(?:\s+is)?|to|at|from)\s+([A-Za-z][A-Za-z0-9 &'.-]{1,30}?)(?=\s+(?:for|to\s+whom|tag|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (paidToMatch?.[1]) {
     paidTo = paidToMatch[1].trim();
   }
@@ -177,6 +223,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     group,
     amount,
     date,
+    hasExplicitDate,
     category,
     paymentMode,
     paidTo,

@@ -34,7 +34,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
+  const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
   const recognitionRef = React.useRef<any>(null);
+
+  const hlClass = (field: string) =>
+    voiceHighlight.includes(field)
+      ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-sm shadow-emerald-500/20 transition-all duration-300'
+      : 'transition-all duration-300';
 
   const stopVoiceCapture = () => {
     try {
@@ -66,10 +72,11 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setPaidTo(parsed.paidTo);
       updated.push('payee');
     }
-    if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(input)) {
+    if (parsed.date && parsed.hasExplicitDate) {
       setDate(parsed.date);
       updated.push('date');
     }
+    if (updated.length > 0) setVoiceHighlight(updated);
     setVoiceHint(updated.length > 0 ? `Updated: ${updated.join(', ')}` : 'No matching fields found—try e.g. "250 lunch at Swiggy"');
   };
 
@@ -107,7 +114,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
           setVoiceHint('Stopped listening.');
           return;
         }
-        if (/\bexpand(?:\s+this|\s+the)?(?:\s+form)?\b/.test(lower)) {
+        if (/\b(?:full\s*screen|maximi[sz]e)\b/.test(lower)) {
+          setIsMaximized(true);
+          setVoiceHint('Switched to full screen.');
+          return;
+        }
+        if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
           stopVoiceCapture();
           sessionStorage.setItem(
             'scorpio_quick_add_draft',
@@ -182,6 +194,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setDate(getTodayDateString());
       setVoiceText('');
       setVoiceHint(null);
+      setVoiceHighlight([]);
       return;
     }
     if (autoStartVoice) {
@@ -407,7 +420,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className={`w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hlClass('amount')}`}
               />
             </div>
             <div>
@@ -418,7 +431,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className={`w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hlClass('date')}`}
               />
             </div>
           </div>
@@ -432,7 +445,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               onChange={setCategory}
               options={categories.map((c: string) => ({ value: c, label: c }))}
               placeholder="Select category"
-              buttonClassName="!py-2.5 !text-sm"
+              buttonClassName={`!py-2.5 !text-sm ${hlClass('category')}`}
             />
           </div>
 
@@ -445,7 +458,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               value={paidTo}
               onChange={e => setPaidTo(e.target.value)}
               placeholder={group === 'bills' ? 'e.g. BESCOM, HDFC Card' : 'e.g. Swiggy, Apollo Pharmacy'}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className={`w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hlClass('payee')}`}
             />
           </div>
 

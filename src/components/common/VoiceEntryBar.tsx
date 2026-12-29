@@ -4,7 +4,7 @@ import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpen
 
 interface VoiceEntryBarProps {
   onApply: (parsed: ParsedVoiceEntry, rawText: string) => string[];
-  onCommand?: (cmd: 'stop' | 'save' | 'expand') => void;
+  onCommand?: (cmd: 'stop' | 'save' | 'expand' | 'fullscreen') => void;
   autoStart?: boolean;
   active?: boolean;
   snapshot?: Record<string, any>;
@@ -78,7 +78,12 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           onCommand?.('stop');
           return;
         }
-        if (/\bexpand(?:\s+this|\s+the)?(?:\s+form)?\b/.test(lower)) {
+        if (/\b(?:full\s*screen|maximi[sz]e)\b/.test(lower)) {
+          setHint('Switching to full screen…');
+          onCommand?.('fullscreen');
+          return;
+        }
+        if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
           stop();
           onCommand?.('expand');
           return;
