@@ -146,6 +146,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           const lastIdx = event.results.length - 1;
           const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
           if (!transcript) return;
+          setTranscriptHistory(prev => [...prev, transcript]);
           setVoiceStatus('parsing');
           if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
           statusTimerRef.current = setTimeout(() => {
@@ -355,24 +356,20 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           )}
         </div>
       </div>
-      {hint && (
-        <div className="flex items-center gap-1.5 px-1">
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-            {hint}
-          </p>
-          {(cartItems.length > 0 || transcriptHistory.length > 0) && (
-            <button
-              type="button"
-              onClick={() => setShowCartInfo(s => !s)}
-              className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition"
-              title="Show breakdown & full transcription"
-            >
-              <Info className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-      {showCartInfo && (cartItems.length > 0 || transcriptHistory.length > 0) && (
+      <div className="flex items-center justify-between gap-1.5 px-1">
+        <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+          {hint || ''}
+        </p>
+        <button
+          type="button"
+          onClick={() => setShowCartInfo(s => !s)}
+          className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition shrink-0"
+          title="Show breakdown & full transcription"
+        >
+          <Info className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      {showCartInfo && (
         <div
           className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
           onClick={() => setShowCartInfo(false)}
@@ -394,6 +391,9 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {cartItems.length === 0 && transcriptHistory.length === 0 && (
+              <p className="text-xs text-slate-400">No transcriptions yet.</p>
+            )}
             {cartItems.length > 0 && (
               <div className="space-y-1.5 text-xs">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Item Breakdown</div>

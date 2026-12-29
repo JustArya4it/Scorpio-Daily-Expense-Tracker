@@ -194,12 +194,17 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     const q = WORD_NUMS[qtyRaw] ?? parseFloat(qtyRaw);
     const p = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
     if (q > 0 && p > 0) {
-      qty = q;
-      unitPrice = p;
-      const total = Math.round(q * p * 100) / 100;
-      amount = String(total);
       const unitWordMatch = qtyMatch[0].match(new RegExp(UNIT_RE, 'i'));
       unit = unitWordMatch?.[0]?.toLowerCase();
+      const pricePerKg = /\b(?:per|\/|a)\s+(?:kilo\s*grams?|kgs?|kilos?)\b/i.test(cleanedForAmount);
+      const pricePerLitre = /\b(?:per|\/|a)\s+(?:ltrs?|liters?|litres?|l)\b/i.test(cleanedForAmount);
+      const isGrams = unit && /^(?:g|gm|gms|gram|grams)$/i.test(unit);
+      const isMl = unit && /^ml$/i.test(unit);
+      const effectiveQty = (isGrams && pricePerKg) || (isMl && pricePerLitre) ? q / 1000 : q;
+      qty = effectiveQty;
+      unitPrice = p;
+      const total = Math.round(effectiveQty * p * 100) / 100;
+      amount = String(total);
       const afterQty = cleanedForAmount.slice((qtyMatch.index ?? 0) + qtyMatch[0].length);
       const ofItem = afterQty.match(/^\s+(?:of\s+)?([a-z][a-z ]{1,24}?)(?=\s+(?:at|@|for|price|cost|rate|was|is|each|per|\d|₹|rs\.?|inr|rupees?|,|$))/i);
       itemName = ofItem?.[1]?.trim() || unit || 'item';
