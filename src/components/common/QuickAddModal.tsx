@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles, Flag, Check } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles, Flag, Check, Info, Copy } from 'lucide-react';
 import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
@@ -36,11 +36,14 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [wrongSaved, setWrongSaved] = useState(false);
+  const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
+  const [showVoiceInfo, setShowVoiceInfo] = useState(false);
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
   const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
   const recognitionRef = React.useRef<any>(null);
   const statusTimerRef = React.useRef<any>(null);
-  const draftRef = React.useRef({ group, amount, category, paidTo, date });
-  draftRef.current = { group, amount, category, paidTo, date };
+  const draftRef = React.useRef({ group, amount, category, paidTo, date, transcriptHistory });
+  draftRef.current = { group, amount, category, paidTo, date, transcriptHistory };
 
   const hlClass = (field: string) =>
     voiceHighlight.includes(field)
@@ -119,6 +122,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
         const lastIdx = event.results.length - 1;
         const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
         if (!transcript) return;
+        setTranscriptHistory(prev => [...prev, transcript]);
         setVoiceStatus('parsing');
         if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
         statusTimerRef.current = setTimeout(() => {
@@ -144,6 +148,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
         if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
           stopVoiceCapture();
           const current = draftRef.current;
+          if (current.transcriptHistory.length > 0) {
+            sessionStorage.setItem('scorpio_quick_add_transcript', JSON.stringify(current.transcriptHistory));
+          }
           sessionStorage.setItem(
             'scorpio_quick_add_draft',
             JSON.stringify({ ...current, voiceActive: true })
@@ -217,6 +224,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setDate(getTodayDateString());
       setVoiceText('');
       setVoiceHint(null);
+      setTranscriptHistory([]);
+      setShowVoiceInfo(false);
       setVoiceHighlight([]);
       return;
     }
@@ -418,10 +427,69 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 )}
               </div>
             </div>
-            {voiceHint && (
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
-                {voiceHint}
+            <div className="flex items-center justify-between gap-1.5 px-1">
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                {voiceHint || ''}
               </p>
+              <button
+                type="button"
+                onClick={() => setShowVoiceInfo(s => !s)}
+                className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition shrink-0"
+                title="Show full transcription"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {showVoiceInfo && (
+              <div
+                className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+                onClick={() => setShowVoiceInfo(false)}
+              >
+                <div
+                  className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 space-y-3 max-h-[80vh] overflow-y-auto"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Voice Details
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setShowVoiceInfo(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      title="Close"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {transcriptHistory.length === 0 ? (
+                    <p className="text-xs text-slate-400">No transcriptions yet.</p>
+                  ) : (
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Full Transcription</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(transcriptHistory.join('\n'));
+                            setCopiedTranscript(true);
+                            setTimeout(() => setCopiedTranscript(false), 1500);
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          {copiedTranscript ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {copiedTranscript ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <ol className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300 list-decimal list-inside">
+                        {transcriptHistory.map((t, idx) => (
+                          <li key={idx} className="break-words">{t}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
 
@@ -513,6 +581,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
               onClick={() => {
                 const wasListening = listening;
                 stopVoiceCapture();
+                if (transcriptHistory.length > 0) {
+                  sessionStorage.setItem('scorpio_quick_add_transcript', JSON.stringify(transcriptHistory));
+                }
                 sessionStorage.setItem(
                   'scorpio_quick_add_draft',
                   JSON.stringify({ group, amount, category, paidTo, date, voiceActive: wasListening, voiceText })

@@ -263,6 +263,16 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
       setShowCartInfo(false);
       return;
     }
+    try {
+      const carried = sessionStorage.getItem('scorpio_quick_add_transcript');
+      if (carried) {
+        sessionStorage.removeItem('scorpio_quick_add_transcript');
+        const list = JSON.parse(carried);
+        if (Array.isArray(list) && list.length > 0) setTranscriptHistory(list);
+      }
+    } catch {
+      // ignore
+    }
     if (autoStart) {
       const t = setTimeout(() => startOrToggle(), 250);
       return () => clearTimeout(t);

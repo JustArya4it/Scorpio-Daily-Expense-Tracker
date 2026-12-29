@@ -256,17 +256,26 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     paidTo = paidToMatch[1].trim();
   }
 
-  // Extract tag ("for whom Mom", "to whom Dad", "tag Family", "for Rahul")
+  // Extract tag ("for whom Mom", "to whom Dad", "tag Family", "for Rahul", "for me", "for myself", or bare tag word)
   let tag: string | undefined;
   const forMatch = text.match(/\b(?:for\s+whom|to\s+whom|tag(?:\s+is)?|for)\s+([A-Za-z][A-Za-z ]{1,20}?)(?=\s+(?:\d[\d,.]*|rs\.?|inr|rupees?|at|to|paid\s+to|recipient|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (forMatch?.[1]) {
     const candidate = forMatch[1].trim();
+    const lc = candidate.toLowerCase();
     const skipWords = ['lunch', 'dinner', 'breakfast', 'food', 'groceries', 'grocery', 'rent', 'electricity', 'bill', 'medicine', 'medicines', 'doctor', 'movie', 'shopping', 'fuel', 'petrol', 'cab', 'auto', 'uber', 'ola', 'recharge'];
-    if (!skipWords.includes(candidate.toLowerCase())) {
+    if (lc === 'me' || lc === 'myself' || lc === 'self') {
+      tag = 'Self';
+    } else if (!skipWords.includes(lc)) {
       tag = candidate
         .split(/\s+/)
         .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
         .join(' ');
+    }
+  } else {
+    const bareTag = lower.trim().match(/^(self|me|myself|dad|mom|spouse|child|family)$/);
+    if (bareTag) {
+      const b = bareTag[1];
+      tag = b === 'me' || b === 'myself' ? 'Self' : b.charAt(0).toUpperCase() + b.slice(1);
     }
   }
 
