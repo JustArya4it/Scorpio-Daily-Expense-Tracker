@@ -36,6 +36,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
   const recognitionRef = React.useRef<any>(null);
+  const draftRef = React.useRef({ group, amount, category, paidTo, date });
+  draftRef.current = { group, amount, category, paidTo, date };
 
   const hlClass = (field: string) =>
     voiceHighlight.includes(field)
@@ -109,7 +111,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
         const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
         if (!transcript) return;
         const lower = transcript.toLowerCase();
-        if (/\b(?:stop|cancel)\b/.test(lower)) {
+        if (/\bcancel\b/.test(lower)) {
+          stopVoiceCapture();
+          sessionStorage.removeItem('scorpio_quick_add_draft');
+          onClose();
+          return;
+        }
+        if (/\bstop\b/.test(lower)) {
           stopVoiceCapture();
           setVoiceHint('Stopped listening.');
           return;
@@ -121,12 +129,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
         }
         if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
           stopVoiceCapture();
+          const current = draftRef.current;
           sessionStorage.setItem(
             'scorpio_quick_add_draft',
-            JSON.stringify({ group, amount, category, paidTo, date, voiceActive: true })
+            JSON.stringify({ ...current, voiceActive: true })
           );
-          navigate(`/${group}?quickAdd=1`);
-          window.dispatchEvent(new CustomEvent('scorpio:quickadd-expand', { detail: { group } }));
+          navigate(`/${current.group}?quickAdd=1`);
+          window.dispatchEvent(new CustomEvent('scorpio:quickadd-expand', { detail: { group: current.group } }));
           requestAnimationFrame(() => onClose());
           return;
         }

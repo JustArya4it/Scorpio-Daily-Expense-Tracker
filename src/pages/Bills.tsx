@@ -936,6 +936,10 @@ export const Bills: React.FC = () => {
                   if (cmd === 'save') {
                     const form = document.querySelector('form') as HTMLFormElement | null;
                     form?.requestSubmit();
+                  } else if (cmd === 'cancel') {
+                    setVoiceAutoStart(false);
+                    setIsModalOpen(false);
+                    setEditingBill(null);
                   } else if (cmd === 'stop') {
                     setVoiceAutoStart(false);
                   } else if (cmd === 'fullscreen') {

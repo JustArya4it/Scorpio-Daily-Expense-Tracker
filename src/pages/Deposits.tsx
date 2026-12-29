@@ -465,6 +465,8 @@ export const Deposits: React.FC = () => {
                   if (cmd === 'save') {
                     const form = document.querySelector('form') as HTMLFormElement | null;
                     form?.requestSubmit();
+                  } else if (cmd === 'cancel') {
+                    setIsModalOpen(false);
                   } else if (cmd === 'fullscreen') {
                     setIsModalMaximized(true);
                   }

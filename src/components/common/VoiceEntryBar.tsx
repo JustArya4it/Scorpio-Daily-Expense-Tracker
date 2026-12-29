@@ -4,7 +4,7 @@ import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpen
 
 interface VoiceEntryBarProps {
   onApply: (parsed: ParsedVoiceEntry, rawText: string) => string[];
-  onCommand?: (cmd: 'stop' | 'save' | 'expand' | 'fullscreen') => void;
+  onCommand?: (cmd: 'stop' | 'cancel' | 'save' | 'expand' | 'fullscreen') => void;
   autoStart?: boolean;
   active?: boolean;
   snapshot?: Record<string, any>;
@@ -72,7 +72,13 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
         const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
         if (!transcript) return;
         const lower = transcript.toLowerCase();
-        if (/\b(?:stop|cancel)\b/.test(lower)) {
+        if (/\bcancel\b/.test(lower)) {
+          stop();
+          setHint('Closing form…');
+          onCommand?.('cancel');
+          return;
+        }
+        if (/\bstop\b/.test(lower)) {
           stop();
           setHint('Stopped listening.');
           onCommand?.('stop');

@@ -150,15 +150,28 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     }
   }
 
-  // Extract amount (supports commas like 1,000 or 1,25,000)
+  // Extract amount (supports qty x unit price, and commas like 1,000 or 1,25,000)
   // Avoid grabbing bare numbers from a "date ..." command
   let amount: string | undefined;
+  const UNIT_RE = '(?:kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
+  const qtyMatch = cleanedForAmount.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*${UNIT_RE}\\b`, 'i'));
+  const unitPriceMatch = cleanedForAmount.match(
+    new RegExp(`(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*(?:per|/|a)\\s+${UNIT_RE}\\b`, 'i')
+  );
+  if (qtyMatch && unitPriceMatch) {
+    const qty = parseFloat(qtyMatch[1]);
+    const unitPrice = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
+    if (qty > 0 && unitPrice > 0) {
+      const total = Math.round(qty * unitPrice * 100) / 100;
+      amount = String(total);
+    }
+  }
   const amountExplicit =
     cleanedForAmount.match(/(?:amount(?:\s+is)?|₹|rs\.?|inr|rupees?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i) ||
     cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i);
-  if (amountExplicit?.[1]) {
+  if (!amount && amountExplicit?.[1]) {
     amount = amountExplicit[1].replace(/,/g, '');
-  } else if (!hasExplicitDate && !/\bdate\b/.test(lower)) {
+  } else if (!amount && !hasExplicitDate && !/\bdate\b/.test(lower)) {
     const bareMatch = cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
     if (bareMatch?.[1]) {
       amount = bareMatch[1].replace(/,/g, '');

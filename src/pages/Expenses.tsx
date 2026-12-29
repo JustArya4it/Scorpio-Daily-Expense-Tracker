@@ -1045,6 +1045,10 @@ export const Expenses: React.FC = () => {
                   if (cmd === 'save') {
                     const form = document.querySelector('form') as HTMLFormElement | null;
                     form?.requestSubmit();
+                  } else if (cmd === 'cancel') {
+                    setVoiceAutoStart(false);
+                    setIsModalOpen(false);
+                    setEditingExpense(null);
                   } else if (cmd === 'stop') {
                     setVoiceAutoStart(false);
                   } else if (cmd === 'fullscreen') {
