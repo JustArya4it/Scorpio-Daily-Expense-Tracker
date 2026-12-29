@@ -224,6 +224,36 @@ export const Settings: React.FC = () => {
     }
   };
 
+  const handleExportNlpTrainingData = async () => {
+    try {
+      const raw = localStorage.getItem('scorpio_voice_feedback_v1') || '[]';
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        setMsg({ text: 'No flagged NLP feedback entries to export yet.', type: 'error' });
+        return;
+      }
+      const json = JSON.stringify({ exportedAt: new Date().toISOString(), count: parsed.length, entries: parsed }, null, 2);
+      const filename = `Scorpio_NLP_Training_Data_${new Date().toISOString().slice(0, 10)}.json`;
+      const blob = new Blob([json], { type: 'application/json' });
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: 'Scorpio NLP Training Data', files: [file] });
+        setMsg({ text: `Shared ${parsed.length} NLP training entries!`, type: 'success' });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg({ text: `Exported ${parsed.length} NLP training entries!`, type: 'success' });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      setMsg({ text: 'NLP export failed: ' + err.message, type: 'error' });
+    }
+  };
+
   const handleExportBackup = async () => {
     try {
       const payload = await exportUserPayload(user.email);
@@ -343,7 +373,15 @@ export const Settings: React.FC = () => {
         </div>
         {atmosphereEnabled && (
           <div className="flex items-center gap-2 pt-2">
-            <input
+            <button
+            onClick={handleExportNlpTrainingData}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
+          >
+            <Download className="w-4 h-4" />
+            NLP Training Data Export
+          </button>
+
+          <input
               type="text"
               value={weatherCity}
               onChange={e => setWeatherCityState(e.target.value)}
@@ -495,6 +533,14 @@ export const Settings: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportNlpTrainingData}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
+          >
+            <Download className="w-4 h-4" />
+            NLP Training Data Export
+          </button>
+
           <input
             type="password"
             value={geminiKey}
@@ -862,6 +908,14 @@ export const Settings: React.FC = () => {
             {importing ? 'Merging...' : 'Restore from JSON File'}
           </button>
 
+          <button
+            onClick={handleExportNlpTrainingData}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
+          >
+            <Download className="w-4 h-4" />
+            NLP Training Data Export
+          </button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -997,6 +1051,14 @@ export const Settings: React.FC = () => {
         </p>
         <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition shadow-sm">
           <span>{trainingOcr ? 'Scanning receipt...' : 'Train an Image'}</span>
+          <button
+            onClick={handleExportNlpTrainingData}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
+          >
+            <Download className="w-4 h-4" />
+            NLP Training Data Export
+          </button>
+
           <input
             type="file"
             accept="image/*"
