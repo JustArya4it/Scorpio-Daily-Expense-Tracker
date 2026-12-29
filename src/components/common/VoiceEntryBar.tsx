@@ -28,13 +28,26 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [cartItems, setCartItems] = useState<VoiceCartItem[]>([]);
   const [showCartInfo, setShowCartInfo] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const restartTimerRef = useRef<any>(null);
+  const statusTimerRef = useRef<any>(null);
+  const manuallyStoppedRef = useRef<boolean>(false);
   const cartRef = useRef<VoiceCartItem[]>([]);
   cartRef.current = cartItems;
 
   const stop = () => {
+    manuallyStoppedRef.current = true;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -42,6 +55,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
     }
     recognitionRef.current = null;
     setListening(false);
+    setVoiceStatus('idle');
   };
 
   const applyText = (input: string) => {
@@ -107,106 +121,127 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
     if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
       activeEl.blur();
     }
-    try {
-      const rec = new SpeechRec();
-      rec.lang = 'en-IN';
-      rec.continuous = true;
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      recognitionRef.current = rec;
-      setListening(true);
-      setHint('Listening… keep speaking, or say "save" or "stop".');
-      rec.onresult = (event: any) => {
-        const lastIdx = event.results.length - 1;
-        const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
-        if (!transcript) return;
-        const lower = transcript.toLowerCase();
-        if (/\bcancel\b/.test(lower)) {
-          stop();
-          setHint('Closing form…');
-          onCommand?.('cancel');
-          return;
-        }
-        if (/\bstop\b/.test(lower)) {
-          stop();
-          setHint('Stopped listening.');
-          onCommand?.('stop');
-          return;
-        }
-        if (/\b(?:full\s*screen|maximi[sz]e)\b/.test(lower)) {
-          setHint('Switching to full screen…');
-          onCommand?.('fullscreen');
-          return;
-        }
-        if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
-          stop();
-          onCommand?.('expand');
-          return;
-        }
-        if (/\b(?:open\s+)?camera\b/.test(lower)) {
-          setHint('Opening camera…');
-          window.dispatchEvent(new CustomEvent('scorpio:voice-camera'));
-          return;
-        }
-        if (/\b(?:open\s+)?gallery\b/.test(lower)) {
-          setHint('Opening gallery…');
-          window.dispatchEvent(new CustomEvent('scorpio:voice-gallery'));
-          return;
-        }
-        if (/\bsave(?:\s+entry)?\b/.test(lower)) {
-          stop();
-          setHint('Saving entry…');
-          onCommand?.('save');
-          return;
-        }
-        // If a dropdown is currently open, try picking an option from it first
-        if ((window as any).__scorpioOpenSelect) {
-          const pickDetail: { query: string; handled?: boolean; picked?: string } = { query: lower };
-          window.dispatchEvent(new CustomEvent('scorpio:voice-pick-option', { detail: pickDetail }));
-          if (pickDetail.handled) {
-            setHint(`Selected: ${pickDetail.picked}`);
+    manuallyStoppedRef.current = false;
+    const launch = () => {
+      if (manuallyStoppedRef.current) return;
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'en-IN';
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        recognitionRef.current = rec;
+        setListening(true);
+        setVoiceStatus('listening');
+        setHint('Listening… keep speaking, or say "save" or "stop".');
+        rec.onresult = (event: any) => {
+          const lastIdx = event.results.length - 1;
+          const transcript = (event.results?.[lastIdx]?.[0]?.transcript || '').trim();
+          if (!transcript) return;
+          setVoiceStatus('parsing');
+          if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+          statusTimerRef.current = setTimeout(() => {
+            if (!manuallyStoppedRef.current) setVoiceStatus('listening');
+          }, 500);
+          const lower = transcript.toLowerCase();
+          if (/\bcancel\b/.test(lower)) {
+            stop();
+            setHint('Closing form…');
+            onCommand?.('cancel');
             return;
           }
-        }
-        // Try opening a dropdown when user says "open <field>" or a known dropdown field name
-        const openMatch = lower.match(/^(?:open|show|select|choose)\s+(.+)$/);
-        const dropdownQuery = openMatch
-          ? openMatch[1].trim()
-          : /^(category|bill type|health category|payment mode|status|deposit type|loan type|frequency|bank)$/.test(lower)
-          ? lower
-          : '';
-        if (dropdownQuery) {
-          const openDetail: { query: string; handled?: boolean; label?: string; count?: number } = { query: dropdownQuery };
-          window.dispatchEvent(new CustomEvent('scorpio:voice-open-dropdown', { detail: openDetail }));
-          if (openDetail.handled) {
-            setHint(`Opened ${openDetail.label} (${openDetail.count} options) — say an option to select.`);
+          if (/\bstop\b/.test(lower)) {
+            stop();
+            setHint('Stopped listening.');
+            onCommand?.('stop');
             return;
           }
-        }
-        setVoiceText(transcript);
-        applyText(transcript);
-      };
-      rec.onerror = () => {
-        setHint('Could not hear clearly—still listening or tap mic to stop.');
-      };
-      rec.onend = () => {
-        if (recognitionRef.current) {
-          try {
-            rec.start();
-          } catch {
+          if (/\b(?:full\s*screen|maximi[sz]e)\b/.test(lower)) {
+            setHint('Switching to full screen…');
+            onCommand?.('fullscreen');
+            return;
+          }
+          if (/\b(?:expand(?:\s+form)?|full\s+form)\b/.test(lower)) {
+            stop();
+            onCommand?.('expand');
+            return;
+          }
+          if (/\b(?:open\s+)?camera\b/.test(lower)) {
+            setHint('Opening camera…');
+            window.dispatchEvent(new CustomEvent('scorpio:voice-camera'));
+            return;
+          }
+          if (/\b(?:open\s+)?gallery\b/.test(lower)) {
+            setHint('Opening gallery…');
+            window.dispatchEvent(new CustomEvent('scorpio:voice-gallery'));
+            return;
+          }
+          if (/\bsave(?:\s+entry)?\b/.test(lower)) {
+            stop();
+            setHint('Saving entry…');
+            onCommand?.('save');
+            return;
+          }
+          // If a dropdown is currently open, try picking an option from it first
+          if ((window as any).__scorpioOpenSelect) {
+            const pickDetail: { query: string; handled?: boolean; picked?: string } = { query: lower };
+            window.dispatchEvent(new CustomEvent('scorpio:voice-pick-option', { detail: pickDetail }));
+            if (pickDetail.handled) {
+              setHint(`Selected: ${pickDetail.picked}`);
+              return;
+            }
+          }
+          // Try opening a dropdown when user says "open <field>" or a known dropdown field name
+          const openMatch = lower.match(/^(?:open|show|select|choose)\s+(.+)$/);
+          const dropdownQuery = openMatch
+            ? openMatch[1].trim()
+            : /^(category|bill type|health category|payment mode|status|deposit type|loan type|frequency|bank)$/.test(lower)
+            ? lower
+            : '';
+          if (dropdownQuery) {
+            const openDetail: { query: string; handled?: boolean; label?: string; count?: number } = { query: dropdownQuery };
+            window.dispatchEvent(new CustomEvent('scorpio:voice-open-dropdown', { detail: openDetail }));
+            if (openDetail.handled) {
+              setHint(`Opened ${openDetail.label} (${openDetail.count} options) — say an option to select.`);
+              return;
+            }
+          }
+          setVoiceText(transcript);
+          applyText(transcript);
+        };
+        rec.onerror = (ev: any) => {
+          const err = ev?.error;
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            stop();
+            setHint('Mic permission denied—allow microphone access and try again.');
+            return;
+          }
+          setVoiceStatus('waking');
+          setHint('Listening… (restarting mic)');
+        };
+        rec.onend = () => {
+          if (!manuallyStoppedRef.current) {
+            setVoiceStatus('waking');
+            if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+            restartTimerRef.current = setTimeout(() => launch(), 300);
+          } else {
             setListening(false);
+            setVoiceStatus('idle');
             recognitionRef.current = null;
           }
+        };
+        rec.start();
+      } catch {
+        setListening(false);
+        recognitionRef.current = null;
+        if (!manuallyStoppedRef.current) {
+          restartTimerRef.current = setTimeout(() => launch(), 600);
         } else {
-          setListening(false);
+          setHint('Voice unavailable—type above and tap Fill.');
         }
-      };
-      rec.start();
-    } catch {
-      setListening(false);
-      recognitionRef.current = null;
-      setHint('Voice unavailable—type above and tap Fill.');
-    }
+      }
+    };
+    launch();
   };
 
   useEffect(() => {
@@ -235,11 +270,15 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           type="button"
           onClick={startOrToggle}
           className={`p-2.5 rounded-xl border transition shrink-0 ${
-            listening
-              ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+            voiceStatus === 'parsing'
+              ? 'bg-amber-500 text-white border-amber-500 animate-pulse'
+              : voiceStatus === 'waking'
+              ? 'bg-sky-500 text-white border-sky-500 animate-pulse'
+              : listening
+              ? 'bg-emerald-600 text-white border-emerald-600 animate-pulse'
               : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'
           }`}
-          title="Voice entry"
+          title={voiceStatus === 'parsing' ? 'Parsing…' : voiceStatus === 'waking' ? 'Restarting mic…' : listening ? 'Listening (tap to stop)' : 'Voice entry'}
         >
           {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
         </button>
@@ -291,7 +330,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
       </div>
       {hint && (
         <div className="flex items-center gap-1.5 px-1">
-          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+          <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
             {hint}
           </p>
           {cartItems.length > 0 && (

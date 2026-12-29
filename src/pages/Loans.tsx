@@ -421,7 +421,7 @@ export const Loans: React.FC = () => {
                     placeholder="e.g. Home Loan, Car Loan"
                     value={loanName}
                     onChange={e => setLoanName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
@@ -435,7 +435,7 @@ export const Loans: React.FC = () => {
                     placeholder="e.g. SBI, HDFC, ICICI"
                     value={lender}
                     onChange={e => setLender(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
@@ -452,7 +452,7 @@ export const Loans: React.FC = () => {
                     placeholder="500000"
                     value={principal}
                     onChange={e => setPrincipal(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-bold placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
@@ -467,7 +467,7 @@ export const Loans: React.FC = () => {
                     placeholder="8.5"
                     value={interestRate}
                     onChange={e => setInterestRate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
 
@@ -481,7 +481,7 @@ export const Loans: React.FC = () => {
                     placeholder="60"
                     value={tenureMonths}
                     onChange={e => setTenureMonths(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder:font-normal placeholder:text-slate-400/50 dark:placeholder:text-slate-500/50 focus:placeholder-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
                 </div>
               </div>
