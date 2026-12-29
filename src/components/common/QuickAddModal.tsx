@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles, Flag, Check } from 'lucide-react';
 import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
@@ -35,6 +35,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
+  const [wrongSaved, setWrongSaved] = useState(false);
   const [voiceHighlight, setVoiceHighlight] = useState<string[]>([]);
   const recognitionRef = React.useRef<any>(null);
   const statusTimerRef = React.useRef<any>(null);
@@ -373,8 +374,18 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                     }
                   }}
                   placeholder='e.g. "250 lunch at Swiggy"'
-                  className="w-full px-3 py-2 pr-14 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
                 />
+              </div>
+              <div className="flex flex-col gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => applyParsedVoice(voiceText)}
+                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Fill
+                </button>
                 {voiceText.trim() && (
                   <button
                     type="button"
@@ -390,22 +401,22 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                       } catch {
                         // ignore
                       }
+                      setWrongSaved(true);
+                      setVoiceText('');
                       setVoiceHint('Flagged as wrong — saved for review.');
+                      setTimeout(() => setWrongSaved(false), 2000);
                     }}
-                    className="absolute right-2 bottom-2 px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100"
+                    className={`p-2 rounded-xl border flex items-center justify-center transition ${
+                      wrongSaved
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-50 dark:bg-rose-950/70 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
+                    }`}
+                    title={wrongSaved ? 'Saved for review' : 'Flag as wrong'}
                   >
-                    Wrong?
+                    {wrongSaved ? <Check className="w-3.5 h-3.5" /> : <Flag className="w-3.5 h-3.5" />}
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => applyParsedVoice(voiceText)}
-                className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shrink-0"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Fill
-              </button>
             </div>
             {voiceHint && (
               <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-1">
