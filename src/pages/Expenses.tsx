@@ -6,7 +6,7 @@ import {
   Search,
   Download,
   Trash2,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   HeartPulse,
   FileSpreadsheet,
   X,

@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   HeartPulse,
   CreditCard,
   Landmark,

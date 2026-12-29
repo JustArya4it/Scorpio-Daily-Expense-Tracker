@@ -3,7 +3,7 @@ import { registerBackHandler } from '../../utils/backNavigation';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   HeartPulse,
   CreditCard,
   MoreHorizontal,
