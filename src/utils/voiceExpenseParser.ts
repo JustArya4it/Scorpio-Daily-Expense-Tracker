@@ -19,14 +19,14 @@ export interface ParsedVoiceEntry {
 const CATEGORY_KEYWORDS: Array<{ group: 'expenses' | 'bills' | 'health'; category: string; keywords: string[] }> = [
   // Health
   { group: 'health', category: 'Doctor Consultation', keywords: ['doctor', 'clinic', 'consultation', 'checkup', 'check-up'] },
-  { group: 'health', category: 'Medicines', keywords: ['medicine', 'medicines', 'pharmacy', 'tablet', 'tablets', 'apollo', 'medplus', 'drug'] },
   { group: 'health', category: 'Lab Tests', keywords: ['lab', 'blood test', 'scan', 'xray', 'x-ray', 'mri', 'test'] },
   { group: 'health', category: 'Hospitalization', keywords: ['hospital', 'surgery', 'admission'] },
+  { group: 'health', category: 'Medicines', keywords: ['medicine', 'medicines', 'pharmacy', 'tablet', 'tablets', 'apollo', 'medplus', 'drug'] },
   // Bills
   { group: 'bills', category: 'Electricity', keywords: ['electricity', 'power', 'bescom', 'light bill'] },
-  { group: 'bills', category: 'Credit Card', keywords: ['credit card', 'card bill'] },
-  { group: 'bills', category: 'Broadband', keywords: ['broadband', 'wifi', 'wi-fi', 'internet', 'fiber', 'jiofiber', 'airtel'] },
+  { group: 'bills', category: 'Credit Card', keywords: ['credit card bill', 'card bill', 'credit card payment'] },
   { group: 'bills', category: 'Mobile', keywords: ['recharge', 'mobile bill', 'phone bill', 'postpaid'] },
+  { group: 'bills', category: 'Broadband', keywords: ['broadband', 'wifi', 'wi-fi', 'internet', 'fiber', 'jiofiber', 'airtel'] },
   { group: 'bills', category: 'Rent', keywords: ['rent', 'house rent'] },
   { group: 'bills', category: 'Gas', keywords: ['gas', 'lpg', 'cylinder'] },
   { group: 'bills', category: 'Water', keywords: ['water bill'] },
@@ -210,7 +210,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|rupees?|bucks?)\b/i);
   if (!amount && amountExplicit?.[1]) {
     amount = amountExplicit[1].replace(/,/g, '');
-  } else if (!amount && !hasExplicitDate && !/\bdate\b/.test(lower)) {
+  } else if (!amount && !/\bdate\b/.test(lower)) {
     const bareMatch = cleanedForAmount.match(/\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
     if (bareMatch?.[1]) {
       amount = bareMatch[1].replace(/,/g, '');
@@ -220,7 +220,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   // Detect group + category
   let group: 'expenses' | 'bills' | 'health' | undefined;
   let category: string | undefined;
-  if (/\b(?:health|medical)\b/.test(lower)) {
+  if (/\b(?:health|medical|hospital|doctor|clinic|pharmacy|medicine|medicines|lab\s+test)\b/.test(lower)) {
     group = 'health';
   } else if (/\b(?:bills?)\b/.test(lower)) {
     group = 'bills';
@@ -253,7 +253,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
 
   // Extract tag ("for whom Mom", "to whom Dad", "tag Family", "for Rahul")
   let tag: string | undefined;
-  const forMatch = text.match(/\b(?:for\s+whom|to\s+whom|tag(?:\s+is)?|for)\s+([A-Za-z][A-Za-z0-9 ]{1,20}?)(?=\s+(?:at|to|paid\s+to|recipient|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
+  const forMatch = text.match(/\b(?:for\s+whom|to\s+whom|tag(?:\s+is)?|for)\s+([A-Za-z][A-Za-z ]{1,20}?)(?=\s+(?:\d[\d,.]*|rs\.?|inr|rupees?|at|to|paid\s+to|recipient|notes?|description|via|by|using|on|in|yesterday|today)\b|$)/i);
   if (forMatch?.[1]) {
     const candidate = forMatch[1].trim();
     const skipWords = ['lunch', 'dinner', 'breakfast', 'food', 'groceries', 'grocery', 'rent', 'electricity', 'bill', 'medicine', 'medicines', 'doctor', 'movie', 'shopping', 'fuel', 'petrol', 'cab', 'auto', 'uber', 'ola', 'recharge'];
