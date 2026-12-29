@@ -258,7 +258,10 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     const candidate = forMatch[1].trim();
     const skipWords = ['lunch', 'dinner', 'breakfast', 'food', 'groceries', 'grocery', 'rent', 'electricity', 'bill', 'medicine', 'medicines', 'doctor', 'movie', 'shopping', 'fuel', 'petrol', 'cab', 'auto', 'uber', 'ola', 'recharge'];
     if (!skipWords.includes(candidate.toLowerCase())) {
-      tag = candidate;
+      tag = candidate
+        .split(/\s+/)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
     }
   }
 

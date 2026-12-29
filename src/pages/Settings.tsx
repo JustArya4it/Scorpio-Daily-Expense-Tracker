@@ -373,15 +373,7 @@ export const Settings: React.FC = () => {
         </div>
         {atmosphereEnabled && (
           <div className="flex items-center gap-2 pt-2">
-            <button
-            onClick={handleExportNlpTrainingData}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
-          >
-            <Download className="w-4 h-4" />
-            NLP Training Data Export
-          </button>
-
-          <input
+            <input
               type="text"
               value={weatherCity}
               onChange={e => setWeatherCityState(e.target.value)}
@@ -533,14 +525,6 @@ export const Settings: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleExportNlpTrainingData}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
-          >
-            <Download className="w-4 h-4" />
-            NLP Training Data Export
-          </button>
-
           <input
             type="password"
             value={geminiKey}
@@ -1051,14 +1035,6 @@ export const Settings: React.FC = () => {
         </p>
         <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition shadow-sm">
           <span>{trainingOcr ? 'Scanning receipt...' : 'Train an Image'}</span>
-          <button
-            onClick={handleExportNlpTrainingData}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800"
-          >
-            <Download className="w-4 h-4" />
-            NLP Training Data Export
-          </button>
-
           <input
             type="file"
             accept="image/*"

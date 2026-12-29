@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Trash2, Sparkles, Loader2, FileText, CheckCircle2, Maximize2, Eye } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
@@ -156,6 +156,17 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
       cameraInputRef.current?.click();
     }
   };
+
+  useEffect(() => {
+    const onVoiceCamera = () => handleCameraClick();
+    const onVoiceGallery = () => fileInputRef.current?.click();
+    window.addEventListener('scorpio:voice-camera', onVoiceCamera);
+    window.addEventListener('scorpio:voice-gallery', onVoiceGallery);
+    return () => {
+      window.removeEventListener('scorpio:voice-camera', onVoiceCamera);
+      window.removeEventListener('scorpio:voice-gallery', onVoiceGallery);
+    };
+  }, []);
 
   const removeReceipt = (id: string) => {
     onChange(receipts.filter(r => r.id !== id));

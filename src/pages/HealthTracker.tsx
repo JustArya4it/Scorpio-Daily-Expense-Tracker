@@ -736,8 +736,13 @@ export const HealthTracker: React.FC = () => {
                     updated.push('date');
                   }
                   if (parsed.tag) { setTag(parsed.tag); updated.push('tag'); }
-                  if (parsed.notes && (!notes.trim() || /\b(?:notes?|description)\b/i.test(raw))) {
-                    setNotes(parsed.notes);
+                  if (parsed.notes) {
+                    setNotes(prev => {
+                      const trimmed = prev.trim();
+                      if (!trimmed || /\b(?:notes?|description)\b/i.test(raw)) return parsed.notes!;
+                      if (trimmed.includes(parsed.notes!)) return trimmed;
+                      return `${trimmed}\n${parsed.notes}`;
+                    });
                     updated.push('notes');
                   }
                   return updated;
