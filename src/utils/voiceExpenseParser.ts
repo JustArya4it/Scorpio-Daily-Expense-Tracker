@@ -165,7 +165,7 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   // Extract amount (supports qty x unit price, and commas like 1,000 or 1,25,000)
   // Avoid grabbing bare numbers from a "date ..." command
   let amount: string | undefined;
-  const UNIT_RE = '(?:kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
+  const UNIT_RE = '(?:kilo\\s*grams?|kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
   const qtyMatch = cleanedForAmount.match(
     new RegExp(`\\b(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+${UNIT_RE}\\b`, 'i')
   );

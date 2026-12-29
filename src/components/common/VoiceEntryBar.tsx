@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, AudioLines, Loader2, RefreshCw, Sparkles, Info, X, Flag, Check } from 'lucide-react';
+import { Mic, AudioLines, Loader2, RefreshCw, Sparkles, Info, X, Flag, Check, Copy } from 'lucide-react';
 import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpenseParser';
 
 interface VoiceCartItem {
@@ -31,6 +31,8 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
   const [wrongSaved, setWrongSaved] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [cartItems, setCartItems] = useState<VoiceCartItem[]>([]);
+  const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
   const [showCartInfo, setShowCartInfo] = useState(false);
   const recognitionRef = useRef<any>(null);
   const restartTimerRef = useRef<any>(null);
@@ -61,6 +63,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
 
   const applyText = (input: string) => {
     if (!input.trim()) return;
+    setTranscriptHistory(prev => [...prev, input.trim()]);
     const parsed = parseVoiceExpense(input);
     const lower = input.toLowerCase();
     let effectiveParsed = parsed;
@@ -255,6 +258,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
       setVoiceText('');
       setHint(null);
       setCartItems([]);
+      setTranscriptHistory([]);
       setShowCartInfo(false);
       return;
     }
@@ -356,30 +360,30 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
           <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
             {hint}
           </p>
-          {cartItems.length > 0 && (
+          {(cartItems.length > 0 || transcriptHistory.length > 0) && (
             <button
               type="button"
               onClick={() => setShowCartInfo(s => !s)}
               className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition"
-              title="Show itemized calculation"
+              title="Show breakdown & full transcription"
             >
               <Info className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
       )}
-      {showCartInfo && cartItems.length > 0 && (
+      {showCartInfo && (cartItems.length > 0 || transcriptHistory.length > 0) && (
         <div
           className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
           onClick={() => setShowCartInfo(false)}
         >
           <div
-            className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 space-y-3"
+            className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 space-y-3 max-h-[80vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                Item Breakdown
+                Voice Details
               </h4>
               <button
                 type="button"
@@ -390,18 +394,45 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="space-y-1.5 text-xs">
-              {cartItems.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between text-slate-700 dark:text-slate-200">
-                  <span className="capitalize truncate">{item.name} ({item.qty}{item.unit ? ` ${item.unit}` : ''} × ₹{item.unitPrice})</span>
-                  <span className="font-semibold shrink-0 ml-2">₹{item.total}</span>
+            {cartItems.length > 0 && (
+              <div className="space-y-1.5 text-xs">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Item Breakdown</div>
+                {cartItems.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-slate-700 dark:text-slate-200">
+                    <span className="capitalize truncate">{item.name} ({item.qty}{item.unit ? ` ${item.unit}` : ''} × ₹{item.unitPrice})</span>
+                    <span className="font-semibold shrink-0 ml-2">₹{item.total}</span>
+                  </div>
+                ))}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                  <span>Total</span>
+                  <span>₹{Math.round(cartItems.reduce((s, i) => s + i.total, 0) * 100) / 100}</span>
                 </div>
-              ))}
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                <span>Total</span>
-                <span>₹{Math.round(cartItems.reduce((s, i) => s + i.total, 0) * 100) / 100}</span>
               </div>
-            </div>
+            )}
+            {transcriptHistory.length > 0 && (
+              <div className={`space-y-1.5 text-xs ${cartItems.length > 0 ? 'pt-2 border-t border-slate-200 dark:border-slate-700' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Full Transcription</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(transcriptHistory.join('\n'));
+                      setCopiedTranscript(true);
+                      setTimeout(() => setCopiedTranscript(false), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    {copiedTranscript ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedTranscript ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <ol className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300 list-decimal list-inside">
+                  {transcriptHistory.map((t, idx) => (
+                    <li key={idx} className="break-words">{t}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </div>
         </div>
       )}

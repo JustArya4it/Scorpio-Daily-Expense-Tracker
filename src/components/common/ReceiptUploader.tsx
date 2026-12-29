@@ -159,7 +159,32 @@ export const ReceiptUploader: React.FC<ReceiptUploaderProps> = ({
 
   useEffect(() => {
     const onVoiceCamera = () => handleCameraClick();
-    const onVoiceGallery = () => fileInputRef.current?.click();
+    const onVoiceGallery = async () => {
+      if (Capacitor.isNativePlatform()) {
+        suppressAppLockFor(45000);
+        try {
+          const photo = await CapCamera.getPhoto({
+            quality: 85,
+            allowEditing: false,
+            resultType: CameraResultType.DataUrl,
+            source: CameraSource.Photos
+          });
+          if (photo.dataUrl) {
+            const res = await fetch(photo.dataUrl);
+            const blob = await res.blob();
+            const file = new File([blob], `gallery_${Date.now()}.jpg`, { type: 'image/jpeg' });
+            await handleFiles([file]);
+            return;
+          }
+        } catch (err) {
+          console.warn('Native gallery cancelled or failed:', err);
+          return;
+        } finally {
+          setTimeout(clearAppLockSuppression, 800);
+        }
+      }
+      fileInputRef.current?.click();
+    };
     window.addEventListener('scorpio:voice-camera', onVoiceCamera);
     window.addEventListener('scorpio:voice-gallery', onVoiceGallery);
     return () => {
