@@ -62,10 +62,16 @@ export const Bills: React.FC = () => {
   // Add / Edit Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isModalMaximized, setIsModalMaximized] = useState(false);
+  const [voiceAutoStart, setVoiceAutoStart] = useState(false);
 
   useEffect(() => {
-    const checkQuickAdd = () => {
-      if (!window.location.hash.includes('quickAdd=1')) return;
+    if (!isModalOpen) setVoiceAutoStart(false);
+  }, [isModalOpen]);
+
+  useEffect(() => {
+    const checkQuickAdd = (e?: Event) => {
+      const fromEvent = e?.type === 'scorpio:quickadd-expand';
+      if (!fromEvent && !window.location.hash.includes('quickAdd=1')) return;
       const raw = sessionStorage.getItem('scorpio_quick_add_draft');
       if (!raw) return;
       try {
@@ -76,6 +82,7 @@ export const Bills: React.FC = () => {
           if (draft.category) setBillType(draft.category as BillType);
           if (draft.paidTo) setBillerName(draft.paidTo);
           if (draft.date) setDueDate(draft.date);
+          setVoiceAutoStart(Boolean(draft.voiceActive));
           setEditingBill(null);
           setIsModalOpen(true);
         }
@@ -923,13 +930,24 @@ export const Bills: React.FC = () => {
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
               <VoiceEntryBar
                 active={isModalOpen}
+                autoStart={voiceAutoStart}
                 snapshot={{ group: 'bills', totalDue, billType, billerName, dueDate, notes }}
+                onCommand={(cmd) => {
+                  if (cmd === 'save') {
+                    const form = document.querySelector('form') as HTMLFormElement | null;
+                    form?.requestSubmit();
+                  } else if (cmd === 'stop') {
+                    setVoiceAutoStart(false);
+                  } else if (cmd === 'fullscreen') {
+                    setIsModalMaximized(true);
+                  }
+                }}
                 onApply={(parsed, raw) => {
                   const updated: string[] = [];
                   if (parsed.amount) { setTotalDue(parsed.amount); updated.push('amount'); }
                   if (parsed.category) { setBillType(parsed.category as BillType); updated.push('billType'); }
                   if (parsed.paidTo) { setBillerName(parsed.paidTo); updated.push('biller'); }
-                  if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(raw)) {
+                  if (parsed.date && parsed.hasExplicitDate) {
                     setDueDate(parsed.date);
                     updated.push('dueDate');
                   }

@@ -67,10 +67,16 @@ export const HealthTracker: React.FC = () => {
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isModalMaximized, setIsModalMaximized] = useState(false);
+  const [voiceAutoStart, setVoiceAutoStart] = useState(false);
 
   useEffect(() => {
-    const checkQuickAdd = () => {
-      if (!window.location.hash.includes('quickAdd=1')) return;
+    if (!isModalOpen) setVoiceAutoStart(false);
+  }, [isModalOpen]);
+
+  useEffect(() => {
+    const checkQuickAdd = (e?: Event) => {
+      const fromEvent = e?.type === 'scorpio:quickadd-expand';
+      if (!fromEvent && !window.location.hash.includes('quickAdd=1')) return;
       const raw = sessionStorage.getItem('scorpio_quick_add_draft');
       if (!raw) return;
       try {
@@ -81,6 +87,7 @@ export const HealthTracker: React.FC = () => {
           if (draft.category) setHealthSubCategory(draft.category as HealthSubCategory);
           if (draft.paidTo) setPaidTo(draft.paidTo);
           if (draft.date) setDate(draft.date);
+          setVoiceAutoStart(Boolean(draft.voiceActive));
           setIsModalOpen(true);
         }
       } catch {
@@ -703,14 +710,25 @@ export const HealthTracker: React.FC = () => {
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
               <VoiceEntryBar
                 active={isModalOpen}
+                autoStart={voiceAutoStart}
                 snapshot={{ group: 'health', amount, healthSubCategory, paymentMode, paidTo, date, notes }}
+                onCommand={(cmd) => {
+                  if (cmd === 'save') {
+                    const form = document.querySelector('form') as HTMLFormElement | null;
+                    form?.requestSubmit();
+                  } else if (cmd === 'stop') {
+                    setVoiceAutoStart(false);
+                  } else if (cmd === 'fullscreen') {
+                    setIsModalMaximized(true);
+                  }
+                }}
                 onApply={(parsed, raw) => {
                   const updated: string[] = [];
                   if (parsed.amount) { setAmount(parsed.amount); updated.push('amount'); }
                   if (parsed.category) { setHealthSubCategory(parsed.category as HealthSubCategory); updated.push('category'); }
                   if (parsed.paymentMode) { setPaymentMode(parsed.paymentMode as any); updated.push('paymentMode'); }
                   if (parsed.paidTo) { setPaidTo(parsed.paidTo); updated.push('payee'); }
-                  if (parsed.date && /\b(today|yesterday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|20\d{2}[-/]\d{1,2}[-/]\d{1,2})\b/i.test(raw)) {
+                  if (parsed.date && parsed.hasExplicitDate) {
                     setDate(parsed.date);
                     updated.push('date');
                   }

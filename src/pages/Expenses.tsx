@@ -100,8 +100,9 @@ export const Expenses: React.FC = () => {
   }, [isModalOpen]);
 
   useEffect(() => {
-    const checkQuickAdd = () => {
-      if (!window.location.hash.includes('quickAdd=1')) return;
+    const checkQuickAdd = (e?: Event) => {
+      const fromEvent = e?.type === 'scorpio:quickadd-expand';
+      if (!fromEvent && !window.location.hash.includes('quickAdd=1')) return;
       const raw = sessionStorage.getItem('scorpio_quick_add_draft');
       if (!raw) return;
       try {

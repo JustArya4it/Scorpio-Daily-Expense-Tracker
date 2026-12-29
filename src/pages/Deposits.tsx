@@ -461,6 +461,14 @@ export const Deposits: React.FC = () => {
               <VoiceEntryBar
                 active={isModalOpen}
                 snapshot={{ type, bankName, depositAmount, tag }}
+                onCommand={(cmd) => {
+                  if (cmd === 'save') {
+                    const form = document.querySelector('form') as HTMLFormElement | null;
+                    form?.requestSubmit();
+                  } else if (cmd === 'fullscreen') {
+                    setIsModalMaximized(true);
+                  }
+                }}
                 onApply={(parsed, raw) => {
                   const updated: string[] = [];
                   const lower = raw.toLowerCase();
