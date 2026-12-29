@@ -171,10 +171,10 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   );
   const unitPriceMatch =
     cleanedForAmount.match(
-      new RegExp(`(?:price|cost|rate)\\s+(?:of\\s+)?(?:one|1|a|per)\\s+${UNIT_RE}\\s+(?:is|was|=)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)`, 'i')
+      new RegExp(`(?:p?rice|cost|rate)\\s+(?:of\\s+)?(?:one|1|a|per)\\s+${UNIT_RE}\\s+(?:is|was|=)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)`, 'i')
     ) ||
     cleanedForAmount.match(
-      /(?:price|cost|rate)\s+(?:is|was|=)\s*(?:₹|rs\.?|inr|rupees?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
+      /(?:p?rice|cost|rate)\s+(?:is|was|=)\s*(?:₹|rs\.?|inr|rupees?)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i
     ) ||
     cleanedForAmount.match(
       new RegExp(`(?:₹|rs\\.?|inr|rupees?)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\s*(?:₹|rs\\.?|inr|rupees?)?\\s*(?:per|/|a)\\s+${UNIT_RE}\\b`, 'i')
