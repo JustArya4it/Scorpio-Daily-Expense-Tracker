@@ -36,6 +36,29 @@
     opacity: 0;
   }
 
+  /* Sleek right-to-left ticker for VoiceEntryBar & QuickAddModal */
+  @keyframes voiceTicker {
+    0% {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    90% {
+      transform: translateX(-100%);
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(-100%);
+      opacity: 0;
+    }
+  }
+
+  .voice-ticker-run {
+    display: inline-block;
+    white-space: nowrap;
+    padding-left: 100%;
+    animation: voiceTicker 6.5s linear forwards;
+  }
+
   /* Lock background body scroll whenever any fixed overlay modal is open */
   body:has(.fixed.inset-0) {
     overflow: hidden !important;

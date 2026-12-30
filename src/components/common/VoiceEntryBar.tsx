@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, AudioLines, Loader2, RefreshCw, Sparkles, Info, X, Flag, Check, Copy } from 'lucide-react';
+import { Mic, AudioLines, Loader2, RefreshCw, Info, X, Copy, Check } from 'lucide-react';
 import { parseVoiceExpense, type ParsedVoiceEntry } from '../../utils/voiceExpenseParser';
+import { VoiceTicker, type VoiceTickerHandle } from './VoiceTicker';
 
 interface VoiceCartItem {
   name: string;
@@ -28,7 +29,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
   const [voiceText, setVoiceText] = useState('');
   const [listening, setListening] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
-  const [wrongSaved, setWrongSaved] = useState(false);
+  const tickerRef = useRef<VoiceTickerHandle | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [cartItems, setCartItems] = useState<VoiceCartItem[]>([]);
   const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
@@ -59,6 +60,13 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
     recognitionRef.current = null;
     setListening(false);
     setVoiceStatus('idle');
+  };
+
+  const pushTicker = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setVoiceText(clean);
+    tickerRef.current?.push(clean);
   };
 
   const applyText = (input: string) => {
@@ -216,6 +224,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
             }
           }
           setVoiceText(transcript);
+          pushTicker(transcript);
           applyText(transcript);
         };
         rec.onerror = (ev: any) => {
@@ -257,6 +266,7 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
     if (!active) {
       stop();
       setVoiceText('');
+      tickerRef.current?.clear();
       setHint(null);
       setCartItems([]);
       setTranscriptHistory([]);
@@ -285,11 +295,11 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={startOrToggle}
-          className={`p-2.5 rounded-xl border transition shrink-0 ${
+          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition shrink-0 ${
             voiceStatus === 'parsing'
               ? 'bg-amber-500 text-white border-amber-500 animate-pulse'
               : voiceStatus === 'waking'
@@ -310,75 +320,24 @@ export const VoiceEntryBar: React.FC<VoiceEntryBarProps> = ({
             <Mic className="w-4 h-4" />
           )}
         </button>
-        <div className="relative flex-1 min-w-0">
-          <textarea
-            rows={2}
-            value={voiceText}
-            onChange={e => setVoiceText(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                applyText(voiceText);
-              }
-            }}
-            placeholder='e.g. "250 lunch at Swiggy"'
-            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-          />
-        </div>
-        <div className="flex flex-col gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => applyText(voiceText)}
-            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Fill
-          </button>
-          {voiceText.trim() && (
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  const prev = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]');
-                  prev.push({
-                    transcript: voiceText,
-                    parsed: snapshot || {},
-                    createdAt: new Date().toISOString()
-                  });
-                  localStorage.setItem('scorpio_voice_feedback_v1', JSON.stringify(prev.slice(-100)));
-                } catch {
-                  // ignore
-                }
-                setWrongSaved(true);
-                setVoiceText('');
-                setHint('Flagged as wrong — saved for review.');
-                setTimeout(() => setWrongSaved(false), 2000);
-              }}
-              className={`p-2 rounded-xl border flex items-center justify-center transition ${
-                wrongSaved
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-rose-50 dark:bg-rose-950/70 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
-              }`}
-              title={wrongSaved ? 'Saved for review' : 'Flag as wrong'}
-            >
-              {wrongSaved ? <Check className="w-3.5 h-3.5" /> : <Flag className="w-3.5 h-3.5" />}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-1.5 px-1">
-        <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-          {hint || ''}
-        </p>
+
+        {/* Sleek multi-item right-to-left ticker bar */}
+        <VoiceTicker ref={tickerRef} placeholder={listening ? 'Listening… speak anytime' : 'Tap mic & speak…'} />
+
         <button
           type="button"
           onClick={() => setShowCartInfo(s => !s)}
-          className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition shrink-0"
+          className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-indigo-500 flex items-center justify-center shrink-0 transition"
           title="Show breakdown & full transcription"
         >
-          <Info className="w-3.5 h-3.5" />
+          <Info className="w-4 h-4" />
         </button>
       </div>
+      {hint && (
+        <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate px-1">
+          {hint}
+        </p>
+      )}
       {showCartInfo && (
         <div
           className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"

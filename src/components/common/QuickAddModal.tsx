@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles, Flag, Check, Info, Copy } from 'lucide-react';
+import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Info, Copy, Check } from 'lucide-react';
 import { parseVoiceExpense, evalAddSub } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
@@ -8,6 +8,7 @@ import { getTodayDateString } from '../../utils/formatters';
 import { getCategoriesForGroup, getDefaultCategory } from '../../utils/customCategories';
 import { registerBackHandler } from '../../utils/backNavigation';
 import { ThemedSelect } from './ThemedSelect';
+import { VoiceTicker, type VoiceTickerHandle } from './VoiceTicker';
 import type { ExpenseCategory, BillType, HealthSubCategory } from '../../types';
 
 interface QuickAddModalProps {
@@ -35,7 +36,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'parsing' | 'waking'>('idle');
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
-  const [wrongSaved, setWrongSaved] = useState(false);
+  const tickerRef = React.useRef<VoiceTickerHandle | null>(null);
   const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
   const [showVoiceInfo, setShowVoiceInfo] = useState(false);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
@@ -190,6 +191,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
           }
         }
         setVoiceText(transcript);
+        tickerRef.current?.push(transcript);
         applyParsedVoice(transcript);
       };
       rec.onerror = () => {
@@ -223,6 +225,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
       setCategory('');
       setDate(getTodayDateString());
       setVoiceText('');
+      tickerRef.current?.clear();
       setVoiceHint(null);
       setTranscriptHistory([]);
       setShowVoiceInfo(false);
@@ -371,75 +374,21 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                   <Mic className="w-4 h-4" />
                 )}
               </button>
-              <div className="relative flex-1 min-w-0">
-                <textarea
-                  rows={2}
-                  value={voiceText}
-                  onChange={e => setVoiceText(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      applyParsedVoice(voiceText);
-                    }
-                  }}
-                  placeholder='e.g. "250 lunch at Swiggy"'
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => applyParsedVoice(voiceText)}
-                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Fill
-                </button>
-                {voiceText.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        const prev = JSON.parse(localStorage.getItem('scorpio_voice_feedback_v1') || '[]');
-                        prev.push({
-                          transcript: voiceText,
-                          parsed: { group, amount, category, paidTo, date },
-                          createdAt: new Date().toISOString()
-                        });
-                        localStorage.setItem('scorpio_voice_feedback_v1', JSON.stringify(prev.slice(-100)));
-                      } catch {
-                        // ignore
-                      }
-                      setWrongSaved(true);
-                      setVoiceText('');
-                      setVoiceHint('Flagged as wrong — saved for review.');
-                      setTimeout(() => setWrongSaved(false), 2000);
-                    }}
-                    className={`p-2 rounded-xl border flex items-center justify-center transition ${
-                      wrongSaved
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-rose-50 dark:bg-rose-950/70 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
-                    }`}
-                    title={wrongSaved ? 'Saved for review' : 'Flag as wrong'}
-                  >
-                    {wrongSaved ? <Check className="w-3.5 h-3.5" /> : <Flag className="w-3.5 h-3.5" />}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-1.5 px-1">
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
-                {voiceHint || ''}
-              </p>
+              <VoiceTicker ref={tickerRef} placeholder={listening ? 'Listening… speak anytime' : 'Tap mic & speak…'} />
               <button
                 type="button"
                 onClick={() => setShowVoiceInfo(s => !s)}
-                className="p-0.5 rounded-full text-slate-400 hover:text-indigo-500 transition shrink-0"
+                className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-indigo-500 flex items-center justify-center shrink-0 transition"
                 title="Show full transcription"
               >
-                <Info className="w-3.5 h-3.5" />
+                <Info className="w-4 h-4" />
               </button>
             </div>
+            {voiceHint && (
+              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate px-1">
+                {voiceHint}
+              </p>
+            )}
             {showVoiceInfo && (
               <div
                 className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
