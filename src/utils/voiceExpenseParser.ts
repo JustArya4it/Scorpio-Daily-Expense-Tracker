@@ -62,6 +62,19 @@ function toIsoDate(y: number, m: number, d: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+export function evalAddSub(raw: string): string {
+  const cleaned = raw.trim().replace(/,/g, '');
+  if (!/^\d+(?:\.\d+)?(?:\s*[+-]\s*\d+(?:\.\d+)?)+$/.test(cleaned)) return raw;
+  const tokens = cleaned.match(/\d+(?:\.\d+)?|[+-]/g);
+  if (!tokens || tokens.length < 3) return raw;
+  let total = parseFloat(tokens[0]);
+  for (let i = 1; i < tokens.length; i += 2) {
+    const val = parseFloat(tokens[i + 1]);
+    total = tokens[i] === '+' ? total + val : total - val;
+  }
+  return Number.isFinite(total) && total >= 0 ? String(Math.round(total * 100) / 100) : raw;
+}
+
 export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   const text = rawInput.trim();
   const lower = text.toLowerCase();
@@ -165,7 +178,21 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
   // Extract amount (supports qty x unit price, and commas like 1,000 or 1,25,000)
   // Avoid grabbing bare numbers from a "date ..." command
   let amount: string | undefined;
-  const UNIT_RE = '(?:kilo\\s*grams?|kgs?|kilos?|gms?|grams?|ltrs?|liters?|litres?|pcs?|pieces?|packs?|packets?|dozens?|units?|bottles?|kg|g|l)';
+  const UNIT_RE = '(?:kilo\\s*grams?|milligrams?|milliliters?|millilitres?|kgs?|kilos?|mgs?|gms?|grams?|mls?|ltrs?|liters?|litres?|meters?|metres?|feet|foot|inches|inch|yards?|yd|ft|cm|mm|in|m|pcs?|pieces?|packs?|packets?|dozens?|crates?|units?|bottles?|kg|g|l)';
+  const UNIT_CONV: Record<string, { group: 'weight' | 'volume' | 'length' | 'count'; toBase: number }> = {
+    mg: { group: 'weight', toBase: 0.001 }, mgs: { group: 'weight', toBase: 0.001 }, milligram: { group: 'weight', toBase: 0.001 }, milligrams: { group: 'weight', toBase: 0.001 },
+    g: { group: 'weight', toBase: 1 }, gm: { group: 'weight', toBase: 1 }, gms: { group: 'weight', toBase: 1 }, gram: { group: 'weight', toBase: 1 }, grams: { group: 'weight', toBase: 1 },
+    kg: { group: 'weight', toBase: 1000 }, kgs: { group: 'weight', toBase: 1000 }, kilo: { group: 'weight', toBase: 1000 }, kilos: { group: 'weight', toBase: 1000 }, kilogram: { group: 'weight', toBase: 1000 }, kilograms: { group: 'weight', toBase: 1000 },
+    ml: { group: 'volume', toBase: 1 }, mls: { group: 'volume', toBase: 1 }, milliliter: { group: 'volume', toBase: 1 }, milliliters: { group: 'volume', toBase: 1 }, millilitre: { group: 'volume', toBase: 1 }, millilitres: { group: 'volume', toBase: 1 },
+    l: { group: 'volume', toBase: 1000 }, ltr: { group: 'volume', toBase: 1000 }, ltrs: { group: 'volume', toBase: 1000 }, liter: { group: 'volume', toBase: 1000 }, liters: { group: 'volume', toBase: 1000 }, litre: { group: 'volume', toBase: 1000 }, litres: { group: 'volume', toBase: 1000 },
+    mm: { group: 'length', toBase: 0.001 }, cm: { group: 'length', toBase: 0.01 },
+    in: { group: 'length', toBase: 0.0254 }, inch: { group: 'length', toBase: 0.0254 }, inches: { group: 'length', toBase: 0.0254 },
+    ft: { group: 'length', toBase: 0.3048 }, foot: { group: 'length', toBase: 0.3048 }, feet: { group: 'length', toBase: 0.3048 },
+    yd: { group: 'length', toBase: 0.9144 }, yard: { group: 'length', toBase: 0.9144 }, yards: { group: 'length', toBase: 0.9144 },
+    m: { group: 'length', toBase: 1 }, meter: { group: 'length', toBase: 1 }, meters: { group: 'length', toBase: 1 }, metre: { group: 'length', toBase: 1 }, metres: { group: 'length', toBase: 1 },
+    pc: { group: 'count', toBase: 1 }, pcs: { group: 'count', toBase: 1 }, piece: { group: 'count', toBase: 1 }, pieces: { group: 'count', toBase: 1 },
+    dozen: { group: 'count', toBase: 12 }, dozens: { group: 'count', toBase: 12 }
+  };
   const qtyMatch = cleanedForAmount.match(
     new RegExp(`\\b(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+${UNIT_RE}\\b`, 'i')
   );
@@ -195,19 +222,45 @@ export function parseVoiceExpense(rawInput: string): ParsedVoiceEntry {
     const p = parseFloat(unitPriceMatch[1].replace(/,/g, ''));
     if (q > 0 && p > 0) {
       const unitWordMatch = qtyMatch[0].match(new RegExp(UNIT_RE, 'i'));
-      unit = unitWordMatch?.[0]?.toLowerCase();
-      const pricePerKg = /\b(?:per|\/|a)\s+(?:kilo\s*grams?|kgs?|kilos?)\b/i.test(cleanedForAmount);
-      const pricePerLitre = /\b(?:per|\/|a)\s+(?:ltrs?|liters?|litres?|l)\b/i.test(cleanedForAmount);
-      const isGrams = unit && /^(?:g|gm|gms|gram|grams)$/i.test(unit);
-      const isMl = unit && /^ml$/i.test(unit);
-      const effectiveQty = (isGrams && pricePerKg) || (isMl && pricePerLitre) ? q / 1000 : q;
-      qty = effectiveQty;
+      unit = unitWordMatch?.[0]?.toLowerCase().replace(/\s+/g, '');
+      const priceUnitMatch = cleanedForAmount.match(new RegExp(`\\b(?:per|/|a)\\s+(${UNIT_RE})\\b`, 'i'));
+      const priceUnit = priceUnitMatch?.[1]?.toLowerCase().replace(/\s+/g, '');
+      const qConv = unit ? UNIT_CONV[unit] : undefined;
+      const pConv = priceUnit ? UNIT_CONV[priceUnit] : undefined;
+      const effectiveQty = qConv && pConv && qConv.group === pConv.group
+        ? q * (qConv.toBase / pConv.toBase)
+        : q;
+      qty = Math.round(effectiveQty * 10000) / 10000;
       unitPrice = p;
       const total = Math.round(effectiveQty * p * 100) / 100;
       amount = String(total);
       const afterQty = cleanedForAmount.slice((qtyMatch.index ?? 0) + qtyMatch[0].length);
       const ofItem = afterQty.match(/^\s+(?:of\s+)?([a-z][a-z ]{1,24}?)(?=\s+(?:at|@|for|price|cost|rate|was|is|each|per|\d|₹|rs\.?|inr|rupees?|,|$))/i);
       itemName = ofItem?.[1]?.trim() || unit || 'item';
+    }
+  }
+  // Extract inline addition/subtraction expression (e.g., "10 + 5 + 15 + 100 + 63" or "100 minus 20")
+  const mathExprRaw = cleanedForAmount
+    .replace(/\bplus\b/gi, '+')
+    .replace(/\bminus\b/gi, '-');
+  const mathMatch = mathExprRaw.match(/(?:\d+(?:\.\d+)?\s*[+-]\s*)+\d+(?:\.\d+)?/);
+  if (!amount && mathMatch) {
+    try {
+      const expr = mathMatch[0].replace(/\s+/g, '');
+      const tokens = expr.match(/\d+(?:\.\d+)?|[+-]/g);
+      if (tokens && tokens.length >= 3) {
+        let total = parseFloat(tokens[0]);
+        for (let i = 1; i < tokens.length; i += 2) {
+          const op = tokens[i];
+          const val = parseFloat(tokens[i + 1]);
+          total = op === '+' ? total + val : total - val;
+        }
+        if (Number.isFinite(total) && total > 0) {
+          amount = String(Math.round(total * 100) / 100);
+        }
+      }
+    } catch {
+      // ignore invalid math expression
     }
   }
   const amountExplicit =

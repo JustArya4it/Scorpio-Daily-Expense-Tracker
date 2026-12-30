@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, Receipt, CreditCard, HeartPulse, Maximize2, Minimize2, ExternalLink, Mic, AudioLines, Loader2, RefreshCw, Sparkles, Flag, Check, Info, Copy } from 'lucide-react';
-import { parseVoiceExpense } from '../../utils/voiceExpenseParser';
+import { parseVoiceExpense, evalAddSub } from '../../utils/voiceExpenseParser';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useAuth } from '../../context/AuthContext';
 import { getTodayDateString } from '../../utils/formatters';
@@ -526,12 +526,19 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({ isOpen, onClose, a
                 Amount (₹) *
               </label>
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 required
                 autoFocus={!autoStartVoice}
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
+                onBlur={() => setAmount(v => evalAddSub(v))}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && /[+-]/.test(amount)) {
+                    e.preventDefault();
+                    setAmount(v => evalAddSub(v));
+                  }
+                }}
                 placeholder="0.00"
                 className={`w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hlClass('amount')}`}
               />
