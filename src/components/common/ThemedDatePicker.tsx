@@ -48,6 +48,9 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
   const initialDate = parseYMD(value) || new Date();
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+  const [viewMode, setViewMode] = useState<'days' | 'months' | 'years'>('days');
+  const [yearStart, setYearStart] = useState(initialDate.getFullYear() - 4);
+  const [animClass, setAnimClass] = useState<'animate-fadeIn' | 'animate-cal-slide-left' | 'animate-cal-slide-right'>('animate-fadeIn');
 
   const todayYMD = useMemo(() => toYMD(new Date()), []);
 
@@ -64,6 +67,9 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
     const parsed = parseYMD(value) || new Date();
     setViewYear(parsed.getFullYear());
     setViewMonth(parsed.getMonth());
+    setYearStart(parsed.getFullYear() - 4);
+    setViewMode('days');
+    setAnimClass('animate-fadeIn');
     setRect(e.currentTarget.getBoundingClientRect());
     setOpen(o => !o);
   };
@@ -122,65 +128,165 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
             className="z-[9999] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 text-slate-900 dark:text-white"
           >
             {/* Header */}
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-2.5 gap-1">
               <button
                 type="button"
-                onClick={prevMonth}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
-                aria-label="Previous month"
+                onClick={() => {
+                  setAnimClass('animate-cal-slide-right');
+                  if (viewMode === 'years') setYearStart(y => y - 12);
+                  else if (viewMode === 'months') setViewYear(y => y - 1);
+                  else prevMonth();
+                }}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition shrink-0"
+                aria-label="Previous"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-sm font-semibold">
-                {MONTHS[viewMonth]} {viewYear}
-              </span>
+
+              <div className="flex items-center gap-1">
+                {viewMode !== 'years' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnimClass('animate-fadeIn');
+                        setViewMode(m => (m === 'months' ? 'days' : 'months'));
+                      }}
+                      className={`px-2 py-1 rounded-lg text-sm font-semibold transition ${
+                        viewMode === 'months'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {MONTHS[viewMonth]}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnimClass('animate-fadeIn');
+                        setYearStart(viewYear - 4);
+                        setViewMode('years');
+                      }}
+                      className="px-2 py-1 rounded-lg text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    >
+                      {viewYear}
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-sm font-semibold">
+                    {yearStart} – {yearStart + 11}
+                  </span>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={nextMonth}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
-                aria-label="Next month"
+                onClick={() => {
+                  setAnimClass('animate-cal-slide-left');
+                  if (viewMode === 'years') setYearStart(y => y + 12);
+                  else if (viewMode === 'months') setViewYear(y => y + 1);
+                  else nextMonth();
+                }}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition shrink-0"
+                aria-label="Next"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Weekday headers */}
-            <div className="grid grid-cols-7 gap-1 mb-1">
-              {DAYS.map(d => (
-                <div key={d} className="text-center text-[10px] font-semibold text-slate-400 py-1">
-                  {d}
+            {viewMode === 'days' && (
+              <div key={`d-${viewYear}-${viewMonth}`} className={animClass}>
+                {/* Weekday headers */}
+                <div className="grid grid-cols-7 gap-1 mb-1">
+                  {DAYS.map(d => (
+                    <div key={d} className="text-center text-[10px] font-semibold text-slate-400 py-1">
+                      {d}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            {/* Days grid */}
-            <div className="grid grid-cols-7 gap-1">
-              {daysGrid.map((day, idx) => {
-                if (day === null) return <div key={`e-${idx}`} />;
-                const ymd = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const isSelected = ymd === value;
-                const isToday = ymd === todayYMD;
-                return (
-                  <button
-                    key={ymd}
-                    type="button"
-                    onClick={() => {
-                      onChange(ymd);
-                      setOpen(false);
-                    }}
-                    className={`h-8 w-full rounded-lg text-xs font-medium transition ${
-                      isSelected
-                        ? 'bg-emerald-600 text-white font-bold shadow-sm'
-                        : isToday
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
-            </div>
+                {/* Days grid */}
+                <div className="grid grid-cols-7 gap-1">
+                  {daysGrid.map((day, idx) => {
+                    if (day === null) return <div key={`e-${idx}`} />;
+                    const ymd = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const isSelected = ymd === value;
+                    const isToday = ymd === todayYMD;
+                    return (
+                      <button
+                        key={ymd}
+                        type="button"
+                        onClick={() => {
+                          onChange(ymd);
+                          setOpen(false);
+                        }}
+                        className={`h-8 w-full rounded-lg text-xs font-medium transition ${
+                          isSelected
+                            ? 'bg-emerald-600 text-white font-bold shadow-sm'
+                            : isToday
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {viewMode === 'months' && (
+              <div key={`m-${viewYear}`} className={`grid grid-cols-3 gap-1.5 py-1 ${animClass}`}>
+                {MONTHS.map((mName, mIdx) => {
+                  const isCurrent = mIdx === viewMonth;
+                  return (
+                    <button
+                      key={mName}
+                      type="button"
+                        onClick={() => {
+                          setAnimClass('animate-fadeIn');
+                          setViewMonth(mIdx);
+                          setViewMode('days');
+                        }}
+                      className={`h-10 rounded-xl text-xs font-semibold transition ${
+                        isCurrent
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300'
+                      }`}
+                    >
+                      {mName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {viewMode === 'years' && (
+              <div key={`y-${yearStart}`} className={`grid grid-cols-3 gap-1.5 py-1 ${animClass}`}>
+                {Array.from({ length: 12 }, (_, i) => yearStart + i).map(yr => {
+                  const isCurrent = yr === viewYear;
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                        onClick={() => {
+                          setAnimClass('animate-fadeIn');
+                          setViewYear(yr);
+                          setViewMode('months');
+                        }}
+                      className={`h-10 rounded-xl text-xs font-semibold transition ${
+                        isCurrent
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300'
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Footer */}
             <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
